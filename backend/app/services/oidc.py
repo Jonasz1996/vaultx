@@ -26,6 +26,7 @@ from joserfc.jwk import KeySet
 
 from app.core.config import Settings
 from app.core.errors import AuthenticationError
+from app.core.i18n import _
 
 log = logging.getLogger(__name__)
 
@@ -72,12 +73,18 @@ class OIDCProvider:
                     data = resp.json()
                     for field in ("issuer", "authorization_endpoint", "token_endpoint", "jwks_uri"):
                         if field not in data:
-                            raise OIDCError(f"Discovery-document mist '{field}'")
+                            raise OIDCError(_("Discovery document is missing '{field}'", field=field))
                     if data["issuer"] != self.settings.oidc_issuer:
                         # Mix-up-bescherming: de geconfigureerde issuer moet exact overeenkomen.
                         raise OIDCError(
-                            f"Issuer in discovery ({data['issuer']}) verschilt van "
-                            f"VAULTX_OIDC_ISSUER ({self.settings.oidc_issuer})"
+                            _(
+                                (
+                                    "Issuer in discovery ({issuer}) differs from VAULTX_OIDC_ISSUER "
+                                    "({oidc_issuer})"
+                                ),
+                                issuer=data["issuer"],
+                                oidc_issuer=self.settings.oidc_issuer,
+                            )
                         )
                     self._metadata = data
                     self._metadata_fetched_at = time.monotonic()
@@ -102,8 +109,8 @@ class OIDCProvider:
             resp.raise_for_status()
             return resp
         except httpx.HTTPError as exc:
-            log.warning("OIDC-provider onbereikbaar: %s (%s)", url, exc)
-            raise OIDCError("Identity provider is niet bereikbaar") from exc
+            log.warning("OIDC provider unreachable: %s (%s)", url, exc)
+            raise OIDCError(_("Identity provider is not reachable")) from exc
 
     # ------------------------------------------------------------------ login flow
 
@@ -148,13 +155,13 @@ class OIDCProvider:
                 headers={"Accept": "application/json"},
             )
         except httpx.HTTPError as exc:
-            raise OIDCError("Identity provider is niet bereikbaar") from exc
+            raise OIDCError(_("Identity provider is not reachable")) from exc
         if resp.status_code != 200:
-            log.warning("Token-uitwisseling geweigerd: %s %s", resp.status_code, resp.text[:300])
-            raise OIDCError("Inlogcode werd geweigerd door de identity provider")
+            log.warning("Token exchange refused: %s %s", resp.status_code, resp.text[:300])
+            raise OIDCError(_("Sign-in code was refused by the identity provider"))
         tokens = resp.json()
         if "id_token" not in tokens:
-            raise OIDCError("Geen id_token ontvangen (scope 'openid' ontbreekt?)")
+            raise OIDCError(_("No id_token received (scope 'openid' missing?)"))
         return tokens
 
     async def userinfo(self, access_token: str) -> dict[str, Any]:
@@ -166,7 +173,7 @@ class OIDCProvider:
             resp = await self._http.get(endpoint, headers={"Authorization": f"Bearer {access_token}"})
             resp.raise_for_status()
         except httpx.HTTPError as exc:
-            raise OIDCError("Userinfo kon niet opgehaald worden") from exc
+            raise OIDCError(_("Userinfo could not be fetched")) from exc
         return resp.json()
 
     async def end_session_url(
@@ -196,9 +203,9 @@ class OIDCProvider:
             try:
                 return jwt.decode(token, keyset, algorithms=ALLOWED_ALGORITHMS)
             except (JoseError, ValueError) as exc:
-                raise OIDCError("Token ondertekend met onbekende sleutel") from exc
+                raise OIDCError(_("Token signed with an unknown key")) from exc
         except (JoseError, ValueError) as exc:
-            raise OIDCError("Token ongeldig of handtekening klopt niet") from exc
+            raise OIDCError(_("Token invalid or signature doesn't match")) from exc
 
     def _validate_claims(self, claims: dict[str, Any], audience: str, **extra: Any) -> None:
         registry = jwt.JWTClaimsRegistry(
@@ -211,7 +218,7 @@ class OIDCProvider:
         try:
             registry.validate(claims)
         except JoseError as exc:
-            raise OIDCError(f"Tokenclaims ongeldig: {exc}") from exc
+            raise OIDCError(_("Token claims invalid: {exc}", exc=exc)) from exc
 
     async def validate_id_token(self, id_token: str, *, nonce: str) -> dict[str, Any]:
         token = await self._decode(id_token)
@@ -225,7 +232,7 @@ class OIDCProvider:
         )
         aud = claims.get("aud")
         if isinstance(aud, list) and len(aud) > 1 and claims.get("azp") != self.settings.oidc_client_id:
-            raise OIDCError("ID-token heeft meerdere audiences zonder geldige azp")
+            raise OIDCError(_("ID token has several audiences without a valid azp"))
         return claims
 
     async def validate_access_token(self, access_token: str) -> dict[str, Any]:
@@ -250,19 +257,19 @@ class OIDCProvider:
         try:
             registry.validate(claims)
         except JoseError as exc:
-            raise OIDCError(f"Logout-token ongeldig: {exc}") from exc
+            raise OIDCError(_("Logout token invalid: {exc}", exc=exc)) from exc
         jti = claims.get("jti")
         if not isinstance(jti, str) or not jti or len(jti) > 255:
-            raise OIDCError("Logout-token heeft geen geldige jti")
+            raise OIDCError(_("Logout token has no valid jti"))
         now = time.time()
         iat = claims.get("iat")
         if not isinstance(iat, (int, float)) or iat < now - LOGOUT_TOKEN_MAX_AGE - CLOCK_LEEWAY_SECONDS:
-            raise OIDCError("Logout-token is te oud")
+            raise OIDCError(_("Logout token is too old"))
         events = claims.get("events")
         if not isinstance(events, dict) or BACKCHANNEL_LOGOUT_EVENT not in events:
-            raise OIDCError("Logout-token mist het back-channel logout event")
+            raise OIDCError(_("Logout token is missing the back-channel logout event"))
         if "nonce" in claims:
-            raise OIDCError("Logout-token mag geen nonce bevatten")
+            raise OIDCError(_("Logout token may not contain a nonce"))
         if not claims.get("sid") and not claims.get("sub"):
-            raise OIDCError("Logout-token bevat geen sid of sub")
+            raise OIDCError(_("Logout token contains no sid or sub"))
         return claims

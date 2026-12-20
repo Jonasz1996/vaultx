@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import type { LinkCollection, LinkItem } from "../api/types";
 import { ErrorBox } from "../components/ui";
 import { formatSize } from "../format";
-import { useT } from "../i18n";
+import { t as tx, useT } from "../i18n";
 import { ACCEPT, MAX_FILE_BYTES, acceptedType, titleFrom, uploadFile } from "./fileUpload";
 
 export default function FileForm({
@@ -130,7 +130,7 @@ export default function FileForm({
       </label>
       <label className="field">
         <span>{t("links.file.tags")}</span>
-        <input value={tagText} onChange={(e) => setTagText(e.target.value)} placeholder="facturen, auto" />
+        <input value={tagText} onChange={(e) => setTagText(e.target.value)} placeholder={tx("ui.fileForm.tagsExample")} />
       </label>
       <label className="check">
         <input type="checkbox" checked={pinned} onChange={(e) => setPinned(e.target.checked)} />{" "}

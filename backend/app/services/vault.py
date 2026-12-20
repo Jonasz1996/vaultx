@@ -22,6 +22,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.core.config import Settings, get_settings
 from app.core.errors import ConflictError, InvalidOperationError, NotFoundError, PermissionDeniedError
+from app.core.i18n import N_, _
 from app.core.security import (
     SealedSecretError,
     hash_master_password,
@@ -85,9 +86,9 @@ class StaleCipherError(Exception):
 CIPHER_VERSIONS_KEPT = 50
 
 # De authenticator-app is niet na te kijken: VAULTX_SECRET_KEY is anders dan toen ze gekoppeld werd.
-TOTP_UNREADABLE_HERE = (
-    "De code van je authenticator-app is op deze server niet na te kijken: VAULTX_SECRET_KEY is veranderd "
-    "sinds je de app koppelde. Gebruik je herstelcode of een beveiligingssleutel."
+TOTP_UNREADABLE_HERE = N_(
+    "The code of your authenticator app can't be checked on this server: VAULTX_SECRET_KEY "
+    "changed since you linked the app. Use your recovery code or a security key."
 )
 
 # Velden van een login waarvan het verdwijnen bij een update in het auditlog komt.
@@ -181,7 +182,7 @@ class VaultService:
 
     def _enroll_email(self, p: Principal) -> tuple[str | None, str | None]:
         if not p.user.email:
-            return None, "Je account in Authentik heeft geen e-mailadres. Vul het daar in en log opnieuw in."
+            return None, _("Your Authentik account has no email address. Fill it in there and log in again.")
         email = normalize_email(p.user.email)
         # Controle 2, punt 10: de kluis hangt aan het e-mailadres (salt). Wie in Authentik zijn eigen
         # adres mag wijzigen, zou anders het adres van een ander kunnen "bezetten". Vertrouwd zijn: een
@@ -189,8 +190,10 @@ class VaultService:
         trusted = p.user.email_verified or p.user.has_password or p.is_admin
         if get_settings().vault_require_verified_email and not trusted:
             return email, (
-                "Authentik meldt je e-mailadres niet als geverifieerd. Vraag een beheerder het te bevestigen "
-                "in Authentik (of zet VAULTX_VAULT_REQUIRE_VERIFIED_EMAIL=false)."
+                _(
+                    "Authentik doesn't report your email address as verified. Ask an administrator to "
+                    "confirm it in Authentik (or set VAULTX_VAULT_REQUIRE_VERIFIED_EMAIL=false)."
+                )
             )
         return email, None
 
@@ -199,7 +202,7 @@ class VaultService:
         if account is None:
             email, blocked = self._enroll_email(p)
             if email and await self.accounts.by_email(email) is not None:
-                blocked = "Dit e-mailadres is al in gebruik voor een andere kluis."
+                blocked = _("This email address is already in use for another vault.")
             return VaultStatus(email=email, blocked_reason=blocked, account=None, devices=[])
         items, trash = await self.ciphers.counts(account.user_id)
         return VaultStatus(
@@ -215,15 +218,15 @@ class VaultService:
 
     async def enroll(self, p: Principal, data: VaultEnroll) -> VaultAccount:
         if await self.accounts.get(p.user.id) is not None:
-            raise ConflictError("Je kluis is al geactiveerd")
+            raise ConflictError(_("Your vault is already activated"))
         email, blocked = self._enroll_email(p)
         if email is None or blocked:
             raise InvalidOperationError(blocked)
         if data.salt != email:
             # De browser moet de sleutels afleiden met precies de salt die clients later krijgen.
-            raise InvalidOperationError("Salt komt niet overeen met het e-mailadres van je kluis")
+            raise InvalidOperationError(_("Salt doesn't match the email address of your vault"))
         if await self.accounts.by_email(email) is not None:
-            raise ConflictError("Dit e-mailadres is al in gebruik voor een andere kluis")
+            raise ConflictError(_("This email address is already in use for another vault"))
         now = datetime.now(UTC)
         account = self.accounts.add(
             VaultAccount(
@@ -286,7 +289,7 @@ class VaultService:
         pogingen als bij inloggen vanuit een app: het telt samen. Commit bij een fout."""
         account = await self.accounts.lock(p.user.id)
         if account is None:
-            raise NotFoundError("Je hebt nog geen kluis")
+            raise NotFoundError(_("You don't have a vault yet"))
         now = datetime.now(UTC)
         if account.locked_until is not None and account.locked_until > now:
             await self.audit.record(
@@ -295,15 +298,15 @@ class VaultService:
                 outcome="denied",
                 target_type="vault",
                 target_id=p.user.id,
-                details={"reason": "tijdelijk vergrendeld"},
+                details={"reason": _("temporarily locked")},
             )
             await self.db.commit()
-            raise PermissionDeniedError("Te veel mislukte pogingen. Probeer het over enkele minuten opnieuw.")
+            raise PermissionDeniedError(_("Too many failed attempts. Try again in a few minutes."))
         valid = await run_in_threadpool(
             verify_master_password, master_password_hash, account.master_password_hash
         )
         if not valid:
-            details: dict[str, Any] = {"reason": "fout master password"}
+            details: dict[str, Any] = {"reason": _("wrong master password")}
             if await self._count_failure(account, settings):
                 details["locked_until"] = account.locked_until.isoformat()
             await self.audit.record(
@@ -348,7 +351,7 @@ class VaultService:
         """Een export van de kluis zoals de browser die meldt (backlog 136, 207): enkel aantallen."""
         account = await self.accounts.get(p.user.id)
         if account is None:
-            raise NotFoundError("Activeer eerst je kluis op de pagina Mijn kluis")
+            raise NotFoundError(_("Activate your vault first on the My vault page"))
         await self.audit.record(
             "vault.export",
             p.actor,
@@ -496,7 +499,7 @@ class VaultService:
                 cred = await WebAuthnService(self.db, settings).verify(
                     account.user_id, SCOPE_VAULT, security_key
                 )
-                via = f"beveiligingssleutel ({cred.name})"
+                via = _("security key ({name})", name=cred.name)
             except WebAuthnError:
                 via = None
         elif code:
@@ -520,7 +523,7 @@ class VaultService:
             ):
                 via = "herstelcode"
             if via is None and unreadable:
-                raise InvalidOperationError(TOTP_UNREADABLE_HERE)
+                raise InvalidOperationError(_(TOTP_UNREADABLE_HERE))
         if via is None:
             await self._count_failure(account, settings)
             await self.audit.record(
@@ -529,13 +532,11 @@ class VaultService:
                 outcome="failure",
                 target_type="vault",
                 target_id=p.user.id,
-                details={"reason": "tweede stap ontbreekt of klopt niet"},
+                details={"reason": _("second step missing or wrong")},
             )
             await self.db.commit()
             raise InvalidOperationError(
-                "De code klopt niet"
-                if code or not security_key
-                else "De beveiligingssleutel werd niet aanvaard"
+                _("The code is wrong") if code or not security_key else _("The security key was not accepted")
             )
         account.failed_logins = 0
         return via
@@ -550,7 +551,7 @@ class VaultService:
         master = settings.secret_key.get_secret_value()
         context = api_key_context(account.user_id)
         if rotate or account.api_key is None:
-            secret = "".join(secrets.choice(API_KEY_ALPHABET) for _ in range(30))
+            secret = "".join(secrets.choice(API_KEY_ALPHABET) for _unused in range(30))
             account.api_key = seal_secret(master, secret, context)
             account.api_key_created_at = datetime.now(UTC)
             action = "vault.api_key.rotate" if rotate else "vault.api_key.create"
@@ -561,8 +562,10 @@ class VaultService:
                 # Niet zelf vervangen: is de sleutel van de server later weer de oude, dan werkt de
                 # bestaande API-sleutel opnieuw. Vernieuwen blijft de keuze van de gebruiker.
                 raise InvalidOperationError(
-                    "Je API-sleutel is op deze server niet te lezen: VAULTX_SECRET_KEY is veranderd sinds "
-                    "hij gemaakt werd. Kies Vernieuwen voor een nieuwe sleutel."
+                    _(
+                        "Your API key can't be read on this server: VAULTX_SECRET_KEY changed since it "
+                        "was created. Choose Renew for a new key."
+                    )
                 ) from None
         await self.audit.record(action, p.actor, target_type="vault", target_id=account.user_id)
         await self.db.commit()
@@ -582,7 +585,7 @@ class VaultService:
     ) -> tuple[str, str]:
         account = await self._verify_master(p, master_password_hash, settings, "vault.2fa.setup")
         if account.totp_secret is not None:
-            raise ConflictError("Er is al een authenticator-app gekoppeld. Haal die eerst weg.")
+            raise ConflictError(_("An authenticator app is already linked. Remove it first."))
         secret = totp.new_secret()
         account.totp_pending = self._seal_totp(settings, account, secret)
         await self.db.commit()
@@ -591,20 +594,18 @@ class VaultService:
     async def enable_two_factor(self, p: Principal, code: str, settings: Settings) -> str | None:
         account = await self.accounts.lock(p.user.id)
         if account is None:
-            raise NotFoundError("Je hebt nog geen kluis")
+            raise NotFoundError(_("You don't have a vault yet"))
         if account.totp_secret is not None:
-            raise ConflictError("Er is al een authenticator-app gekoppeld")
+            raise ConflictError(_("An authenticator app is already linked"))
         if account.totp_pending is None:
-            raise InvalidOperationError("Begin opnieuw: er is geen nieuwe koppeling klaar")
+            raise InvalidOperationError(_("Start again: there's no new link ready"))
         try:
             secret = self._open_totp(settings, account, account.totp_pending)
         except SealedSecretError:
-            raise InvalidOperationError("Begin opnieuw: de nieuwe koppeling is niet meer te lezen") from None
+            raise InvalidOperationError(_("Start again: the new link can no longer be read")) from None
         step = totp.verify(secret, code, None)
         if step is None:
-            raise InvalidOperationError(
-                "De code klopt niet. Controleer de klok van je telefoon en probeer opnieuw."
-            )
+            raise InvalidOperationError(_("The code is wrong. Check your phone's clock and try again."))
         account.totp_secret = account.totp_pending
         account.totp_pending = None
         account.totp_last_step = step
@@ -629,7 +630,7 @@ class VaultService:
         action = "vault.2fa.disable"
         account = await self._verify_master(p, master_password_hash, settings, action, second_step=True)
         if account.totp_secret is None:
-            raise InvalidOperationError("Er is geen authenticator-app gekoppeld")
+            raise InvalidOperationError(_("No authenticator app is linked"))
         via = await self._verify_second_factor(p, account, settings, action, code, security_key)
         account.totp_secret = None
         account.totp_pending = None
@@ -652,7 +653,7 @@ class VaultService:
             p, master_password_hash, settings, "vault.2fa.disable", second_step=True
         )
         if not account.two_factor_enabled:
-            raise InvalidOperationError("Tweestapsverificatie staat niet aan")
+            raise InvalidOperationError(_("Two-step login is not on"))
         via = await self._verify_second_factor(p, account, settings, "vault.2fa.disable", code, security_key)
         details: dict[str, Any] = {"via": via}
         if forgotten := await clear_vault_two_factor(self.db, settings, account):
@@ -684,7 +685,7 @@ class VaultService:
         (security_key_options), dus die hoeft hier niet opnieuw."""
         account = await self.accounts.lock(p.user.id)
         if account is None:
-            raise NotFoundError("Je hebt nog geen kluis")
+            raise NotFoundError(_("You don't have a vault yet"))
         try:
             cred = await WebAuthnService(self.db, settings).register(p.user.id, SCOPE_VAULT, name, credential)
         except WebAuthnError as exc:
@@ -715,7 +716,7 @@ class VaultService:
         account = await self._verify_master(p, master_password_hash, settings, action, second_step=True)
         cred = await self.db.get(WebAuthnCredential, key_id)
         if cred is None or cred.user_id != p.user.id or cred.scope != SCOPE_VAULT:
-            raise NotFoundError("Sleutel niet gevonden")
+            raise NotFoundError(_("Key not found"))
         via = await self._verify_second_factor(p, account, settings, action, code, security_key)
         name = cred.name
         await self.db.delete(cred)
@@ -737,7 +738,7 @@ class VaultService:
             raise await self.audit.deny("vault.2fa.disable", p.actor, target_type="vault", target_id=user_id)
         account = await self.accounts.lock(user_id)
         if account is None or not account.two_factor_enabled:
-            raise NotFoundError("Deze gebruiker heeft geen tweestapsverificatie op de kluis")
+            raise NotFoundError(_("This user has no two-step login on the vault"))
         details: dict[str, Any] = {"via": "beheerder"}
         if forgotten := await clear_vault_two_factor(self.db, settings, account):
             details["remember_revoked"] = forgotten
@@ -762,13 +763,18 @@ class VaultService:
                     target_type="vault",
                     target_id=p.user.id,
                     message=(
-                        "Vul je master password in. Ben je het vergeten, log dan opnieuw in en "
-                        f"verwijder de kluis binnen {RESET_FRESH_LOGIN_MINUTES} minuten."
+                        _(
+                            (
+                                "Fill in your master password. If you forgot it, log in again and delete "
+                                "the vault within {RESET_FRESH_LOGIN_MINUTES} minutes."
+                            ),
+                            RESET_FRESH_LOGIN_MINUTES=RESET_FRESH_LOGIN_MINUTES,
+                        )
                     ),
                 )
             account = await self.accounts.lock(p.user.id)
             if account is None:
-                raise NotFoundError("Je hebt nog geen kluis")
+                raise NotFoundError(_("You don't have a vault yet"))
         items, trash = await self.ciphers.counts(account.user_id)
         # Vóór het wissen: de apparaten verdwijnen met de kluis, en de relay (plugin push) moet nog
         # weten welke gsm's de afmelding krijgen.
@@ -788,7 +794,7 @@ class VaultService:
     async def revoke_device(self, p: Principal, device_id: UUID) -> VaultDevice:
         device = await self.devices.get(device_id)
         if device is None or device.user_id != p.user.id:
-            raise NotFoundError("Apparaat niet gevonden")
+            raise NotFoundError(_("Device not found"))
         device.remember_token_hash = None
         device.remember_until = None
         if device.revoked_at is None:
@@ -854,7 +860,7 @@ class VaultService:
 
     async def _folder_id(self, c: VaultCaller, folder_id: UUID | None) -> UUID | None:
         if folder_id is not None and await self.folders.owned(c.account.user_id, folder_id) is None:
-            raise InvalidOperationError("Map niet gevonden")
+            raise InvalidOperationError(_("Folder not found"))
         return folder_id
 
     async def sync_data(self, c: VaultCaller) -> tuple[list[VaultFolder], list[VaultCipher]]:
@@ -866,7 +872,7 @@ class VaultService:
     async def get_cipher(self, c: VaultCaller, cipher_id: UUID) -> VaultCipher:
         cipher = await self.ciphers.owned(c.account.user_id, cipher_id)
         if cipher is None:
-            raise NotFoundError("Item niet gevonden")
+            raise NotFoundError(_("Item not found"))
         return cipher
 
     async def list_ciphers(self, c: VaultCaller) -> list[VaultCipher]:
@@ -919,7 +925,7 @@ class VaultService:
         folder_of: dict[int, int] = {}
         for item_index, folder_index in relationships:
             if item_index >= len(ciphers) or folder_index >= len(folders):
-                raise InvalidOperationError("Ongeldige koppeling tussen item en map in de import")
+                raise InvalidOperationError(_("Invalid link between item and folder in the import"))
             folder_of[item_index] = folder_index
         now = await self._touch(c)
         folder_ids: list[UUID] = []
@@ -972,7 +978,7 @@ class VaultService:
         now = await self._touch(c)
         cipher = await self.ciphers.owned(c.account.user_id, cipher_id, fresh=True)
         if cipher is None:
-            raise NotFoundError("Item niet gevonden")
+            raise NotFoundError(_("Item not found"))
         # Een client met een oudere kopie mag niet overschrijven. Bitwarden-server laat hier
         # één seconde marge; daardoor won een tweede opslag van dezelfde oude kopie binnen
         # die seconde toch. Revisies zijn nu hele, strikt stijgende milliseconden, dus de
@@ -989,7 +995,7 @@ class VaultService:
                 target_id=cipher_id,
                 details={
                     "client": label,
-                    "reden": "verouderde kopie",
+                    "reden": _("outdated copy"),
                     "client_revisie": last_known_revision.astimezone(UTC).isoformat(),
                 },
             )
@@ -1048,7 +1054,7 @@ class VaultService:
         """
         version = await self.versions.owned(user_id, version_id)
         if version is None:
-            raise NotFoundError("Versie niet gevonden")
+            raise NotFoundError(_("Version not found"))
         account = await self.accounts.lock(user_id)
         assert account is not None
         now = next_revision(account.revision_date)
@@ -1094,7 +1100,7 @@ class VaultService:
     async def trash_ciphers(self, c: VaultCaller, cipher_ids: list[UUID]) -> None:
         ciphers = await self.ciphers.owned_many(c.account.user_id, cipher_ids)
         if not ciphers:
-            raise NotFoundError("Item niet gevonden")
+            raise NotFoundError(_("Item not found"))
         now = await self._touch(c)
         for cipher in ciphers:
             if cipher.deleted_at is None:
@@ -1107,7 +1113,7 @@ class VaultService:
     async def restore_ciphers(self, c: VaultCaller, cipher_ids: list[UUID]) -> list[VaultCipher]:
         ciphers = await self.ciphers.owned_many(c.account.user_id, cipher_ids)
         if not ciphers:
-            raise NotFoundError("Item niet gevonden")
+            raise NotFoundError(_("Item not found"))
         now = await self._touch(c)
         for cipher in ciphers:
             if cipher.deleted_at is not None:
@@ -1137,10 +1143,9 @@ class VaultService:
             shared = [x for x in visible if x.deleted_at is None and (x.id in current) != archived]
         if not own and not shared:
             raise InvalidOperationError(
-                "Niets gearchiveerd: geen van deze items staat buiten de prullenbak en nog niet in je "
-                "archief."
+                _("Nothing archived: none of these items is outside the trash and not yet in your archive.")
                 if archived
-                else "Niets uit het archief gehaald: geen van deze items staat in je archief."
+                else _("Nothing taken out of the archive: none of these items is in your archive.")
             )
         now = await self._touch(c)
         action = "vault.item.archive" if archived else "vault.item.unarchive"
@@ -1177,7 +1182,7 @@ class VaultService:
     async def delete_ciphers(self, c: VaultCaller, cipher_ids: list[UUID]) -> None:
         ciphers = await self.ciphers.owned_many(c.account.user_id, cipher_ids)
         if not ciphers:
-            raise NotFoundError("Item niet gevonden")
+            raise NotFoundError(_("Item not found"))
         now = await self._touch(c)
         await self._push_many(c, ciphers, PushType.SYNC_LOGIN_DELETE, now)
         for cipher in ciphers:
@@ -1208,7 +1213,7 @@ class VaultService:
     async def get_folder(self, c: VaultCaller, folder_id: UUID) -> VaultFolder:
         folder = await self.folders.owned(c.account.user_id, folder_id)
         if folder is None:
-            raise NotFoundError("Map niet gevonden")
+            raise NotFoundError(_("Folder not found"))
         return folder
 
     async def update_folder(self, c: VaultCaller, folder_id: UUID, name: str) -> VaultFolder:

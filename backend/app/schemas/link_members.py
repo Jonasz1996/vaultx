@@ -6,6 +6,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from app.core.i18n import _
 from app.schemas.links import MAX_TAGS, MAX_URL, _check_url, _clean_tags
 
 MemberRole = Literal["view", "edit"]
@@ -19,7 +20,7 @@ class MemberIn(BaseModel):
     @model_validator(mode="after")
     def _one(self) -> "MemberIn":
         if (self.user_id is None) == (self.team_id is None):
-            raise ValueError("Geef een gebruiker of een team")
+            raise ValueError(_("Give a user or a team"))
         return self
 
 
@@ -32,8 +33,8 @@ class MemberOut(BaseModel):
     kind: Literal["user", "team"]
     user_id: UUID | None = None
     team_id: UUID | None = None
-    label: str = Field(description="Naam van de gebruiker of het team")
-    detail: str = Field("", description="E-mail van de gebruiker, of de organisatie van het team")
+    label: str = Field(description="Name of the user or the team")
+    detail: str = Field("", description="Email of the user, or the organization of the team")
     role: MemberRole
     created_at: datetime
 
@@ -53,7 +54,7 @@ class SharedCollectionOut(BaseModel):
     description: str
     color: str
     role: MemberRole
-    owner: str = Field(description="Naam van de eigenaar")
+    owner: str = Field(description="Name of the owner")
     # Verplaatsen kan enkel tussen collecties van dezelfde eigenaar.
     owner_id: UUID
     link_count: int = 0

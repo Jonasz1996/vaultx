@@ -26,6 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import plugins
 from app.core.errors import InvalidOperationError, NotFoundError, PermissionDeniedError
+from app.core.i18n import _
 from app.models import (
     Membership,
     Organization,
@@ -164,7 +165,7 @@ async def visible_cipher_ids(db: AsyncSession, user_id: UUID, ids: set[UUID]) ->
     allowed = set(own.all())
     rest = ids - allowed
     if rest:
-        org_ciphers, _ = await visible_org_ciphers(db, await access_for(db, user_id))
+        org_ciphers, _unused = await visible_org_ciphers(db, await access_for(db, user_id))
         allowed |= {c.id for c in org_ciphers if c.id in rest and c.deleted_at is None}
     return allowed
 
@@ -306,7 +307,7 @@ class VaultOrgService:
     async def _org(self, org_id: UUID) -> Organization:
         org = await self.db.get(Organization, org_id)
         if org is None:
-            raise NotFoundError("Organisatie niet gevonden")
+            raise NotFoundError(_("Organization not found"))
         return org
 
     async def _account(self, user_id: UUID) -> VaultAccount | None:
@@ -317,12 +318,12 @@ class VaultOrgService:
         die zelf de organisatiesleutel heeft."""
         if p.org_roles.get(org_id) not in MANAGER_ROLES:
             raise PermissionDeniedError(
-                "Enkel eigenaars en beheerders van de organisatie beheren de gedeelde kluis."
+                _("Only owners and administrators of the organization manage the shared vault.")
             )
         key = await self.db.get(VaultOrgKey, (org_id, p.user.id))
         if key is None:
             raise InvalidOperationError(
-                "Je hebt de sleutel van deze gedeelde kluis nog niet; laat je bevestigen."
+                _("You don't have the key of this shared vault yet; have yourself confirmed.")
             )
         return key
 
@@ -360,12 +361,14 @@ class VaultOrgService:
             for c, perm in access.collections.values()
             if c.organization_id in access.orgs and c.organization_id in p.org_roles
         ]
-        rows = await self._access_rows([c.id for c, _ in shown if access.orgs[c.organization_id].manager])
+        rows = await self._access_rows(
+            [c.id for c, _unused in shown if access.orgs[c.organization_id].manager]
+        )
         out = []
         for org_id in org_ids:
             org = orgs.get(org_id)
             if org is None:
-                raise NotFoundError("Organisatie niet gevonden")
+                raise NotFoundError(_("Organization not found"))
             role = p.org_roles[org_id]
             view = access.orgs.get(org_id)
             item: dict[str, Any] = {
@@ -482,13 +485,13 @@ class VaultOrgService:
     async def enable(self, p: Principal, org_id: UUID, key: str, collection_name: str) -> None:
         if p.org_roles.get(org_id) not in MANAGER_ROLES:
             raise PermissionDeniedError(
-                "Enkel eigenaars en beheerders van de organisatie zetten de gedeelde kluis aan."
+                _("Only owners and administrators of the organization turn on the shared vault.")
             )
         await self._org(org_id)
         if await self._account(p.user.id) is None:
-            raise InvalidOperationError("Activeer eerst je eigen kluis.")
+            raise InvalidOperationError(_("Activate your own vault first."))
         if await self.db.get(VaultOrg, org_id) is not None:
-            raise InvalidOperationError("De gedeelde kluis staat al aan.")
+            raise InvalidOperationError(_("The shared vault is already on."))
         now = datetime.now(UTC)
         self.db.add(VaultOrg(organization_id=org_id, created_at=now, created_by=p.user.id, revision_date=now))
         await self.db.flush()
@@ -503,12 +506,12 @@ class VaultOrgService:
     async def confirm(self, p: Principal, org_id: UUID, user_id: UUID, key: str) -> None:
         await self._manager_with_key(p, org_id)
         if not any(m.user_id == user_id for m in await self._members(org_id)):
-            raise InvalidOperationError("Die persoon is geen lid van de organisatie.")
+            raise InvalidOperationError(_("That person is not a member of the organization."))
         if await self._account(user_id) is None:
-            raise InvalidOperationError("Die persoon heeft nog geen kluis geactiveerd.")
+            raise InvalidOperationError(_("That person hasn't activated a vault yet."))
         existing = await self.db.get(VaultOrgKey, (org_id, user_id))
         if existing is not None:
-            raise InvalidOperationError("Al bevestigd.")
+            raise InvalidOperationError(_("Already confirmed."))
         self.db.add(VaultOrgKey(organization_id=org_id, user_id=user_id, key=key, confirmed_by=p.user.id))
         await self.audit.record(
             "vault.org_confirm",
@@ -532,14 +535,14 @@ class VaultOrgService:
         for a in access:
             team_id, user_id = a.get("team_id"), a.get("user_id")
             if (team_id is None) == (user_id is None):
-                raise InvalidOperationError("Geef per toegang een team of een persoon.")
+                raise InvalidOperationError(_("Give a team or a person per access."))
             if team_id is not None and team_id not in teams:
-                raise InvalidOperationError("Team hoort niet bij deze organisatie.")
+                raise InvalidOperationError(_("Team doesn't belong to this organization."))
             if user_id is not None and user_id not in members:
-                raise InvalidOperationError("Persoon is geen lid van deze organisatie.")
+                raise InvalidOperationError(_("Person is not a member of this organization."))
             ident = ("t", team_id) if team_id else ("u", user_id)
             if ident in seen:
-                raise InvalidOperationError("Dezelfde toegang staat er twee keer.")
+                raise InvalidOperationError(_("The same access appears twice."))
             seen.add(ident)  # type: ignore[arg-type]
             self.db.add(
                 VaultCollectionAccess(
@@ -555,7 +558,7 @@ class VaultOrgService:
     async def _collection(self, org_id: UUID, collection_id: UUID) -> VaultCollection:
         c = await self.db.get(VaultCollection, collection_id)
         if c is None or c.organization_id != org_id:
-            raise NotFoundError("Collectie niet gevonden")
+            raise NotFoundError(_("Collection not found"))
         return c
 
     async def create_collection(

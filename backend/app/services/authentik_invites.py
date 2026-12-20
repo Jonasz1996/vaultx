@@ -33,6 +33,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.errors import InvalidOperationError, NotFoundError, UpstreamError
+from app.core.i18n import N_, _
 from app.models import Organization, Team
 from app.repositories import OrganizationRepository, TeamRepository
 from app.services import ntfy
@@ -50,19 +51,26 @@ ACTION_VIEW = "authentik_invite.view"
 VIEW_RIGHT = "authentik_stages_invitation.view_invitation"
 ADD_RIGHT = "authentik_stages_invitation.add_invitation"
 DELETE_RIGHT = "authentik_stages_invitation.delete_invitation"
-NOT_SET = "De Authentik-API is niet ingesteld (Integraties > Authentik-API)."
-NO_FLOW = (
-    f"De inschrijvingsflow van VaultX ({FLOW_SLUG}) staat nog niet in Authentik. Download de blueprint op "
-    "deze kaart en importeer hem één keer als beheerder in Authentik (Blueprints > Import)."
+NOT_SET = N_("The Authentik API is not set up (Integrations > Authentik API).")
+NO_FLOW = N_(
+    "The VaultX enrollment flow ({slug}) isn't in Authentik yet. Download the blueprint on this "
+    "card and import it once as an administrator in Authentik (Blueprints > Import)."
 )
-NO_RIGHTS = (
-    "Het Authentik-token mag geen uitnodigingen {what}. Zet de rol 'VaultX uitnodigen' (uit "
-    "deploy/authentik/vaultx-rechten.yaml) bij de groep vaultx-serviceaccount, of gebruik een token van een "
-    f"beheerder. Nodig: {VIEW_RIGHT}, {ADD_RIGHT} en {DELETE_RIGHT}."
+NO_RIGHTS = N_(
+    "The Authentik token may not {what} invitations. Add the role 'VaultX uitnodigen' (from "
+    "deploy/authentik/vaultx-rechten.yaml) to the group vaultx-serviceaccount, or use an "
+    "administrator's token. Needed: {VIEW_RIGHT}, {ADD_RIGHT} and {DELETE_RIGHT}."
 )
-NO_GROUP = (
-    "De groep {group} bestaat nog niet in Authentik: maak ze eerst met de kaart 'Groep in Authentik' op deze "
-    "pagina. Wie zich inschrijft, komt in die groep."
+
+
+def _no_rights(what: str) -> str:
+    """NO_RIGHTS in the request's language, with the verb (read, create, revoke) translated too."""
+    return _(NO_RIGHTS, what=_(what), VIEW_RIGHT=VIEW_RIGHT, ADD_RIGHT=ADD_RIGHT, DELETE_RIGHT=DELETE_RIGHT)
+
+
+NO_GROUP = N_(
+    "The group {group} doesn't exist in Authentik yet: create it first with the card 'Group in "
+    "Authentik' on this page. Whoever signs up ends up in that group."
 )
 
 # ------------------------------------------------------------------------------------------ blueprint
@@ -90,23 +98,23 @@ LABELS: dict[str, dict[str, str]] = {
 
 _BLUEPRINT = Template(
     """\
-# VaultX: inschrijven met een uitnodiging (backlog 261, plugin uitnodigen). Uitleg:
-# docs/teams-authentik.md, "Iemand uitnodigen". Gemaakt met: python -m app.cli authentik-invite-blueprint
+# VaultX: sign up with an invitation (backlog 261, plugin uitnodigen). Explanation:
+# docs/teams-authentik.md, "Invite someone". Made with: python -m app.cli authentik-invite-blueprint
 #
-# Importeren als beheerder in Authentik: open /if/admin/#/blueprints/instances > Import > File upload
-# > dit bestand (VaultX biedt het ook aan op de kaart Uitnodigen, met de teksten in jouw taal).
+# Import as an administrator in Authentik: open /if/admin/#/blueprints/instances > Import > File upload
+# > this file (VaultX also offers it on the Invite card, with the texts in your language).
 #
-# Wat dit maakt: de flow "$slug" (inschrijven, enkel zonder aangemeld te zijn) met
-# 1. de uitnodigingsstap (zonder geldige uitnodiging stopt de flow),
-# 2. een formulier: gebruikersnaam, naam, e-mail en twee keer het wachtwoord (geen regels voor de
-#    sterkte van het wachtwoord),
-# 3. het account aanmaken, met een expressiebeleid dat de nieuwe gebruiker in de groepen van de
-#    uitnodiging zet ("$groups_key" in de vaste gegevens, enkel groepen die al bestaan),
-# 4. aanmelden.
-# De uitnodigingen zelf maakt VaultX (rol "VaultX uitnodigen" in vaultx-rechten.yaml): die rol kan geen
-# flow, stap of beleid maken. Dit bestand maakt ze één keer, met jouw beheerdersaccount.
+# What this creates: the flow "$slug" (enrollment, only without being signed in) with
+# 1. the invitation stage (without a valid invitation the flow stops),
+# 2. a form: username, name, email and the password twice (no rules for the
+#    strength of the password),
+# 3. creating the account, with an expression policy that puts the new user in the groups of the
+#    invitation ("$groups_key" in the fixed data, only groups that already exist),
+# 4. signing in.
+# VaultX creates the invitations themselves (role "VaultX uitnodigen" in vaultx-rechten.yaml): that role
+# can't create a flow, stage or policy. This file creates them once, with your administrator account.
 #
-# Opnieuw importeren zet de flow en de stappen terug zoals hier beschreven. Getest met Authentik 2026.8.
+# Importing again restores the flow and the stages as described here. Tested with Authentik 2026.8.
 version: 1
 metadata:
   name: VaultX - uitnodigen
@@ -160,9 +168,9 @@ $prompt_refs
       name: $slug-groepen
     attrs:
       expression: |
-        # VaultX (backlog 261): de nieuwe gebruiker in de groepen van de uitnodiging zetten. De
-        # uitnodigingsstap zette de uitnodiging in de context; de stap die het account aanmaakt, voegt de
-        # groepen in "groups" toe. Enkel groepen die al bestaan.
+        # VaultX (backlog 261): put the new user in the groups of the invitation. The invitation
+        # stage put the invitation in the context; the stage that creates the account adds the
+        # groups in "groups". Only groups that already exist.
         from authentik.core.models import Group
 
         invitation = request.context.get("invitation")
@@ -190,8 +198,8 @@ $prompt_refs
       evaluate_on_plan: true
       re_evaluate_policies: false
 
-  # Het beleid hoort op deze binding en draait pas als de stap aan de beurt is: dan staat de
-  # uitnodiging al in de context.
+  # The policy belongs on this binding and only runs when the stage is due: by then the
+  # invitation is already in the context.
   - model: authentik_flows.flowstagebinding
     id: write-binding
     identifiers:
@@ -254,7 +262,7 @@ def blueprint(lang: str = "en") -> str:
       order: {order}
 """
         )
-    refs = "\n".join(f"        - !KeyOf prompt-{key.replace('_', '-')}" for key, _ in _FIELDS)
+    refs = "\n".join(f"        - !KeyOf prompt-{key.replace('_', '-')}" for key, _unused in _FIELDS)
     return _BLUEPRINT.substitute(
         slug=FLOW_SLUG,
         groups_key=GROUPS_KEY,
@@ -304,12 +312,12 @@ class AuthentikInviteService:
     ) -> tuple[Organization, Team | None]:
         org = await OrganizationRepository(self.db).get(org_id)
         if org is None or not p.can_view_org(org_id):
-            raise NotFoundError("Organisatie niet gevonden")
+            raise NotFoundError(_("Organization not found"))
         team = None
         if team_id is not None:
             team = await TeamRepository(self.db).in_org(org_id, team_id)
             if team is None:
-                raise NotFoundError("Team niet gevonden")
+                raise NotFoundError(_("Team not found"))
         if not p.can_manage_org(org_id):
             raise await self.audit.deny(
                 action,
@@ -335,7 +343,7 @@ class AuthentikInviteService:
     @staticmethod
     def _rights(exc: AuthentikError, what: str) -> Exception:
         if exc.status == 403:
-            return InvalidOperationError(NO_RIGHTS.format(what=what))
+            return InvalidOperationError(_no_rights(what))
         return UpstreamError(f"Authentik: {exc.message}")
 
     async def status(self, p: Principal, org_id: UUID, team_id: UUID | None) -> dict[str, Any]:
@@ -354,20 +362,20 @@ class AuthentikInviteService:
             "error": None,
         }
         if not self.settings.authentik_api_enabled:
-            return out | {"error": NOT_SET}
+            return out | {"error": _(NOT_SET)}
         now = datetime.now(UTC)
         try:
             async with self.authentik_factory() as client:
                 out["authentik"] = True
                 if not await client.flow_pk(FLOW_SLUG):
-                    return out | {"error": NO_FLOW}
+                    return out | {"error": _(NO_FLOW, slug=FLOW_SLUG)}
                 out["flow"] = True
                 out["group_exists"] = await client.group_by_name(group) is not None
                 try:
                     found = await client.invitations(FLOW_SLUG)
                 except AuthentikError as exc:
                     if exc.status == 403:
-                        return out | {"error": NO_RIGHTS.format(what="lezen")}
+                        return out | {"error": _no_rights(N_("read"))}
                     raise
         except AuthentikError as exc:
             return out | {"error": exc.message}
@@ -404,9 +412,9 @@ class AuthentikInviteService:
         """Een uitnodiging voor de groep van het team. De link staat enkel in dit antwoord."""
         org, team = await self._scope(p, org_id, team_id, ACTION_CREATE)
         if days not in DAYS:
-            raise InvalidOperationError(f"Geldig: {', '.join(map(str, DAYS))} dagen")
+            raise InvalidOperationError(_("Valid: {value} days", value=", ".join(map(str, DAYS))))
         if not self.settings.authentik_api_enabled:
-            raise InvalidOperationError(NOT_SET)
+            raise InvalidOperationError(_(NOT_SET))
         group = self.group_name(org, team)
         await self.db.commit()
         expires = datetime.now(UTC).replace(microsecond=0) + timedelta(days=days)
@@ -422,9 +430,9 @@ class AuthentikInviteService:
             async with self.authentik_factory() as client:
                 flow = await client.flow_pk(FLOW_SLUG)
                 if not flow:
-                    raise InvalidOperationError(NO_FLOW)
+                    raise InvalidOperationError(_(NO_FLOW, slug=FLOW_SLUG))
                 if await client.group_by_name(group) is None:
-                    raise InvalidOperationError(NO_GROUP.format(group=group))
+                    raise InvalidOperationError(_(NO_GROUP, group=group))
                 try:
                     made = await client.create_invitation(
                         {
@@ -436,12 +444,12 @@ class AuthentikInviteService:
                         }
                     )
                 except AuthentikError as exc:
-                    raise self._rights(exc, "maken") from exc
+                    raise self._rights(exc, N_("create")) from exc
         except AuthentikError as exc:
             raise UpstreamError(f"Authentik: {exc.message}") from exc
         token = str(made.get("pk") or "")
         if not token:
-            raise UpstreamError("Authentik gaf geen uitnodiging terug")
+            raise UpstreamError(_("Authentik returned no invitation"))
         await self.audit.record(
             ACTION_CREATE,
             p.actor,
@@ -459,10 +467,12 @@ class AuthentikInviteService:
         ntfy.later(
             self.settings,
             "authentik-uitnodiging",
-            "Uitnodiging gemaakt",
-            "Een beheerder maakte in VaultX een uitnodiging voor Authentik: daarmee maakt iemand zelf een "
-            "account in een team. Was dit niet de bedoeling? Trek ze in op de pagina van het team en kijk in "
-            "de auditlog wie ze maakte.",
+            _("Invitation created"),
+            _(
+                "An administrator created an invitation for Authentik in VaultX: with it someone "
+                "creates their own account in a team. Not intended? Revoke it on the team's page and "
+                "check in the audit log who created it."
+            ),
             priority=ntfy.WAARSCHUWING,
             tags=("envelope",),
             click=f"/audit?action={ACTION_CREATE}",
@@ -477,9 +487,9 @@ class AuthentikInviteService:
     async def revoke(self, p: Principal, org_id: UUID, team_id: UUID | None, invite_name: str) -> None:
         org, team = await self._scope(p, org_id, team_id, ACTION_REVOKE)
         if not NAME_RE.match(invite_name):
-            raise NotFoundError("Uitnodiging niet gevonden")
+            raise NotFoundError(_("Invitation not found"))
         if not self.settings.authentik_api_enabled:
-            raise InvalidOperationError(NOT_SET)
+            raise InvalidOperationError(_(NOT_SET))
         group = self.group_name(org, team)
         await self.db.commit()
         try:
@@ -492,15 +502,13 @@ class AuthentikInviteService:
                         and group in ((i.get("fixed_data") or {}).get(GROUPS_KEY) or [])
                     ]
                     if not found:
-                        raise NotFoundError(
-                            "Uitnodiging niet gevonden (al gebruikt, verlopen of ingetrokken?)"
-                        )
+                        raise NotFoundError(_("Invitation not found (already used, expired or revoked?)"))
                     for inv in found:
                         await client.delete_invitation(str(inv["pk"]))
                 except AuthentikError as exc:
                     if exc.status == 404:
-                        raise NotFoundError("Uitnodiging niet gevonden") from exc
-                    raise self._rights(exc, "intrekken") from exc
+                        raise NotFoundError(_("Invitation not found")) from exc
+                    raise self._rights(exc, N_("revoke")) from exc
         except AuthentikError as exc:
             raise UpstreamError(f"Authentik: {exc.message}") from exc
         await self.audit.record(

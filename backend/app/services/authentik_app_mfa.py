@@ -24,6 +24,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from app.core.i18n import N_, _
 from app.services.authentik_client import AuthentikClient, AuthentikError
 
 VALIDATE = "ak-stage-authenticator-validate-form"
@@ -57,14 +58,14 @@ KIND_LABELS = {
     "saml": "SAML",
     "ldap": "LDAP",
     "radius": "RADIUS",
-    "rac": "Extern bureaublad",
+    "rac": N_("Remote desktop"),
 }
 # Wat over LDAP/RADIUS kan: een code achter het wachtwoord, of een Duo-push.
 BIND_CLASSES = {"totp", "static", "duo"}
-NOT_SET = "De Authentik-API is niet ingesteld (Integraties > Authentik-API)."
-NO_RIGHTS = (
-    "Het Authentik-token mag niet alles lezen wat hiervoor nodig is. Zonder die rechten zou een app "
-    "sterker of zwakker lijken dan ze is."
+NOT_SET = N_("The Authentik API is not set up (Integrations > Authentik API).")
+NO_RIGHTS = N_(
+    "The Authentik token may not read everything needed for this. Without those rights an app "
+    "would look stronger or weaker than it is."
 )
 
 
@@ -171,11 +172,11 @@ def default_flow(flows: dict[str, Flow], brand_slug: str | None) -> tuple[Flow |
 
 def _authz_note(flow: Flow) -> str:
     who = {
-        REQUIRED: "een tweede factor",
-        OPTIONAL: "een tweede factor aan wie een toestel heeft",
-        CONDITIONAL: "een tweede factor als een beleid dat beslist",
+        REQUIRED: _("a second factor"),
+        OPTIONAL: _("a second factor from whoever has a device"),
+        CONDITIONAL: _("a second factor if a policy decides so"),
     }[flow.verdict]
-    return f"Bij elke toegang vraagt de autorisatieflow {flow.slug} {who}."
+    return _("On every access the authorization flow {slug} asks {who}.", slug=flow.slug, who=who)
 
 
 async def collect(client: AuthentikClient, public_base: str) -> dict[str, Any]:
@@ -189,7 +190,7 @@ async def collect(client: AuthentikClient, public_base: str) -> dict[str, Any]:
                 raise
             missing.append(right)
     if missing:
-        return {"authentik": True, "missing_rights": missing, "error": NO_RIGHTS}
+        return {"authentik": True, "missing_rights": missing, "error": _(NO_RIGHTS)}
 
     flows = analyse(data["flows"], data["bindings"], data["stages"], data["policies"])
     try:
@@ -242,28 +243,33 @@ async def collect(client: AuthentikClient, public_base: str) -> dict[str, Any]:
             verdict = flow.verdict if flow else UNKNOWN
             classes = set(flow.classes) if flow else set()
             if flow is None:
-                notes.append("De bindflow van de provider is niet gevonden.")
+                notes.append(_("The provider's bind flow was not found."))
             elif verdict != NONE and not classes & BIND_CLASSES:
                 notes.append(
-                    "De MFA-stap kent geen code of Duo-push: over LDAP en RADIUS kan dan niemand met een "
-                    "toestel binden."
+                    _(
+                        "The MFA stage knows no code or Duo push: over LDAP and RADIUS nobody with a "
+                        "device can bind."
+                    )
                 )
             elif verdict != NONE and kind in unreadable:
                 notes.append(
-                    f"Of codes achter het wachtwoord werken, is niet na te gaan (recht {unreadable[kind]})."
+                    _(
+                        "Whether codes after the password work can't be checked (right {value}).",
+                        value=unreadable[kind],
+                    )
                 )
             elif verdict != NONE and classes & {"totp", "static"}:
                 info = bind_info.get(int(p["pk"])) or {}
                 if info.get("mfa_support") is False:
                     notes.append(
-                        "MFA-ondersteuning staat uit op de provider: codes achter het wachtwoord werken niet."
+                        _("MFA support is off on the provider: codes after the password don't work.")
                     )
         else:
             own_pk = str(p.get("authentication_flow") or "")
             own_flow = bool(own_pk)
             flow = flows.get(own_pk) if own_pk else default
             if own_pk and flow is None:
-                notes.append("De aanmeldflow van de provider is niet gevonden.")
+                notes.append(_("The provider's authentication flow was not found."))
             verdict = flow.verdict if flow else UNKNOWN
             classes = set(flow.classes) if flow else set()
             if (
@@ -273,8 +279,14 @@ async def collect(client: AuthentikClient, public_base: str) -> dict[str, Any]:
                 and STRENGTH[weakest.verdict] < STRENGTH[verdict]
             ):
                 notes.append(
-                    f"{flow.slug} vraagt meer, maar wie al aangemeld is via {weakest.slug}, komt binnen "
-                    "zonder die flow: een Authentik-sessie geldt voor alle apps."
+                    _(
+                        (
+                            "{slug} asks for more, but whoever is already signed in through {slug2} gets "
+                            "in without that flow: an Authentik session applies to all apps."
+                        ),
+                        slug=flow.slug,
+                        slug2=weakest.slug,
+                    )
                 )
                 verdict = weakest.verdict
                 classes = set(weakest.classes)
@@ -290,7 +302,7 @@ async def collect(client: AuthentikClient, public_base: str) -> dict[str, Any]:
                 "slug": slug,
                 "name": str(p.get("assigned_application_name") or slug),
                 "kind": kind,
-                "kind_label": KIND_LABELS.get(kind) or str(p.get("verbose_name") or kind),
+                "kind_label": _(KIND_LABELS.get(kind) or str(p.get("verbose_name") or kind)),
                 "flow": flow.slug if flow else None,
                 "own_flow": own_flow,
                 "verdict": verdict,

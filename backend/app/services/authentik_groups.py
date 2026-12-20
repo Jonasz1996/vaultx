@@ -27,6 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.errors import InvalidOperationError, NotFoundError, UpstreamError
+from app.core.i18n import _
 from app.models import Organization, Team, User
 from app.repositories import MembershipRepository, OrganizationRepository, TeamRepository
 from app.services.audit import AuditService
@@ -88,12 +89,12 @@ class AuthentikGroupService:
     ) -> tuple[Organization, Team | None]:
         org = await OrganizationRepository(self.db).get(org_id)
         if org is None or not p.can_view_org(org_id):
-            raise NotFoundError("Organisatie niet gevonden")
+            raise NotFoundError(_("Organization not found"))
         team = None
         if team_id is not None:
             team = await TeamRepository(self.db).in_org(org_id, team_id)
             if team is None:
-                raise NotFoundError("Team niet gevonden")
+                raise NotFoundError(_("Team not found"))
         if not p.can_manage_org(org_id):
             raise await self.audit.deny(
                 f"authentik_group.{action}",
@@ -125,7 +126,7 @@ class AuthentikGroupService:
         await self.db.commit()  # geen open transactie tijdens het netwerkverkeer
         plan = GroupPlan("team" if team else "organization", name, False, parent_name=parent)
         if not self.settings.authentik_api_enabled:
-            plan.error = "De Authentik-API is niet ingesteld (Integraties > Authentik-API)."
+            plan.error = _("The Authentik API is not set up (Integrations > Authentik API).")
             return plan
         try:
             async with self.authentik_factory() as client:
@@ -150,11 +151,13 @@ class AuthentikGroupService:
         for user in people:
             label = _label(user)
             if not subjects[user.id]:
-                plan.unmapped.append(Person(label, str(user.id), reason="logt niet in via Authentik"))
+                plan.unmapped.append(
+                    Person(label, str(user.id), reason=_("doesn't log in through Authentik"))
+                )
                 continue
             ak = next((u for u in (self._match(users, s) for s in subjects[user.id]) if u is not None), None)
             if ak is None:
-                plan.unmapped.append(Person(label, str(user.id), reason="geen Authentik-gebruiker gevonden"))
+                plan.unmapped.append(Person(label, str(user.id), reason=_("no Authentik user found")))
                 continue
             pk = int(ak["pk"])
             wanted.add(pk)
@@ -171,7 +174,7 @@ class AuthentikGroupService:
         if plan.error:
             raise UpstreamError(f"Authentik: {plan.error}")
         if plan.exists:
-            raise InvalidOperationError(f"De groep {plan.name} bestaat al in Authentik.")
+            raise InvalidOperationError(_("The group {name} already exists in Authentik.", name=plan.name))
         try:
             async with self.authentik_factory() as client:
                 parent_pk = plan.parent_pk
@@ -200,7 +203,7 @@ class AuthentikGroupService:
             raise UpstreamError(f"Authentik: {plan.error}")
         if not plan.exists or plan.group_pk is None:
             raise InvalidOperationError(
-                f"De groep {plan.name} bestaat nog niet in Authentik: maak ze eerst aan."
+                _("The group {name} doesn't exist in Authentik yet: create it first.", name=plan.name)
             )
         allowed_removals = {x.authentik_pk for x in plan.only_in_authentik}
         removals = [pk for pk in remove or [] if pk in allowed_removals]

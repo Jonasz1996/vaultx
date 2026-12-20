@@ -7,7 +7,10 @@ import pytest
 from app.core.config import get_settings
 from app.services.icons import Icon
 from tests.fake_authentik import FakeAuthentik
-from tests.test_authentik_protect import _apply, fast_probe  # noqa: F401 - fixture: snelle controle na Authentik
+from tests.test_authentik_protect import (  # noqa: F401 - fixture: snelle controle na Authentik
+    _apply,
+    fast_probe,
+)
 from tests.test_authentik_protect import _setup as _npm_setup
 from tests.test_sso_beheer import _authentik_like_jonas, _put_json, _setup
 

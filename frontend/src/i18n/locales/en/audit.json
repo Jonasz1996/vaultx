@@ -23,6 +23,9 @@
     "vault.passkey_unlock.add": "Link a passkey to unlock the vault",
     "vault.passkey_unlock.remove": "Remove a passkey that unlocks the vault",
     "vault.password.change": "Change master password",
+    "vault.recovery_key.create": "Create recovery key",
+    "vault.recovery_key.delete": "Delete recovery key",
+    "vault.recovery_key.use": "Master password reset with recovery key",
     "vault.key_rotation.start": "Replace vault key: start",
     "vault.key_rotation.commit": "Replace vault key",
     "vault.key_rotation.undo": "Undo key rotation",
@@ -113,6 +116,7 @@
     "links.bulk": "Change several links at once",
     "links.merge": "Merge duplicate links",
     "links.merge/groups": "Merge duplicate links in {n} groups",
+    "links.bar.sync": "Sync the bookmarks bar with Links",
     "links.check": "Check link again",
     "links.collection.create": "Create link collection",
     "links.collection.delete": "Delete link collection",
@@ -296,7 +300,9 @@
     "sso_plugin.delete": "Delete device in SSO plugins",
     "sso_plugin.host_key": "Fetch or confirm a device's SSH host key",
     "sso_plugin.rollout": "Roll out or remove SSO plugin",
-    "sso_plugin.check": "Check a device's login page and SSO button"
+    "sso_plugin.check": "Check a device's login page and SSO button",
+    "system.crash_reports.clear": "Delete crash reports",
+    "system.crash_reports.clear/n": "Delete {n} crash reports"
   },
   "n": {
     "files": {
@@ -394,6 +400,10 @@
     "archivesMoved": {
       "one": "{count} copy moved",
       "other": "{count} copies moved"
+    },
+    "barFolders": {
+      "one": "{count} folder changed",
+      "other": "{count} folders changed"
     },
     "newLinks": {
       "one": "{count} new link",

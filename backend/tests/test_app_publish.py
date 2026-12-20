@@ -330,7 +330,7 @@ async def test_unpublish_removes_host_authentik_and_catalog(admin, fake_npm, fak
     assert "In Authentik verwijderd" in done["message"]
     assert fake_npm.host(change["npm_id"]) is None
     assert not fake_authentik.providers and not fake_authentik.applications
-    assert done["before"]["advanced_config"].startswith("# Gepubliceerd door VaultX")
+    assert done["before"]["advanced_config"].startswith("# Published by VaultX")
     apps = (await admin.get("/api/v1/catalog", params={"organization_id": org["id"]})).json()
     assert "Grafana" not in [a["name"] for a in apps]
     hosts = {h["id"]: h for h in (await admin.get(f"{base}/hosts")).json()}

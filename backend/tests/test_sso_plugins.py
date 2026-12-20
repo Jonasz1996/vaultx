@@ -836,6 +836,7 @@ async def test_home_assistant_daily_check_notifies(admin, monkeypatch, ntfy_box)
 def test_home_assistant_recipe_and_detection():
     from types import SimpleNamespace
 
+    from app.core.i18n import translate
     from app.services.sso_live import detect_plugins
     from app.services.sso_recipes import app_kind, recipe_for
 
@@ -845,7 +846,7 @@ def test_home_assistant_recipe_and_detection():
     assert app_kind(app) == "home-assistant"
     kind, recipe = recipe_for(app)
     assert recipe.method == "oidc" and recipe.redirect_templates == ("{url}/auth/sso_login/callback",)
-    assert any("domein" in w for w in recipe.warnings)
+    assert any("domein" in translate("nl", w) for w in recipe.warnings)
     live = SimpleNamespace(
         redirect_uris=["https://homeassistant.example.org/auth/sso_login/callback"],
         client_id="abc",

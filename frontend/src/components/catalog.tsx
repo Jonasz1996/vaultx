@@ -4,6 +4,7 @@ import { api } from "../api/client";
 import type { Application, AuthentikOutposts, AuthMethod, DetectionWarning, NpmConnection } from "../api/types";
 import { authLabels, statusInfo } from "../format";
 import { Badge, ErrorBox } from "./ui";
+import { t as tx } from "../i18n";
 
 export function StatusBadge({ status }: { status: string }) {
   const s = statusInfo[status] ?? { label: status, tone: "neutral" as const, hint: "" };
@@ -56,7 +57,7 @@ export function ApplicationForm({
   onSubmit,
   error,
   pending,
-  submitLabel = "Opslaan",
+  submitLabel = tx("ui.catalog.save"),
   note,
 }: {
   initial?: Partial<Application>;
@@ -90,7 +91,7 @@ export function ApplicationForm({
     <form onSubmit={submit} className="form">
       {note && <div className="info-box small">{note}</div>}
       <label className="field">
-        <span>Naam</span>
+        <span>{tx("ui.catalog.name")}</span>
         <input required value={name} onChange={(e) => setName(e.target.value)} />
       </label>
       <label className="field">
@@ -99,7 +100,7 @@ export function ApplicationForm({
       </label>
       <div className="grid-form">
         <label className="field">
-          <span>Aanmelding</span>
+          <span>{tx("ui.catalog.signIn")}</span>
           <select value={auth} onChange={(e) => setAuth(e.target.value as AuthMethod)}>
             {AUTH_OPTIONS.map((a) => (
               <option key={a} value={a}>
@@ -118,7 +119,7 @@ export function ApplicationForm({
         <input placeholder="monitoring, ops" value={tags} onChange={(e) => setTags(e.target.value)} />
       </label>
       <label className="field">
-        <span>Omschrijving</span>
+        <span>{tx("ui.catalog.description")}</span>
         <textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
       </label>
       <ErrorBox error={error} />
@@ -168,30 +169,29 @@ function OutpostPicker({
   const selected = known.find((o) => o.pk === value);
   return (
     <label className="field">
-      <span>Authentik-kant automatisch aanmaken</span>
+      <span>{tx("ui.catalog.createTheAuthentikSideAutomatically")}</span>
       <select value={value} onChange={(e) => onChange(e.target.value)} disabled={!data?.configured && !value}>
-        <option value="">Nee, de provider maak ik zelf in Authentik</option>
+        <option value="">{tx("ui.catalog.noICreateTheProvider")}</option>
         {known.map((o) => (
           <option key={o.pk} value={o.pk}>
-            Ja, op outpost {o.name}
+            {tx("ui.catalog.yesOnOutpost")} {o.name}
           </option>
         ))}
-        {value && !selected && <option value={value}>Ja, op outpost {value} (niet gevonden)</option>}
+        {value && !selected && <option value={value}>{tx("ui.catalog.yesOnOutpost")} {value} {tx("ui.catalog.notFound")}</option>}
       </select>
       <small className="muted">
         {outposts.isLoading
-          ? "Outposts ophalen uit Authentik…"
+          ? tx("ui.catalog.fetchingOutpostsFromAuthentik")
           : !data?.configured
-            ? "De Authentik-API is niet ingesteld (Integraties > Authentik-API)."
+            ? tx("ui.catalog.theAuthentikApiIsNot")
             : data.error
               ? `Authentik: ${data.error}`
-              : "VaultX maakt dan per host een proxy provider (forward auth), een applicatie en de groepsbinding " +
-                "aan, en zet de provider op deze outpost. Bij weghalen ruimt het die weer op."}
+              : tx("ui.catalog.vaultxThenCreatesAProxy") +
+                tx("ui.catalog.andPutsTheProviderOn")}
       </small>
       {selected && !selected.authentik_host && (
         <small className="warn-box small">
-          Bij deze outpost is <code>authentik_host</code> leeg. Vul in Authentik bij de outpost de publieke URL van
-          Authentik in, anders weet de outpost niet waar een browser zich moet aanmelden.
+          {tx("ui.catalog.onThisOutpost")} <code>authentik_host</code> {tx("ui.catalog.isEmptyFillInThe")}
         </small>
       )}
     </label>
@@ -247,11 +247,11 @@ export function ConnectionForm({
   return (
     <form onSubmit={submit} className="form">
       <label className="field">
-        <span>Naam</span>
+        <span>{tx("ui.catalog.name")}</span>
         <input required placeholder="Homelab NPM" value={name} onChange={(e) => setName(e.target.value)} />
       </label>
       <label className="field">
-        <span>Beheer-URL van NPM</span>
+        <span>{tx("ui.catalog.adminUrlOfNpm")}</span>
         <input
           required
           type="url"
@@ -259,65 +259,62 @@ export function ConnectionForm({
           value={baseUrl}
           onChange={(e) => setBaseUrl(e.target.value)}
         />
-        <small className="muted">De poort van de NPM-beheerinterface (standaard 81), niet de proxypoort.</small>
+        <small className="muted">{tx("ui.catalog.thePortOfTheNpm")}</small>
       </label>
       <label className="field">
-        <span>E-mailadres NPM-account</span>
+        <span>{tx("ui.catalog.emailAddressOfTheNpm")}</span>
         <input required value={identity} onChange={(e) => setIdentity(e.target.value)} />
       </label>
       <label className="field">
-        <span>Wachtwoord</span>
+        <span>{tx("ui.catalog.password")}</span>
         <input
           type="password"
           required={!editing}
           autoComplete="new-password"
-          placeholder={editing ? "Ongewijzigd laten (opnieuw invullen bij een andere URL of gebruiker)" : ""}
+          placeholder={editing ? tx("ui.catalog.leaveUnchangedFillInAgain") : ""}
           value={secret}
           onChange={(e) => setSecret(e.target.value)}
         />
         <small className="muted">
-          Wordt versleuteld opgeslagen en nooit teruggegeven. Gebruik een apart NPM-account zonder 2FA. Om te
-          lezen volstaat "Proxy Hosts: View"; om Authentik-bescherming te zetten is "Manage" nodig.
+          {tx("ui.catalog.storedEncryptedAndNeverReturned")}
         </small>
       </label>
       <label className="check">
         <input type="checkbox" checked={verifyTls} onChange={(e) => setVerifyTls(e.target.checked)} />
-        TLS-certificaat controleren
+        {tx("ui.catalog.checkTheTlsCertificate")}
       </label>
       <label className="check">
         <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
-        Automatisch synchroniseren
+        {tx("ui.catalog.synchronizeAutomatically")}
       </label>
       <fieldset className="form-group">
-        <legend>Authentik-bescherming zetten</legend>
+        <legend>{tx("ui.catalog.setAuthentikProtection")}</legend>
         <label className="check">
           <input type="checkbox" checked={writeEnabled} onChange={(e) => setWriteEnabled(e.target.checked)} />
-          VaultX mag proxy hosts in deze NPM wijzigen
+          {tx("ui.catalog.vaultxMayChangeProxyHosts")}
         </label>
         <small className="muted">
-          Enkel op vraag van een beheerder, per host, met eerst een voorbeeld. Mislukt de controle achteraf, dan
-          zet VaultX de vorige config terug.
+          {tx("ui.catalog.onlyAtAnAdministratorS")}
         </small>
         <label className="field">
-          <span>Authentik-outpost, gezien vanuit NPM</span>
+          <span>{tx("ui.catalog.authentikOutpostAsSeenFrom")}</span>
           <input
             placeholder="http://authentik-server:9000"
             value={outpost}
             onChange={(e) => setOutpost(e.target.value)}
           />
           <small className="muted">
-            Het adres waarop nginx in NPM de outpost bereikt, zonder pad. Voor de ingebouwde outpost is dat de
-            Authentik-server zelf.
+            {tx("ui.catalog.theAddressOnWhichNginx")}
           </small>
         </label>
         <OutpostPicker orgId={orgId} value={outpostPk} onChange={setOutpostPk} />
         <div className="grid-form grid-probe">
           <label className="field">
-            <span>Controleadres van NPM</span>
-            <input placeholder="host van de beheer-URL" value={probeHost} onChange={(e) => setProbeHost(e.target.value)} />
+            <span>{tx("ui.catalog.checkAddressOfNpm")}</span>
+            <input placeholder={tx("ui.catalog.hostOfTheAdminUrl")} value={probeHost} onChange={(e) => setProbeHost(e.target.value)} />
           </label>
           <label className="field">
-            <span>HTTP-poort</span>
+            <span>{tx("ui.catalog.httpPort")}</span>
             <input
               type="number"
               min={1}
@@ -327,7 +324,7 @@ export function ConnectionForm({
             />
           </label>
           <label className="field">
-            <span>HTTPS-poort</span>
+            <span>{tx("ui.catalog.httpsPort")}</span>
             <input
               type="number"
               min={1}
@@ -338,26 +335,24 @@ export function ConnectionForm({
           </label>
         </div>
         <small className="muted">
-          Hier spreekt VaultX een host aan voor en na een wijziging, met de domeinnaam als Host-header. Leeg =
-          de host van de beheer-URL.
+          {tx("ui.catalog.hereVaultxTalksToA")}
         </small>
         <label className="field">
-          <span>CSS-thema bij publiceren</span>
+          <span>{tx("ui.catalog.cssThemeWhenPublishing")}</span>
           <input
             placeholder="https://css.example.be/{app}.css"
             value={theme}
             onChange={(e) => setTheme(e.target.value)}
           />
           <small className="muted">
-            Optioneel. Bij "App publiceren" wordt <code>{"{app}"}</code> de naam van de app (bv. proxmox-ve); het
-            thema blijft per app aan te passen.
+            {tx("ui.catalog.optionalOnPublishApp")} <code>{"{app}"}</code> {tx("ui.catalog.becomesTheNameOfThe")}
           </small>
         </label>
       </fieldset>
       <ErrorBox error={error} />
       <div className="form-actions">
         <button className="btn btn-primary" disabled={pending}>
-          {editing ? "Opslaan" : "Koppelen"}
+          {editing ? tx("ui.catalog.save") : tx("ui.catalog.connect")}
         </button>
       </div>
     </form>

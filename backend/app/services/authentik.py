@@ -6,6 +6,7 @@ from uuid import UUID
 
 from app.core.config import Settings
 from app.core.errors import PermissionDeniedError
+from app.core.i18n import _
 from app.services.authentik_client import AuthentikClient, AuthentikError
 from app.services.npm_write import AuthentikFactory
 from app.services.principal import Principal
@@ -27,7 +28,9 @@ class AuthentikService:
 
     async def outposts(self, p: Principal, org_id: UUID) -> dict:
         if not p.can_manage_org(org_id):
-            raise PermissionDeniedError("Enkel beheerders van de organisatie kiezen een Authentik-outpost")
+            raise PermissionDeniedError(
+                _("Only administrators of the organization choose an Authentik outpost")
+            )
         out: dict = {
             "configured": self.settings.authentik_api_enabled,
             "api_url": self.settings.authentik_base_url,

@@ -48,6 +48,7 @@ from app import plugins
 from app.core.config import Settings
 from app.core.db import get_sessionmaker
 from app.core.errors import ConflictError, NotFoundError, TooManyAttemptsError, VaultXError
+from app.core.i18n import _
 from app.models import Link, LinkArchive, LinkArchiveJob, LinkArchiveSettings, User
 from app.services import icons, job_runs, readable
 from app.services.audit import AuditService
@@ -116,7 +117,7 @@ async def fetch_page(url: str, allow_private: Callable[[str], bool]) -> FetchedP
     """De pagina zelf (hoogstens 2 MB, een grotere wordt afgekapt), met de beveiligde fetch."""
     parts = urlsplit(url)
     if parts.scheme not in ("http", "https") or not parts.hostname:
-        raise ArchiveError("enkel http- of https-adressen")
+        raise ArchiveError(_("only http or https addresses"))
     headers = {"User-Agent": USER_AGENT, "Accept": ACCEPT, "Accept-Language": "nl,en;q=0.8"}
     try:
         async with (
@@ -131,18 +132,18 @@ async def fetch_page(url: str, allow_private: Callable[[str], bool]) -> FetchedP
             resp, body, final = await icons.get_limited(client, url, MAX_PAGE_BYTES + 1)
     except icons.BlockedAddress:
         raise ArchiveError(
-            "dit adres haalt VaultX niet op: enkel publieke adressen of je eigen apps uit NPM"
+            _("VaultX doesn't fetch this address: only public addresses or your own apps from NPM")
         ) from None
     except httpx.TooManyRedirects:
-        raise ArchiveError("te veel doorverwijzingen") from None
+        raise ArchiveError(_("too many redirects")) from None
     except (httpx.TimeoutException, TimeoutError):
-        raise ArchiveError("geen antwoord op tijd") from None
+        raise ArchiveError(_("no answer in time")) from None
     except httpx.InvalidURL:
-        raise ArchiveError("ongeldig adres") from None
+        raise ArchiveError(_("invalid address")) from None
     except (httpx.HTTPError, OSError):
-        raise ArchiveError("niet bereikbaar") from None
+        raise ArchiveError(_("not reachable")) from None
     if not 200 <= resp.status_code < 300:
-        raise ArchiveError(f"de server antwoordde HTTP {resp.status_code}")
+        raise ArchiveError(_("the server answered HTTP {status_code}", status_code=resp.status_code))
     return FetchedPage(
         body=body[:MAX_PAGE_BYTES],
         url=final,
@@ -168,7 +169,7 @@ async def fetch_preview(url: str, allow_private: Callable[[str], bool]) -> Previ
                 headers=headers,
             ) as client,
         ):
-            resp, body, _ = await icons.get_limited(client, url, MAX_PREVIEW_BYTES + 1)
+            resp, body, _unused = await icons.get_limited(client, url, MAX_PREVIEW_BYTES + 1)
     except (icons.BlockedAddress, httpx.HTTPError, httpx.InvalidURL, OSError, TimeoutError, ValueError):
         return None
     if not 200 <= resp.status_code < 300 or len(body) > MAX_PREVIEW_BYTES:
@@ -260,7 +261,7 @@ class LinkArchiver:
         """Ophalen en lezen; geeft de kopie als JSON-document (of een ArchiveError) en, met de plugin
         links-kaarten, de afbeelding van de pagina als die er is."""
         if urlsplit(link.url).scheme.lower() not in ("http", "https"):
-            raise ArchiveError("enkel http- of https-adressen")
+            raise ArchiveError(_("only http or https addresses"))
         allow, own = await self._allow(user)
         # Geen databaseverbinding vasthouden terwijl de site antwoordt (tot 25 seconden).
         await self.db.commit()
@@ -268,16 +269,18 @@ class LinkArchiver:
         start, end = _host(link.url), _host(page.url)
         if start in own and end != start:
             raise ArchiveError(
-                "de pagina stuurt door naar een andere host (een aanmeldpagina?); VaultX bewaart enkel "
-                "wat zonder aanmelden zichtbaar is"
+                _(
+                    "the page redirects to another host (a sign-in page?); VaultX only keeps what is "
+                    "visible without signing in"
+                )
             )
         try:
             result = await asyncio.to_thread(readable.extract, page.body, page.content_type, page.url)
         except readable.ReadableError as exc:
             raise ArchiveError(exc.message) from None
         except Exception:  # noqa: BLE001 - een rare pagina mag niets anders breken
-            log.exception("Leesbare kopie van %s: lezen mislukt", _host(link.url))
-            raise ArchiveError("de pagina kon niet gelezen worden") from None
+            log.exception("Readable copy of %s: reading failed", _host(link.url))
+            raise ArchiveError(_("the page could not be read")) from None
         preview = None
         if result.image and plugins.is_enabled(CARDS):
             preview = await self.preview_fetcher(result.image, allow)
@@ -322,7 +325,7 @@ class LinkArchiver:
     async def _link(self, p: Principal, link_id: UUID) -> Link:
         link = await self.db.scalar(select(Link).where(Link.id == link_id, Link.user_id == p.user.id))
         if link is None:
-            raise NotFoundError("Link niet gevonden")
+            raise NotFoundError(_("Link not found"))
         return link
 
     async def save_now(self, p: Principal, link_id: UUID) -> Link:
@@ -331,7 +334,7 @@ class LinkArchiver:
         current = next((a for a in link.archives if a.kind == "readable"), None)
         if current is not None and current.created_at and now - current.created_at < MANUAL_GAP:
             wait = int((MANUAL_GAP - (now - current.created_at)).total_seconds()) + 1
-            raise TooManyAttemptsError("Deze link is net bewaard; probeer zo opnieuw", retry_after=wait)
+            raise TooManyAttemptsError(_("This link was just saved; try again in a moment"), retry_after=wait)
         try:
             doc, preview = await self.capture(link, p.user, now)
         except ArchiveError as exc:
@@ -342,7 +345,7 @@ class LinkArchiver:
                 .values(due_at=None, last_error=exc.message[:ERROR_MAX])
             )
             await self.db.commit()
-            raise VaultXError(f"Kon de pagina niet bewaren: {exc.message}") from None
+            raise VaultXError(_("Couldn't save the page: {message}", message=exc.message)) from None
         size = self.store(link, doc, now, preview)
         await self.db.execute(delete(LinkArchiveJob).where(LinkArchiveJob.link_id == link.id))
         await AuditService(self.db).record(
@@ -361,14 +364,14 @@ class LinkArchiver:
             await self.db.commit()
         except IntegrityError:
             await self.db.rollback()
-            raise ConflictError("Deze link werd net bewaard; vernieuw de pagina") from None
+            raise ConflictError(_("This link was just saved; refresh the page")) from None
         return link
 
     async def remove(self, p: Principal, link_id: UUID) -> None:
         link = await self._link(p, link_id)
         current = next((a for a in link.archives if a.kind == "readable"), None)
         if current is None:
-            raise NotFoundError("Deze link heeft geen leesbare kopie")
+            raise NotFoundError(_("This link has no readable copy"))
         link.archives.remove(current)
         link.text_content = None
         link.updated_at = datetime.now(UTC)
@@ -444,8 +447,8 @@ class LinkArchiver:
         except ArchiveError as exc:
             message = exc.message
         except Exception:  # noqa: BLE001 - een kapotte pagina mag de andere niet tegenhouden
-            log.exception("Leesbare kopie van %s: onverwachte fout", _host(link.url))
-            message = "onverwachte fout bij het bewaren"
+            log.exception("Readable copy of %s: unexpected error", _host(link.url))
+            message = _("unexpected error while saving")
         else:
             self.store(link, doc, now, preview)
             await self.db.execute(delete(LinkArchiveJob).where(LinkArchiveJob.link_id == link.id))
@@ -505,9 +508,9 @@ async def archive_round(
                 await db.commit()
             except Exception:
                 await db.rollback()
-                log.exception("Leesbare kopie %s: opslaan mislukt", link_id)
+                log.exception("Readable copy %s: saving failed", link_id)
     if saved:
-        log.info("Links: %d leesbare kopieën bewaard", saved)
+        log.info("Links: %d readable copies saved", saved)
     return saved
 
 
@@ -518,7 +521,7 @@ async def run_scheduler(settings: Settings) -> None:
             async with job_runs.track("links-archief"):
                 await archive_round(settings)
         except Exception:
-            log.exception("Leesbare kopieën: ronde mislukt")
+            log.exception("Readable copies: round failed")
         await asyncio.sleep(ROUND_SECONDS)
 
 

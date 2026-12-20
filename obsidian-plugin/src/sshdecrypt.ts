@@ -22,11 +22,12 @@ import {
   toB64,
 } from "../../frontend/src/vault/sshkeys";
 import { bcryptPbkdf } from "./bcryptPbkdf";
+import { pt } from "./texts";
 
 /** De wachtzin past niet (of de sleutel is beschadigd: dat is niet te onderscheiden). */
 export class WrongPassphrase extends SshKeyError {
   constructor() {
-    super("De wachtzin klopt niet");
+    super(pt("sshdecrypt.thePassphraseIsWrong"));
   }
 }
 
@@ -40,7 +41,7 @@ class Reader {
   constructor(readonly buf: Uint8Array) {}
 
   bytes(n: number): Uint8Array {
-    if (n < 0 || this.at + n > this.buf.length) throw new SshKeyError("Sleutel is onvolledig of beschadigd");
+    if (n < 0 || this.at + n > this.buf.length) throw new SshKeyError(pt("sshdecrypt.keyIsIncompleteOrDamaged"));
     const out = this.buf.slice(this.at, this.at + n);
     this.at += n;
     return out;
@@ -89,7 +90,7 @@ function unsigned(b: Uint8Array, size = 0): Uint8Array {
   let i = 0;
   while (i < b.length - 1 && b[i] === 0) i++;
   const v = b.slice(i);
-  if (size && v.length > size) throw new SshKeyError("Ongeldige sleutel (getal te groot)");
+  if (size && v.length > size) throw new SshKeyError(pt("sshdecrypt.invalidKeyNumberTooLarge"));
   return size && v.length < size ? concat(new Uint8Array(size - v.length), v) : v;
 }
 
@@ -127,18 +128,18 @@ interface OpenSshFile {
 function readOpenSsh(text: string): OpenSshFile {
   const start = text.indexOf(OPENSSH_BEGIN);
   const end = text.indexOf(OPENSSH_END);
-  if (start < 0 || end < start) throw new SshKeyError("Geen OpenSSH-sleutel");
+  if (start < 0 || end < start) throw new SshKeyError(pt("sshdecrypt.notAnOpensshKey"));
   const r = new Reader(fromB64(text.slice(start + OPENSSH_BEGIN.length, end)));
   const magic = r.bytes(MAGIC.length);
-  if (!magic.every((x, i) => x === MAGIC[i])) throw new SshKeyError("Geen OpenSSH-sleutel (openssh-key-v1)");
+  if (!magic.every((x, i) => x === MAGIC[i])) throw new SshKeyError(pt("sshdecrypt.notAnOpensshKeyOpenssh"));
   const cipher = r.text();
   const kdf = r.text();
   const kdfOptions = r.string();
-  if (r.uint32() !== 1) throw new SshKeyError("Meer dan één sleutel in dit bestand: plak er één per item");
+  if (r.uint32() !== 1) throw new SshKeyError(pt("sshdecrypt.moreThanOneKeyIn"));
   const publicBlob = r.string();
   const length = r.uint32();
   const sealed = r.bytes(Math.min(r.buf.length - r.at, length + 16));
-  if (sealed.length < length) throw new SshKeyError("Sleutel is onvolledig of beschadigd");
+  if (sealed.length < length) throw new SshKeyError(pt("sshdecrypt.keyIsIncompleteOrDamaged"));
   return { cipher, kdf, kdfOptions, publicBlob, sealed, length };
 }
 
@@ -161,35 +162,35 @@ export function isPpk(text: string): boolean {
 export function readPpk(text: string): PpkFile {
   const lines = text.replace(/\r\n?/g, "\n").trim().split("\n");
   const head = /^PuTTY-User-Key-File-(\d+): (\S+)$/.exec(lines[0] ?? "");
-  if (!head) throw new SshKeyError("Geen PuTTY-sleutel (.ppk)");
+  if (!head) throw new SshKeyError(pt("sshdecrypt.notAPuttyKeyPpk"));
   const version = Number(head[1]);
   if (version !== 2 && version !== 3) {
-    throw new SshKeyError(`PuTTY-sleutel versie ${version} wordt niet ondersteund: bewaar hem opnieuw met een recente PuTTYgen`);
+    throw new SshKeyError(pt("sshdecrypt.puttyKeyVersionVersionIs", { version }));
   }
   const fields = new Map<string, string>();
   const blobs = new Map<string, Uint8Array>();
   for (let i = 1; i < lines.length; i++) {
     const m = /^([A-Za-z0-9-]+): ?(.*)$/.exec(lines[i]);
-    if (!m) throw new SshKeyError("PuTTY-sleutel is beschadigd");
+    if (!m) throw new SshKeyError(pt("sshdecrypt.puttyKeyIsDamaged"));
     const [, key, value] = m;
     if (key === "Public-Lines" || key === "Private-Lines") {
       const n = Number(value);
-      if (!Number.isInteger(n) || n < 0 || i + n >= lines.length + 1) throw new SshKeyError("PuTTY-sleutel is beschadigd");
+      if (!Number.isInteger(n) || n < 0 || i + n >= lines.length + 1) throw new SshKeyError(pt("sshdecrypt.puttyKeyIsDamaged"));
       blobs.set(key, fromB64(lines.slice(i + 1, i + 1 + n).join("")));
       i += n;
     } else fields.set(key, value);
   }
   const need = (key: string) => {
     const v = fields.get(key);
-    if (v === undefined) throw new SshKeyError(`PuTTY-sleutel mist ${key}`);
+    if (v === undefined) throw new SshKeyError(pt("sshdecrypt.puttyKeyIsMissingKey", { key }));
     return v;
   };
   const publicBlob = blobs.get("Public-Lines");
   const privateBlob = blobs.get("Private-Lines");
-  if (!publicBlob || !privateBlob) throw new SshKeyError("PuTTY-sleutel mist Public-Lines of Private-Lines");
+  if (!publicBlob || !privateBlob) throw new SshKeyError(pt("sshdecrypt.puttyKeyIsMissingPublic"));
   const encryption = need("Encryption");
   if (encryption !== "none" && encryption !== "aes256-cbc") {
-    throw new SshKeyError(`PuTTY-versleuteling ${encryption} wordt niet ondersteund`);
+    throw new SshKeyError(pt("sshdecrypt.puttyEncryptionEncryptionIsNot", { encryption }));
   }
   const out: PpkFile = {
     version,
@@ -202,7 +203,7 @@ export function readPpk(text: string): PpkFile {
   };
   if (version === 3 && encryption !== "none") {
     const salt = need("Argon2-Salt");
-    if (!/^(?:[0-9a-fA-F]{2})+$/.test(salt)) throw new SshKeyError("PuTTY-sleutel: ongeldige Argon2-Salt");
+    if (!/^(?:[0-9a-fA-F]{2})+$/.test(salt)) throw new SshKeyError(pt("sshdecrypt.puttyKeyInvalidArgon2Salt"));
     out.argon2 = {
       kind: need("Key-Derivation"),
       memory: Number(need("Argon2-Memory")),
@@ -245,10 +246,10 @@ function decryptOpenSsh(text: string, passphrase: string): SshPrivateKey {
   const spec = OPENSSH_CIPHERS[f.cipher];
   if (!spec) {
     throw new SshKeyError(
-      `Versleuteling ${f.cipher} wordt niet ondersteund: haal de wachtzin eraf met \`ssh-keygen -p -N "" -f <bestand>\` (op een kopie)`,
+      pt("sshdecrypt.encryptionCipherIsNotSupported", { cipher: f.cipher }),
     );
   }
-  if (f.kdf !== "bcrypt") throw new SshKeyError(`Sleutelafleiding ${f.kdf} wordt niet ondersteund`);
+  if (f.kdf !== "bcrypt") throw new SshKeyError(pt("sshdecrypt.keyDerivationKdfIsNot", { kdf: f.kdf }));
   const opts = new Reader(f.kdfOptions);
   const salt = opts.string();
   const rounds = opts.uint32();
@@ -258,7 +259,7 @@ function decryptOpenSsh(text: string, passphrase: string): SshPrivateKey {
   const iv = derived.slice(spec.key);
   // Zoals OpenSSH: een veelvoud van de blokgrootte, en bij GCM de volledige tag erachter.
   if (f.length < 16 || f.length % 16 || f.sealed.length < f.length + spec.tag) {
-    throw new SshKeyError("Sleutel is onvolledig of beschadigd");
+    throw new SshKeyError(pt("sshdecrypt.keyIsIncompleteOrDamaged"));
   }
   const body = f.sealed.slice(0, f.length);
   let plain: Uint8Array;
@@ -299,7 +300,7 @@ function decryptPem(text: string, passphrase: string): SshPrivateKey {
   } catch (err) {
     const code = (err as { code?: string }).code ?? "";
     if (/BAD_DECRYPT|bad decrypt|INTERRUPTED_OR_CANCELLED|ERR_OSSL/i.test(`${code} ${String(err)}`)) throw new WrongPassphrase();
-    throw new SshKeyError("PEM-sleutel kon niet gelezen worden");
+    throw new SshKeyError(pt("sshdecrypt.pemKeyCouldNotBe"));
   }
   const { type, blob } = publicBlobOf(jwk);
   return { type, publicBlob: blob, comment: "", jwk };
@@ -329,11 +330,11 @@ async function ppkKeys(ppk: PpkFile, passphrase: string): Promise<{ key: Uint8Ar
   }
   if (ppk.encryption === "none") return { key: new Uint8Array(0), iv: new Uint8Array(0), mac: new Uint8Array(0) };
   const a = ppk.argon2;
-  if (!a) throw new SshKeyError("PuTTY-sleutel mist de Argon2-instellingen");
+  if (!a) throw new SshKeyError(pt("sshdecrypt.puttyKeyIsMissingThe"));
   const fn = ARGON2.get(a.kind);
-  if (!fn) throw new SshKeyError(`PuTTY-sleutelafleiding ${a.kind} wordt niet ondersteund`);
+  if (!fn) throw new SshKeyError(pt("sshdecrypt.puttyKeyDerivationKindIs", { kind: a.kind }));
   const limits = [a.memory >= 8 && a.memory <= 4_194_304, a.passes >= 1 && a.passes <= 1000, a.parallelism >= 1 && a.parallelism <= 64];
-  if (!limits.every(Boolean)) throw new SshKeyError("PuTTY-sleutel: ongeldige Argon2-instellingen");
+  if (!limits.every(Boolean)) throw new SshKeyError(pt("sshdecrypt.puttyKeyInvalidArgon2Settings"));
   const out = await fn({
     password: pass,
     salt: a.salt,
@@ -353,7 +354,7 @@ export async function convertPpk(text: string, passphrase = ""): Promise<SshPriv
   const keys = await ppkKeys(ppk, passphrase);
   let priv = ppk.privateBlob;
   if (ppk.encryption !== "none") {
-    if (priv.length % 16) throw new SshKeyError("PuTTY-sleutel is beschadigd");
+    if (priv.length % 16) throw new SshKeyError(pt("sshdecrypt.puttyKeyIsDamaged"));
     const d = createDecipheriv("aes-256-cbc", keys.key, keys.iv);
     d.setAutoPadding(false);
     priv = concat(d.update(priv), d.final());
@@ -369,12 +370,12 @@ export async function convertPpk(text: string, passphrase = ""): Promise<SshPriv
   const given = new Uint8Array(Buffer.from(ppk.mac, "hex"));
   if (given.length !== mac.length || !timingSafeEqual(given, mac)) {
     if (ppk.encryption !== "none") throw new WrongPassphrase();
-    throw new SshKeyError("PuTTY-sleutel is beschadigd (Private-MAC klopt niet)");
+    throw new SshKeyError(pt("sshdecrypt.puttyKeyIsDamagedPrivate"));
   }
   const jwk = ppkJwk(ppk.algorithm, new Reader(ppk.publicBlob), new Reader(priv));
   const { type, blob } = publicBlobOf(jwk);
   if (type !== ppk.algorithm || !blob.every((x, i) => x === ppk.publicBlob[i]) || blob.length !== ppk.publicBlob.length) {
-    throw new SshKeyError("PuTTY-sleutel is beschadigd (publiek en privé passen niet)");
+    throw new SshKeyError(pt("sshdecrypt.puttyKeyIsDamagedPublic"));
   }
   return { type, publicBlob: blob, comment: ppk.comment, jwk };
 }
@@ -386,13 +387,13 @@ const CURVES: Record<string, { crv: string; size: number }> = {
 };
 
 function ppkJwk(algorithm: string, pub: Reader, priv: Reader): JsonWebKey {
-  if (pub.text() !== algorithm) throw new SshKeyError("PuTTY-sleutel is beschadigd (soort klopt niet)");
+  if (pub.text() !== algorithm) throw new SshKeyError(pt("sshdecrypt.puttyKeyIsDamagedType"));
   if (algorithm === "ssh-ed25519") {
     const x = pub.string();
     let seed = priv.string();
     // PuTTY schrijft het geheim als little-endian getal: bovenaan wegvallende nullen staan achteraan.
     if (seed.length < 32) seed = concat(seed, new Uint8Array(32 - seed.length));
-    if (x.length !== 32 || seed.length !== 32) throw new SshKeyError("Ongeldige Ed25519-sleutel");
+    if (x.length !== 32 || seed.length !== 32) throw new SshKeyError(pt("sshdecrypt.invalidEd25519Key"));
     return { kty: "OKP", crv: "Ed25519", x: b64url(x), d: b64url(seed) };
   }
   if (algorithm === "ssh-rsa") {
@@ -415,9 +416,9 @@ function ppkJwk(algorithm: string, pub: Reader, priv: Reader): JsonWebKey {
   const ec = /^ecdsa-sha2-(nistp\d+)$/.exec(algorithm);
   if (ec && CURVES[ec[1]]) {
     const { crv, size } = CURVES[ec[1]];
-    if (pub.text() !== ec[1]) throw new SshKeyError("PuTTY-sleutel is beschadigd (curve klopt niet)");
+    if (pub.text() !== ec[1]) throw new SshKeyError(pt("sshdecrypt.puttyKeyIsDamagedCurve"));
     const point = pub.string();
-    if (point.length !== 1 + 2 * size || point[0] !== 4) throw new SshKeyError("Ongeldige ECDSA-sleutel");
+    if (point.length !== 1 + 2 * size || point[0] !== 4) throw new SshKeyError(pt("sshdecrypt.invalidEcdsaKey"));
     return {
       kty: "EC",
       crv,
@@ -426,7 +427,7 @@ function ppkJwk(algorithm: string, pub: Reader, priv: Reader): JsonWebKey {
       d: b64url(unsigned(priv.string(), size)),
     };
   }
-  throw new SshKeyError(`Sleuteltype ${algorithm} wordt niet ondersteund (enkel Ed25519, RSA en ECDSA)`);
+  throw new SshKeyError(pt("sshdecrypt.keyTypeAlgorithmIsNot", { algorithm }));
 }
 
 // --------------------------------------------------------------------------- samen

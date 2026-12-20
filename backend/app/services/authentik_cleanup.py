@@ -28,6 +28,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
+from app.core.i18n import N_, _
 from app.models import DiscoveredHost
 from app.services.audit import AuditService
 from app.services.authentik_client import AuthentikClient, AuthentikError
@@ -42,7 +43,7 @@ WITH_EVENTS = {"oauth2", "saml", "proxy"}
 BUILTIN_PREFIX = "authentik "
 ISSUER_SLUG = re.compile(r"/application/o/([^/]+)/?$")
 RETENTION_PART = re.compile(r"(weeks|days|hours|minutes|seconds)\s*=\s*(\d+(?:\.\d+)?)")
-NOT_SET = "De Authentik-API is niet ingesteld (Integraties > Authentik-API)."
+NOT_SET = N_("The Authentik API is not set up (Integrations > Authentik API).")
 
 
 def own_slug(issuer: str | None) -> str | None:
@@ -67,7 +68,7 @@ def retention_days(value: str | None) -> float | None:
 def covered(host: str, active: set[str]) -> bool:
     if host in active:
         return True
-    _, _, parent = host.partition(".")
+    _unused, _unused, parent = host.partition(".")
     return bool(parent) and f"*.{parent}" in active
 
 
@@ -111,7 +112,7 @@ async def collect(
             continue
         gone = {h: removed[h] for h in hosts if h in removed}
         if gone:
-            message = f"{', '.join(sorted(gone))} staat niet meer in NPM"
+            message = _("{value} is no longer in NPM", value=", ".join(sorted(gone)))
             reasons.setdefault(a.slug, []).append(
                 {"code": "host_weg", "message": message, "since": max(gone.values())}
             )
@@ -122,8 +123,13 @@ async def collect(
         retention = retention_days((await client.system_settings()).get("event_retention"))
     if retention is not None and retention < DAYS:
         warnings.append(
-            f"Authentik bewaart gebeurtenissen maar {retention:g} dagen: 'geen aanmelding' gaat over die "
-            "periode, niet over 90 dagen."
+            _(
+                (
+                    "Authentik keeps events for only {retention} days: 'no sign-in' covers that period, "
+                    "not 90 days."
+                ),
+                retention=f"{retention:g}",
+            )
         )
     candidates = [a for a in apps if a.kind in WITH_EVENTS and a.pk]
     gate = asyncio.Semaphore(CONCURRENCY)
@@ -138,8 +144,10 @@ async def collect(
     found = await asyncio.gather(*(last_login(a.pk) for a in candidates), return_exceptions=True)
     failed = next((f for f in found if isinstance(f, BaseException)), None)
     if isinstance(failed, AuthentikError):
-        right = " (recht authentik_events.view_event)" if failed.status == 403 else ""
-        warnings.append(f"Aanmeldingen niet na te kijken{right}: {failed.message}")
+        right = _(" (right authentik_events.view_event)") if failed.status == 403 else ""
+        warnings.append(
+            _("Sign-ins could not be checked{right}: {message}", right=right, message=failed.message)
+        )
     elif failed is not None:
         raise failed
     else:
@@ -147,9 +155,9 @@ async def collect(
         for a, last in zip(candidates, found, strict=True):
             if last is None or last < since:  # type: ignore[operator]
                 message = (
-                    f"Geen aanmelding in {DAYS} dagen"
+                    _("No sign-in in {DAYS} days", DAYS=DAYS)
                     if last
-                    else "Nog geen aanmelding in de gebeurtenissen die Authentik bewaart"
+                    else _("No sign-in yet in the events Authentik keeps")
                 )
                 reasons.setdefault(a.slug, []).append(
                     {"code": "geen_aanmelding", "message": message, "since": last}
@@ -161,7 +169,7 @@ async def collect(
             "name": a.name,
             "slug": a.slug,
             "provider_pk": a.provider_pk,
-            "method_label": METHOD_LABELS.get(a.method or "", "geen provider"),
+            "method_label": _(METHOD_LABELS.get(a.method or "", _("no provider"))),
             "reasons": reasons[a.slug],
             "link": f"{base}/if/admin/#/core/applications/{a.slug}" if base else None,
         }
@@ -172,8 +180,14 @@ async def collect(
     try:
         orphans = await client.providers_without_application()
     except AuthentikError as exc:
-        right = " (recht authentik_core.view_provider)" if exc.status == 403 else ""
-        warnings.append(f"Providers zonder applicatie niet na te kijken{right}: {exc.message}")
+        right = _(" (right authentik_core.view_provider)") if exc.status == 403 else ""
+        warnings.append(
+            _(
+                "Providers without an application could not be checked{right}: {message}",
+                right=right,
+                message=exc.message,
+            )
+        )
         orphans = []
     for p in sorted(orphans, key=lambda p: str(p.get("name") or "").lower()):
         pk = p.get("pk")
@@ -192,7 +206,9 @@ async def collect(
                 "slug": None,
                 "provider_pk": pk,
                 "method_label": str(p.get("verbose_name") or "provider"),
-                "reasons": [{"code": "zonder_app", "message": "Provider zonder applicatie", "since": None}],
+                "reasons": [
+                    {"code": "zonder_app", "message": _("Provider without application"), "since": None}
+                ],
                 "link": f"{base}/if/admin/#/core/providers/{pk}" if base and pk is not None else None,
             }
         )
@@ -242,7 +258,7 @@ class AuthentikCleanupService:
             "warnings": [],
         }
         if not self.settings.authentik_api_enabled:
-            return out | {"error": NOT_SET}
+            return out | {"error": _(NOT_SET)}
         try:
             async with self.authentik_factory() as client:
                 return out | await collect(

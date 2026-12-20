@@ -26,6 +26,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import InvalidOperationError, NotFoundError
+from app.core.i18n import _
 from app.models import Link, LinkArchive, LinkCollection, LinkTag
 from app.schemas.links import MAX_TAGS, CollectionIn, LinkIn, LinkUpdate
 from app.services.icons import sniff_image
@@ -53,7 +54,7 @@ def num(value: UUID) -> int:
 def uuid_range(n: int) -> tuple[UUID, UUID]:
     """Alle UUID's met dit getal: van <6 bytes> 00..00 tot <6 bytes> ff..ff."""
     if not 0 <= n < 1 << 48:
-        raise NotFoundError("Link niet gevonden")
+        raise NotFoundError(_("Link not found"))
     head = n.to_bytes(6, "big")
     return UUID(bytes=head + b"\x00" * 10), UUID(bytes=head + b"\xff" * 10)
 
@@ -95,7 +96,7 @@ class LinkBody(BaseModel):
 def _first_error(exc: ValidationError) -> str:
     err = exc.errors()[0]
     where = ".".join(str(p) for p in err.get("loc", ()))
-    return f"{where}: {err.get('msg', 'ongeldig')}" if where else str(err.get("msg", "ongeldig"))
+    return f"{where}: {err.get('msg', _('invalid'))}" if where else str(err.get("msg", _("invalid")))
 
 
 # ------------------------------------------------------------------------------------------ uitvoer
@@ -179,7 +180,7 @@ class LinkwardenApi:
             )
         )
         if len(found) != 1:
-            raise NotFoundError("Link niet gevonden")
+            raise NotFoundError(_("Link not found"))
         return found[0]
 
     async def _collection_id(
@@ -193,7 +194,7 @@ class LinkwardenApi:
         if ref.id is not None:
             found = [c for c in by_id.values() if num(c.id) == ref.id]
             if len(found) != 1:
-                raise InvalidOperationError("Deze collectie bestaat niet (meer) in VaultX")
+                raise InvalidOperationError(_("This collection doesn't exist (any more) in VaultX"))
             return found[0].id
         name = " ".join(ref.name.split())[:255]
         if not name:
@@ -245,7 +246,7 @@ class LinkwardenApi:
                 )
             )
         else:
-            items, _, _ = await self.links.search(p, limit=SEARCH_MAX, offset=0, q=query or None)
+            items, _unused, _unused = await self.links.search(p, limit=SEARCH_MAX, offset=0, q=query or None)
         by_id = await self._collections(p)
         owner = num(p.user.id)
         return [link_json(link, owner, by_id) for link in items]
@@ -254,7 +255,7 @@ class LinkwardenApi:
 
     async def create(self, p: Principal, body: LinkBody) -> dict:
         if not (body.url or "").strip():
-            raise InvalidOperationError("Een link heeft een adres nodig")
+            raise InvalidOperationError(_("A link needs an address"))
         by_id = await self._collections(p)
         collection_id = await self._collection_id(p, body.collection, by_id)
         try:
@@ -300,18 +301,18 @@ class LinkwardenApi:
     async def upload(self, p: Principal, link_num: int, fmt: int, data: bytes) -> dict:
         """Een screenshot (png/jpeg) of pdf van de extensie bij een link bewaren; een oude vervangt het."""
         if len(data) > ARCHIVE_MAX_BYTES:
-            raise InvalidOperationError(f"Hoogstens {ARCHIVE_MAX_BYTES // (1024 * 1024)} MB")
+            raise InvalidOperationError(_("At most {value} MB", value=ARCHIVE_MAX_BYTES // (1024 * 1024)))
         if fmt in (FORMAT_PNG, FORMAT_JPEG):
             media_type = sniff_image(data[:16])
             if media_type not in IMAGE_TYPES:
-                raise InvalidOperationError("Verwacht een PNG-, JPEG- of WebP-afbeelding")
+                raise InvalidOperationError(_("Expected a PNG, JPEG or WebP image"))
             kind = "screenshot"
         elif fmt == FORMAT_PDF:
             if not data.startswith(b"%PDF-"):
-                raise InvalidOperationError("Verwacht een pdf")
+                raise InvalidOperationError(_("Expected a PDF"))
             kind, media_type = "pdf", "application/pdf"
         else:
-            raise InvalidOperationError("VaultX bewaart via de extensie enkel een screenshot of een pdf")
+            raise InvalidOperationError(_("Through the extension VaultX only keeps a screenshot or a PDF"))
         link = await self._link(p, link_num)
         now = datetime.now(UTC)
         put_archive(link, kind, media_type, data, now)

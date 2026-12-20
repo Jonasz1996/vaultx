@@ -3,11 +3,12 @@ import { api, ApiError } from "../api/client";
 import type { SharedCollection, SharedLink } from "../api/types";
 import { linkHost } from "../links/quickOpen";
 import { groupShared, sharedHref, shareToken } from "../links/share";
+import { locale, t as tx } from "../i18n";
 
-const longDate = new Intl.DateTimeFormat("nl-BE", { dateStyle: "long" });
-const shortDate = new Intl.DateTimeFormat("nl-BE", { dateStyle: "medium" });
+const tag = () => (locale() === "nl" ? "nl-BE" : locale());
+const longDate = { format: (d: Date) => new Intl.DateTimeFormat(tag(), { dateStyle: "long" }).format(d) };
+const shortDate = { format: (d: Date) => new Intl.DateTimeFormat(tag(), { dateStyle: "medium" }).format(d) };
 
-const INCOMPLETE = "Deze link is onvolledig. Kopieer de volledige link, met alles na het #-teken.";
 
 // Eén oproep per geopende pagina (elke oproep telt als "geopend"), ook als React het effect twee keer
 // uitvoert in ontwikkelmodus.
@@ -19,10 +20,10 @@ function load(token: string): Promise<SharedCollection> {
 }
 
 function problem(err: unknown): string {
-  if (err instanceof ApiError && err.status === 410) return "Deze link is verlopen. Vraag wie hem deelde om een nieuwe.";
+  if (err instanceof ApiError && err.status === 410) return tx("linksUi.sharedCollection.thisLinkHasExpiredAsk");
   if (err instanceof ApiError && err.status === 404)
-    return "Deze link bestaat niet (meer): hij werd ingetrokken, of delen staat uit in deze VaultX.";
-  return "De collectie kon niet geladen worden. Probeer het later opnieuw.";
+    return tx("linksUi.sharedCollection.thisLinkDoesnTExist");
+  return tx("linksUi.sharedCollection.theCollectionCouldNotBe");
 }
 
 function SharedRow({ link }: { link: SharedLink }) {
@@ -62,18 +63,18 @@ function SharedRow({ link }: { link: SharedLink }) {
 export function SharedCollectionPage() {
   const [token] = useState(() => shareToken(window.location.hash));
   const [data, setData] = useState<SharedCollection | null>(null);
-  const [error, setError] = useState<string | null>(token ? null : INCOMPLETE);
+  const [error, setError] = useState<string | null>(token ? null : tx("linksUi.sharedCollection.incomplete"));
   const [q, setQ] = useState("");
 
   useEffect(() => {
-    document.title = "Gedeelde collectie";
+    document.title = tx("linksUi.sharedCollection.sharedCollection");
     if (!token) return;
     let current = true;
     load(token)
       .then((d) => {
         if (!current) return;
         setData(d);
-        document.title = `${d.name} · gedeelde collectie`;
+        document.title = tx("linksUi.sharedCollection.nameSharedCollection", { name: d.name });
       })
       .catch((err) => current && setError(problem(err)));
     return () => {
@@ -93,12 +94,12 @@ export function SharedCollectionPage() {
               <circle cx="5" cy="5" r="5" fill={data.color} />
             </svg>
           )}
-          {data ? data.name : "Gedeelde collectie"}
+          {data ? data.name : tx("linksUi.sharedCollection.sharedCollection")}
         </h1>
         {data?.description && <p className="link-desc">{data.description}</p>}
         {data && (
           <p className="muted small">
-            {data.total === 1 ? "1 link" : `${data.total} links`} · gedeeld via VaultX · deze link verloopt op{" "}
+            {data.total === 1 ? "1 link" : `${data.total} links`} {tx("linksUi.sharedCollection.sharedThroughVaultxThisLink")}{" "}
             {longDate.format(new Date(data.expires_at))}
           </p>
         )}
@@ -110,7 +111,7 @@ export function SharedCollectionPage() {
       )}
       {token && !data && !error && (
         <p className="muted" role="status">
-          Laden…
+          {tx("linksUi.sharedCollection.loading")}
         </p>
       )}
       {data && (
@@ -119,24 +120,24 @@ export function SharedCollectionPage() {
             <input
               className="search"
               type="search"
-              placeholder="Zoeken in deze collectie"
-              aria-label="Zoeken in deze collectie"
+              placeholder={tx("linksUi.sharedCollection.searchInThisCollection")}
+              aria-label={tx("linksUi.sharedCollection.searchInThisCollection")}
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
           )}
           {data.truncated && (
             <p className="info-box small">
-              Je ziet de {data.links.length} nieuwste van {data.total} links.
+              {tx("linksUi.sharedCollection.youSeeThe")} {data.links.length} {tx("linksUi.sharedCollection.newestOf")} {data.total} links.
             </p>
           )}
           {q && (
             <p className="muted small" role="status">
-              {shown === 1 ? "1 link gevonden" : `${shown} links gevonden`}
+              {shown === 1 ? tx("linksUi.sharedCollection.k1LinkFound") : tx("linksUi.sharedCollection.shownLinksFound", { shown })}
             </p>
           )}
           {data.links.length === 0 ? (
-            <p className="muted">Deze collectie is (nog) leeg.</p>
+            <p className="muted">{tx("linksUi.sharedCollection.thisCollectionIsStillEmpty")}</p>
           ) : (
             groups.map((g) => (
               <section key={g.path || "."} aria-label={g.path || data.name}>
@@ -152,7 +153,7 @@ export function SharedCollectionPage() {
         </>
       )}
       <footer className="muted small shared-foot">
-        Alleen lezen. Wie deze link heeft, ziet deze lijst; zoekmachines nemen de pagina niet op.
+        {tx("linksUi.sharedCollection.readOnlyWhoeverHasThis")}
       </footer>
     </main>
   );

@@ -23,6 +23,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from app.core.i18n import _
 from app.models import AuthMethod
 
 LABEL_RE = re.compile(r"^[ \t]*#[ \t]*vaultx\.([a-z][a-z0-9_.-]*)[ \t]*[:=][ \t]*(.*?)[ \t]*$", re.M | re.I)
@@ -220,7 +221,7 @@ def analyze(host: dict[str, Any]) -> Detection:
         if normalized:
             det.auth_method = normalized
         else:
-            det.warn("label_invalid", f"Onbekende waarde voor vaultx.auth: '{labels['auth']}'")
+            det.warn("label_invalid", _("Unknown value for vaultx.auth: '{auth}'", auth=labels["auth"]))
     if det.auth_method == AuthMethod.unknown.value:
         if forward_auth:
             det.auth_method = AuthMethod.forward_auth.value
@@ -229,28 +230,35 @@ def analyze(host: dict[str, Any]) -> Detection:
 
     for key in labels:
         if key not in KNOWN_LABELS:
-            det.warn("label_unknown", f"Onbekend label vaultx.{key} wordt genegeerd")
+            det.warn("label_unknown", _("Unknown label vaultx.{key} is ignored", key=key))
     if forward_auth and not any(AUTHENTIK_OUTPOST in t for t in auth_targets):
-        det.warn("forward_auth_not_authentik", "auth_request wijst niet naar een Authentik-outpost")
+        det.warn("forward_auth_not_authentik", _("auth_request doesn't point to an Authentik outpost"))
     if forward_auth and access_list and access_list.get("satisfy_any"):
         det.warn(
             "satisfy_any",
-            f"Access list '{access_list.get('name', '')}' staat op 'Satisfy Any': "
-            "een toegelaten IP-adres slaat de Authentik-controle over",
+            _(
+                (
+                    "Access list '{value}' is set to 'Satisfy Any': an allowed IP address skips the "
+                    "Authentik check"
+                ),
+                value=access_list.get("name", ""),
+            ),
         )
     if DEFAULT_LOCATION_RE.search(host_cfg):
         det.warn(
             "custom_root_location",
-            "Advanced bevat een eigen 'location /': NPM laat dan zijn standaardlocatie weg, "
-            "inclusief access list en websocket-headers",
+            _(
+                "Advanced contains its own 'location /': NPM then leaves out its default location, "
+                "including access list and websocket headers"
+            ),
         )
     meta = host.get("meta") or {}
     if meta.get("nginx_online") is False:
-        det.warn("nginx_offline", "NPM meldt een nginx-fout voor deze host; hij is offline")
+        det.warn("nginx_offline", _("NPM reports an nginx error for this host; it is offline"))
     if not has_cert:
-        det.warn("no_tls", "Geen TLS-certificaat: verkeer naar deze host is onversleuteld")
+        det.warn("no_tls", _("No TLS certificate: traffic to this host is unencrypted"))
     elif not host.get("ssl_forced"):
-        det.warn("tls_not_forced", "TLS is niet afgedwongen: HTTP wordt niet doorgestuurd naar HTTPS")
+        det.warn("tls_not_forced", _("TLS is not enforced: HTTP is not redirected to HTTPS"))
     return det
 
 

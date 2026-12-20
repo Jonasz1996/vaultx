@@ -11,6 +11,7 @@ import { archiveUrl } from "./archiveUrl";
 import { HighlightPanel } from "./highlightPanel";
 import { MARK_ATTR, MARK_CLASS } from "./highlights";
 import { useReadToEnd } from "./reading";
+import { t } from "../i18n";
 
 /**
  * Leesbare versie uit het archief: gesaneerd, links openen in een nieuw tabblad en
@@ -76,7 +77,7 @@ export default function Readable({
     queryKey: ["links", "readable", link.id, url],
     queryFn: async () => {
       const res = await fetch(url, { credentials: "same-origin" });
-      if (!res.ok) throw new Error("De leesbare versie kon niet geladen worden");
+      if (!res.ok) throw new Error(t("linksUi.readable.theReadableVersionCouldNot"));
       return (await res.json()) as ReadableDoc;
     },
   });

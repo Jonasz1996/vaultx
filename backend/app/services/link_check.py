@@ -47,6 +47,7 @@ from app import plugins
 from app.core.config import Settings
 from app.core.db import get_sessionmaker
 from app.core.errors import NotFoundError, TooManyAttemptsError
+from app.core.i18n import _
 from app.models import Link, LinkCheck, User
 from app.services import icons, job_runs
 from app.services.audit import AuditService
@@ -118,9 +119,9 @@ async def probe(url: str, allow_private: Callable[[str], bool]) -> Outcome:
     try:
         parts = urlsplit(url)
     except ValueError:
-        return Outcome("overgeslagen", reason="ongeldig adres")
+        return Outcome("overgeslagen", reason=_("invalid address"))
     if parts.scheme not in ("http", "https") or not parts.hostname:
-        return Outcome("overgeslagen", reason="geen http- of https-adres")
+        return Outcome("overgeslagen", reason=_("no http or https address"))
     headers = {"User-Agent": USER_AGENT, "Accept": ACCEPT, "Accept-Language": "nl,en;q=0.8"}
     try:
         async with (
@@ -134,22 +135,22 @@ async def probe(url: str, allow_private: Callable[[str], bool]) -> Outcome:
         ):
             resp, _body, _final = await icons.get_limited(client, url, READ_LIMIT)
     except icons.BlockedAddress:
-        return Outcome("overgeslagen", reason="adres op het LAN: VaultX haalt het voor jou niet op")
+        return Outcome("overgeslagen", reason=_("address on the LAN: VaultX doesn't fetch it for you"))
     except httpx.TooManyRedirects:
-        return Outcome("onbereikbaar", reason="te veel doorverwijzingen")
+        return Outcome("onbereikbaar", reason=_("too many redirects"))
     except httpx.InvalidURL:
-        return Outcome("onbereikbaar", reason="ongeldige doorverwijzing")
+        return Outcome("onbereikbaar", reason=_("invalid redirect"))
     except (httpx.TimeoutException, TimeoutError):
-        return Outcome("onbereikbaar", reason="geen antwoord op tijd")
+        return Outcome("onbereikbaar", reason=_("no answer in time"))
     except (httpx.HTTPError, OSError) as exc:
         unknown = _unknown_host(exc)
         if unknown:
-            return Outcome("kapot", reason="onbekende host")
+            return Outcome("kapot", reason=_("unknown host"))
         if unknown is False:
-            return Outcome("onbereikbaar", reason="DNS antwoordt niet")
+            return Outcome("onbereikbaar", reason=_("DNS doesn't answer"))
         if any(isinstance(e, ssl.SSLError) for e in _causes(exc)):
-            return Outcome("onbereikbaar", reason="fout in het certificaat of TLS")
-        return Outcome("onbereikbaar", reason="geen verbinding")
+            return Outcome("onbereikbaar", reason=_("error in the certificate or TLS"))
+        return Outcome("onbereikbaar", reason=_("no connection"))
     code = resp.status_code
     if code in (404, 410):
         return Outcome("kapot", http_status=code, reason=f"HTTP {code}")
@@ -181,7 +182,11 @@ def next_state(row: dict[str, Any], o: Outcome, now: datetime) -> dict[str, Any]
         }
     reason = o.reason
     if o.kind == "onbereikbaar" and not was_broken:
-        reason = f"{FAILURES_FOR_BROKEN} keer na elkaar onbereikbaar ({o.reason})"
+        reason = _(
+            "unreachable {FAILURES_FOR_BROKEN} times in a row ({reason})",
+            FAILURES_FOR_BROKEN=FAILURES_FOR_BROKEN,
+            reason=o.reason,
+        )
     return out | {
         "status": "kapot",
         "failures": failures,
@@ -304,8 +309,8 @@ async def check_round(settings: Settings, prober: Prober | None = None, now: dat
             try:
                 return await prober(r.url, allow(r.user_id))
             except Exception:  # noqa: BLE001 - één link mag de ronde niet stoppen
-                log.exception("Linkcontrole: %s mislukt", _host(r.url))
-                return Outcome("onbereikbaar", reason="interne fout bij het nakijken")
+                log.exception("Link check: %s failed", _host(r.url))
+                return Outcome("onbereikbaar", reason=_("internal error while checking"))
 
     outcomes = await asyncio.gather(*(one(r) for r in mine))
     async with get_sessionmaker()() as db:
@@ -317,7 +322,7 @@ async def check_round(settings: Settings, prober: Prober | None = None, now: dat
         }
         before = [_as_dict(current[r.id]) if r.id in current else None for r in mine]
         if offline(list(zip(before, outcomes, strict=True)), now):
-            log.warning("Linkcontrole: geen enkel antwoord in deze ronde; over een uur opnieuw")
+            log.warning("Link check: not a single answer in this round; again in an hour")
             await db.execute(
                 update(LinkCheck)
                 .where(LinkCheck.link_id.in_([r.id for r in mine]))
@@ -334,7 +339,7 @@ async def check_round(settings: Settings, prober: Prober | None = None, now: dat
                 setattr(row, key, value)
             broken += row.status == "kapot"
         await db.commit()
-    log.info("Linkcontrole: %d links nagekeken, %d kapot", len(mine), broken)
+    log.info("Link check: %d links checked, %d broken", len(mine), broken)
     return len(mine)
 
 
@@ -358,7 +363,7 @@ class LinkChecker:
     async def _link(self, p: Principal, link_id: UUID) -> Link:
         link = await self.db.scalar(select(Link).where(Link.id == link_id, Link.user_id == p.user.id))
         if link is None:
-            raise NotFoundError("Link niet gevonden")
+            raise NotFoundError(_("Link not found"))
         return link
 
     async def check_now(self, p: Principal, link_id: UUID, now: datetime | None = None) -> Link:
@@ -370,7 +375,7 @@ class LinkChecker:
             and row.checked_at is not None
             and timedelta(0) <= now - row.checked_at < MANUAL_GAP
         ):
-            raise TooManyAttemptsError("Deze link is net nagekeken; probeer het zo dadelijk opnieuw")
+            raise TooManyAttemptsError(_("This link was just checked; try again in a moment"))
         from app.services.link_feeds import own_hosts
 
         hosts = await own_hosts(self.db)
@@ -435,7 +440,7 @@ async def run_scheduler(settings: Settings) -> None:
             async with job_runs.track("links-controle"):
                 await check_round(settings)
         except Exception:
-            log.exception("Linkcontrole: ronde mislukt")
+            log.exception("Link check: round failed")
         await asyncio.sleep(ROUND_SECONDS)
 
 

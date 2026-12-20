@@ -398,6 +398,47 @@ Plugins* > *Leeslijst in Links*. Dan zie je geen leeslijst en geen knoppen meer,
 blijft bewaard. Op of van de leeslijst zetten en lezen komen niet in de auditlog (lezen is geen beheer);
 een bulkactie wel, zoals de andere (`links.bulk`).
 
+## Bladwijzerbalk in Links (plugin `links-bladwijzerbalk`, experimenteel)
+
+Met VaultX Invuller (vanaf 0.9.15) is de **bladwijzerbalk van je browser een collectie in Links**, in beide
+richtingen. Een map op de balk is een subcollectie, een bladwijzer een link, in dezelfde volgorde.
+
+- **Aanzetten**, per browser: klik op het VaultX-icoon > **Instellingen** > *Bladwijzerbalk in Links* >
+  **Bladwijzerbalk syncen met een collectie in Links**. De extensie vraagt dan de toestemming voor je
+  bladwijzers. De eerste keer maakt VaultX de collectie **Bladwijzerbalk** (*Bookmarks bar* in het Engels; hernoemen mag) en voegt samen wat
+  al in Links en op de balk stond: niets gaat verloren, dubbels komen er één keer in.
+- **Van de balk naar Links**: wat je op de balk toevoegt, hernoemt, verplaatst of verwijdert, staat binnen een
+  minuut in Links (een halve minuut na de wijziging, en anders bij elke synchronisatie om de 5 minuten).
+- **Van Links naar de balk**: een link toevoegen, hernoemen, verplaatsen of verwijderen in de collectie (of een
+  submap) staat bij de volgende ronde op de balk van **elke** browser waar het aan staat. Een link die je in Links
+  toevoegt, komt achteraan in zijn map.
+- In Links staat *· Bladwijzerbalk* achter de collectie, en in die collectie sorteert de lijst standaard op
+  **Volgorde van de balk** (ook de submappen in de zijbalk).
+- Tags, beschrijving, leesbare kopieën, markeringen en de leesstand zitten niet op de balk en blijven bij de
+  link, ook als je de bladwijzer hernoemt of naar een andere map sleept (VaultX herkent hem aan zijn adres).
+- **Enkel in de browser** blijft wat Links niet kan bewaren: bookmarklets (`javascript:`), scheidingslijnen en
+  slimme mappen (`place:`) van Firefox, interne pagina's (`chrome://`, `about:`) en mappen zonder naam. Ze
+  blijven op hun plaats staan; het popupvenster zegt hoeveel. Een bestand in Links (link zonder adres) staat
+  niet op de balk.
+- **Grote verwijderingen** wachten op jou, zoals bij het VaultX-profiel: zou een browser minstens 20 bladwijzers
+  en meer dan de helft uit Links halen (bv. een nieuw, leeg profiel), dan vraagt het popupvenster eerst
+  **Toch doorvoeren** of **Terughalen uit Links**.
+- **De collectie verwijderen** in Links haalt niets van de balk: bij de volgende ronde maakt de browser een nieuwe
+  collectie met wat op zijn balk staat.
+- Schrijven twee browsers (of jij in de webinterface) tegelijk, dan weigert VaultX de tweede (409) en voegt die
+  opnieuw samen: er gaat geen wijziging verloren.
+
+Met het **VaultX-profiel** erbij: dat synct dan de rest (andere bladwijzers, het Firefox-menu, de instellingen)
+en laat de balk aan Links over. Het verschil: het profiel is end-to-end versleuteld, Links niet. Zoals de rest
+van Links kan de server de adressen en titels van je balk lezen; daardoor werken zoeken, tags en leesbare
+kopieën erop. In de auditlog staat per ronde met wijzigingen één regel `links.bar.sync` met aantallen en hosts,
+nooit adressen.
+
+API, met het kluistoken van de extensie: `GET /api/vaultx/links/bar` geeft `collection_id`, `revision` en de
+boom (`{ "t": titel, "c": [...] }` voor een map, `{ "t": titel, "u": adres }` voor een bladwijzer);
+`PUT /api/vaultx/links/bar` met `{ "base_revision", "tree" }` zet de collectie gelijk met die boom (409 als de
+revisie niet meer de huidige is). Hoogstens 20.000 onderdelen en 30 mappen diep.
+
 ## Importeren
 
 Opnieuw importeren is veilig. Een collectie met dezelfde naam op dezelfde plaats wordt

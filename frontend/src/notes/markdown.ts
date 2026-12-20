@@ -27,6 +27,7 @@ import {
   type Properties,
 } from "./model";
 import { baseName, extOf, formatSize, isImage, looksLikeFile, textOfDataUrl, type FileResolver } from "./files";
+import { t as tx } from "../i18n";
 
 export interface AppRef {
   name: string;
@@ -63,33 +64,33 @@ const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 const CALLOUTS: Record<string, string> = {
-  note: "Notitie",
+  get note() { return tx("notesUi.markdown.note"); },
   info: "Info",
   tip: "Tip",
   hint: "Tip",
-  important: "Belangrijk",
-  success: "Gelukt",
-  check: "Gelukt",
-  done: "Klaar",
-  question: "Vraag",
-  help: "Vraag",
-  faq: "Vraag",
-  warning: "Let op",
-  caution: "Let op",
-  attention: "Let op",
-  failure: "Mislukt",
-  fail: "Mislukt",
-  missing: "Ontbreekt",
-  danger: "Gevaar",
-  error: "Fout",
+  get important() { return tx("notesUi.markdown.important"); },
+  get success() { return tx("notesUi.markdown.success"); },
+  get check() { return tx("notesUi.markdown.success"); },
+  get done() { return tx("notesUi.markdown.done"); },
+  get question() { return tx("notesUi.markdown.question"); },
+  get help() { return tx("notesUi.markdown.question"); },
+  get faq() { return tx("notesUi.markdown.question"); },
+  get warning() { return tx("notesUi.markdown.warning"); },
+  get caution() { return tx("notesUi.markdown.warning"); },
+  get attention() { return tx("notesUi.markdown.warning"); },
+  get failure() { return tx("notesUi.markdown.failed"); },
+  get fail() { return tx("notesUi.markdown.failed"); },
+  get missing() { return tx("notesUi.markdown.missing"); },
+  get danger() { return tx("notesUi.markdown.danger"); },
+  get error() { return tx("notesUi.markdown.error"); },
   bug: "Bug",
-  example: "Voorbeeld",
-  quote: "Citaat",
-  cite: "Citaat",
-  abstract: "Samenvatting",
-  summary: "Samenvatting",
-  tldr: "Samenvatting",
-  todo: "Te doen",
+  get example() { return tx("notesUi.markdown.example"); },
+  get quote() { return tx("notesUi.markdown.quote"); },
+  get cite() { return tx("notesUi.markdown.quote"); },
+  get abstract() { return tx("notesUi.markdown.summary"); },
+  get summary() { return tx("notesUi.markdown.summary"); },
+  get tldr() { return tx("notesUi.markdown.summary"); },
+  get todo() { return tx("notesUi.markdown.toDo"); },
 };
 
 function calloutTone(type: string): string {
@@ -110,17 +111,17 @@ function fileHtml(target: string, ctx: RenderContext, embed: boolean, alias?: st
   const f = ctx.files?.find(target);
   if (!f) {
     if (!looksLikeFile(target)) return null;
-    return `<span class="embed-missing">Bijlage ${esc(target)} niet gevonden.</span>`;
+    return tx("notesUi.markdown.spanClassEmbedMissingAttachment", { v: esc(target) });
   }
   if (embed && isImage(f.name)) {
     const url = ctx.files!.dataUrl(f.id);
     if (url) return `<img class="note-img" src="${esc(url)}" alt="${esc(alias && !widthAttr(alias) ? alias : alt ?? f.name)}"${widthAttr(alias)}>`;
-    if (ctx.files!.broken(f.id)) return `<span class="embed-missing">Afbeelding ${esc(f.name)} kon niet ontsleuteld worden.</span>`;
+    if (ctx.files!.broken(f.id)) return tx("notesUi.markdown.spanClassEmbedMissingImage", { v: esc(f.name) });
     ctx.files!.request(f.id);
-    return `<span class="file-loading">Afbeelding ${esc(f.name)} ontsleutelen…</span>`;
+    return tx("notesUi.markdown.spanClassFileLoadingDecrypting", { v: esc(f.name) });
   }
   const label = alias && !widthAttr(alias) ? alias : f.name;
-  return `<a class="file-link" data-file="${esc(f.id)}" title="Ontsleutelen en downloaden (${esc(formatSize(f.size))})">📎 ${esc(label)}</a>`;
+  return tx("notesUi.markdown.aClassFileLinkData", { v: esc(f.id), v2: esc(formatSize(f.size)), v3: esc(label) });
 }
 
 function linkHtml(inner: string, ctx: RenderContext): string {
@@ -129,7 +130,7 @@ function linkHtml(inner: string, ctx: RenderContext): string {
   if (isAppLink(target)) {
     const name = appLinkName(target);
     const app = ctx.apps.find((a) => a.name.toLowerCase() === name.toLowerCase());
-    if (!app) return `<span class="wikilink unresolved" title="Niet in de catalogus">${esc(alias ?? name)}</span>`;
+    if (!app) return tx("notesUi.markdown.spanClassWikilinkUnresolvedTitle", { v: esc(alias ?? name) });
     return `<a class="wikilink app-link" href="${esc(app.href)}" data-app="1">${esc(alias ?? app.name)}</a>`;
   }
   if (target && !ctx.index.resolve(target)) {
@@ -138,7 +139,7 @@ function linkHtml(inner: string, ctx: RenderContext): string {
   }
   if (!target && heading) return `<a class="wikilink" data-heading="${esc(slug(heading))}">${label}</a>`;
   const note = ctx.index.resolve(target);
-  if (!note) return `<a class="wikilink unresolved" data-new="${esc(target)}" title="Bestaat nog niet: klik om aan te maken">${label}</a>`;
+  if (!note) return tx("notesUi.markdown.aClassWikilinkUnresolvedData", { v: esc(target), label });
   return `<a class="wikilink" data-note="${esc(note.id)}"${heading ? ` data-heading="${esc(slug(heading))}"` : ""}>${label}</a>`;
 }
 
@@ -147,14 +148,14 @@ function baseEmbedHtml(target: string, view: string | null, ctx: RenderContext):
   const f = ctx.files?.find(target);
   if (!f || !ctx.bases) return null;
   const title = `${baseName(f.name).replace(/\.base$/i, "")}${view ? ` › ${view}` : ""}`;
-  if (f.size > BASE_MAX_BYTES) return `<span class="embed-missing">Base ${esc(f.name)} is te groot om te tonen.</span>`;
+  if (f.size > BASE_MAX_BYTES) return tx("notesUi.markdown.spanClassEmbedMissingBase", { v: esc(f.name) });
   const url = ctx.files!.dataUrl(f.id);
   const source = url ? textOfDataUrl(url) : null;
-  if (url && source === null) return `<span class="embed-missing">Base ${esc(f.name)} is geen leesbare tekst.</span>`;
+  if (url && source === null) return tx("notesUi.markdown.spanClassEmbedMissingBase2", { v: esc(f.name) });
   if (source === null) {
-    if (ctx.files!.broken(f.id)) return `<span class="embed-missing">Base ${esc(f.name)} kon niet ontsleuteld worden.</span>`;
+    if (ctx.files!.broken(f.id)) return tx("notesUi.markdown.spanClassEmbedMissingBase3", { v: esc(f.name) });
     ctx.files!.request(f.id);
-    return `<span class="file-loading">Base ${esc(f.name)} ontsleutelen…</span>`;
+    return tx("notesUi.markdown.spanClassFileLoadingDecrypting2", { v: esc(f.name) });
   }
   return baseHtml(ctx.bases(source, { view, self: selfOf(ctx) }), title);
 }
@@ -211,21 +212,21 @@ function drawingHtml(
   const { stem, title, head, alias, kind } = opts;
   const wrap = (inner: string) => `<div class="${head ? "embed excalidraw" : "excalidraw"}">${head}${inner}</div>`;
   const exported = drawingExport(stem, ctx);
-  if (exported) return wrap(fileHtml(exported.name, ctx, true, alias, `Tekening ${title}`) ?? "");
+  if (exported) return wrap(fileHtml(exported.name, ctx, true, alias, tx("notesUi.markdown.drawingTitle", { title })) ?? "");
   const source = read();
   if (typeof source !== "string") return wrap(source.html);
   const result = ctx.excalidraw!(source, kind, kind === "md" ? drawingImages(source, ctx) : new Map());
-  if (!result) return wrap(`<span class="file-loading">Tekening ${esc(title)} laden…</span>`);
-  if (result.error) return wrap(`<span class="embed-missing">Tekening ${esc(title)}: ${esc(result.error)}.</span>`);
+  if (!result) return wrap(tx("notesUi.markdown.spanClassFileLoadingLoading", { v: esc(title) }));
+  if (result.error) return wrap(tx("notesUi.markdown.spanClassEmbedMissingDrawing", { v: esc(title), v2: esc(result.error) }));
   const img = result.url
-    ? `<img class="note-img excalidraw-img" src="${esc(result.url)}" alt="${esc(`Tekening ${title}`)}"${widthAttr(alias)}>`
-    : `<p class="small muted">Lege tekening.</p>`;
+    ? `<img class="note-img excalidraw-img" src="${esc(result.url)}" alt="${esc(tx("notesUi.markdown.drawingTitle", { title }))}"${widthAttr(alias)}>`
+    : tx("notesUi.markdown.pClassSmallMutedEmpty");
   const extra = result.notices.length ? ` (${esc(result.notices.join(", "))})` : "";
   const note =
-    `<p class="small muted excalidraw-hint">Eenvoudige weergave door VaultX${extra}. Zet in Obsidian Excalidraw ` +
-    `<em>Auto-export SVG</em> aan voor de echte tekening.</p>`;
+    tx("notesUi.markdown.pClassSmallMutedExcalidraw", { extra }) +
+    tx("notesUi.markdown.emAutoExportSvgEm");
   const texts = result.texts.length
-    ? `<details class="excalidraw-texts"><summary>Tekst in de tekening (${result.texts.length})</summary><ul>` +
+    ? tx("notesUi.markdown.detailsClassExcalidrawTextsSummary", { textsCount: result.texts.length }) +
       result.texts.map((t) => `<li>${esc(t)}</li>`).join("") +
       "</ul></details>"
     : "";
@@ -238,16 +239,16 @@ function drawingFileHtml(target: string, alias: string | null | undefined, ctx: 
   if (!f) return null;
   const stem = f.name.replace(/\.excalidraw$/i, "");
   const title = baseName(stem);
-  const head = `<div class="embed-title"><a class="file-link" data-file="${esc(f.id)}" title="Ontsleutelen en downloaden">${esc(baseName(f.name))}</a></div>`;
+  const head = tx("notesUi.markdown.divClassEmbedTitleA", { v: esc(f.id), v2: esc(baseName(f.name)) });
   return drawingHtml({ stem, title, head, alias, kind: "json" }, () => {
-    if (f.size > DRAWING_MAX_BYTES) return { html: `<span class="embed-missing">Tekening ${esc(f.name)} is te groot om te tonen.</span>` };
+    if (f.size > DRAWING_MAX_BYTES) return { html: tx("notesUi.markdown.spanClassEmbedMissingDrawing2", { v: esc(f.name) }) };
     const url = ctx.files!.dataUrl(f.id);
     const source = url ? textOfDataUrl(url) : null;
-    if (url && source === null) return { html: `<span class="embed-missing">Tekening ${esc(f.name)} is geen leesbare tekst.</span>` };
+    if (url && source === null) return { html: tx("notesUi.markdown.spanClassEmbedMissingDrawing3", { v: esc(f.name) }) };
     if (source !== null) return source;
-    if (ctx.files!.broken(f.id)) return { html: `<span class="embed-missing">Tekening ${esc(f.name)} kon niet ontsleuteld worden.</span>` };
+    if (ctx.files!.broken(f.id)) return { html: tx("notesUi.markdown.spanClassEmbedMissingDrawing4", { v: esc(f.name) }) };
     ctx.files!.request(f.id);
-    return { html: `<span class="file-loading">Tekening ${esc(f.name)} ontsleutelen…</span>` };
+    return { html: tx("notesUi.markdown.spanClassFileLoadingDecrypting3", { v: esc(f.name) }) };
   }, ctx);
 }
 
@@ -279,7 +280,7 @@ function embedHtml(inner: string, ctx: RenderContext): string {
   // Eigenschappen (frontmatter) horen niet in de ingesloten tekst, zoals in Obsidian.
   const own = splitFrontmatter(note.body).content;
   const src = heading ? sectionOf(own, heading) : own;
-  const body = renderBody(src ?? `*Kop "${heading}" niet gevonden.*`, {
+  const body = renderBody(src ?? tx("notesUi.markdown.headingHeadingNotFound", { heading: heading ?? "" }), {
     ...ctx,
     depth: (ctx.depth ?? 0) + 1,
     trail: [...trail, note.id],
@@ -314,7 +315,7 @@ function tasksHtml(r: QueryResult): string {
       t.done ? `✅ ${t.done}` : "",
     ].filter(Boolean);
     return (
-      `<li class="task-item${done ? " task-done" : ""}"><input type="checkbox" aria-label="Taak afvinken" data-task-ref="${esc(taskRef(t))}"${done ? " checked" : ""}> ` +
+      tx("notesUi.markdown.liClassTaskItemWord", { word: done ? " task-done" : "", v: esc(taskRef(t)), word2: done ? " checked" : "" }) +
       `<span class="task-desc">${esc(t.description)}</span>` +
       (meta.length ? ` <span class="task-meta">${meta.join(" ")}</span>` : "") +
       ` <a class="wikilink task-source" data-note="${esc(t.noteId)}">${esc(t.noteTitle)}</a></li>`
@@ -324,7 +325,7 @@ function tasksHtml(r: QueryResult): string {
   const groups = r.groups
     .map((g) => `${g.name ? `<div class="task-group">${esc(g.name)}</div>` : ""}<ul class="task-list">${g.tasks.map(item).join("")}</ul>`)
     .join("");
-  const count = `<div class="small muted">${r.total} ${r.total === 1 ? "taak" : "taken"}</div>`;
+  const count = `<div class="small muted">${r.total} ${r.total === 1 ? tx("notesUi.markdown.task") : "taken"}</div>`;
   return `<div class="task-query">${errors}${groups}${count}</div>`;
 }
 
@@ -352,14 +353,14 @@ function dataviewHtml(r: DvResult, ctx: RenderContext): string {
       const done = t.status === "done" || t.status === "cancelled";
       const due = t.due ? ` <span class="small muted">📅 ${esc(t.due)}</span>` : "";
       const cls = t.status === "cancelled" ? " task-cancelled" : "";
-      return `<li class="task-list-item${cls}"><input type="checkbox" aria-label="Taak afvinken" data-task-ref="${esc(taskRef(t))}"${done ? " checked" : ""}> ${esc(t.description)}${due}</li>`;
+      return tx("notesUi.markdown.liClassTaskListItem", { cls, v: esc(taskRef(t)), word: done ? " checked" : "", v2: esc(t.description), due });
     };
     const body = groups
       .map((g) => `<div class="dv-task-note">${link(g.note.id, g.note.title)}<ul class="contains-task-list">${g.tasks.map(item).join("")}</ul></div>`)
       .join("");
-    return `<div class="dataview">${body}<div class="small muted">${n} ${n === 1 ? "taak" : "taken"}</div></div>`;
+    return `<div class="dataview">${body}<div class="small muted">${n} ${n === 1 ? tx("notesUi.markdown.task") : "taken"}</div></div>`;
   }
-  const count = `<div class="small muted">${r.rows.length} ${r.rows.length === 1 ? "resultaat" : "resultaten"}</div>`;
+  const count = `<div class="small muted">${r.rows.length} ${r.rows.length === 1 ? tx("notesUi.markdown.result") : tx("notesUi.markdown.results")}</div>`;
   if (r.kind === "list") {
     const items = r.rows
       .map(({ note, values }) => {
@@ -369,7 +370,7 @@ function dataviewHtml(r: DvResult, ctx: RenderContext): string {
       .join("");
     return `<div class="dataview"><ul>${items}</ul>${count}</div>`;
   }
-  const head = [...(r.withoutId ? [] : ["Bestand"]), ...r.columns.map((c) => c.label)];
+  const head = [...(r.withoutId ? [] : [tx("notesUi.markdown.file")]), ...r.columns.map((c) => c.label)];
   const rows = r.rows
     .map(
       ({ note, values }) =>
@@ -394,21 +395,21 @@ function baseCell(c: BaseCell): string {
 /** Een Obsidian Base als tabel, alleen lezen; wat VaultX niet kent, staat eronder uitgelegd. Null = de engine laadt nog. */
 function baseHtml(r: BaseResult | null, title?: string): string {
   const head = title ? `<div class="embed-title">${esc(title)}</div>` : "";
-  if (!r) return `<div class="dataview base-view">${head}<span class="file-loading">Base laden…</span></div>`;
+  if (!r) return tx("notesUi.markdown.divClassDataviewBaseView", { head });
   if (r.error) return `<div class="dataview base-view">${head}<div class="small task-error">Base: ${esc(r.error)}</div></div>`;
   const n = r.columns.length;
   const rows = r.groups
     .map((g) => {
-      const label = r.groups.length > 1 || g.label !== null ? `<tr class="base-group"><th colspan="${n}" scope="colgroup">${esc(g.label ?? "(leeg)")} <span class="muted">${g.rows.length}</span></th></tr>` : "";
+      const label = r.groups.length > 1 || g.label !== null ? `<tr class="base-group"><th colspan="${n}" scope="colgroup">${esc(g.label ?? tx("notesUi.markdown.empty"))} <span class="muted">${g.rows.length}</span></th></tr>` : "";
       return label + g.rows.map((row) => `<tr>${row.cells.map((c) => `<td>${baseCell(c)}</td>`).join("")}</tr>`).join("");
     })
     .join("");
   const foot = r.summaries
     ? `<tfoot><tr>${r.summaries.map((x) => `<td>${x ? `<span class="muted">${esc(x.label)}</span> ${esc(x.value ?? "-")}` : ""}</td>`).join("")}</tr></tfoot>`
     : "";
-  const what = r.shown < r.matched ? `${r.shown} van ${r.matched} resultaten` : `${r.shown} ${r.shown === 1 ? "resultaat" : "resultaten"}`;
+  const what = r.shown < r.matched ? tx("notesUi.markdown.shownOfMatchedResults", { shown: r.shown, matched: r.matched }) : `${r.shown} ${r.shown === 1 ? tx("notesUi.markdown.result") : tx("notesUi.markdown.results")}`;
   const others = r.views.filter((v) => v !== r.view);
-  const meta = [r.views.length > 1 ? `Weergave ${esc(r.view)}` : "", what, others.length ? `ook: ${others.map(esc).join(", ")}` : ""].filter(Boolean).join(" · ");
+  const meta = [r.views.length > 1 ? tx("notesUi.markdown.viewV", { v: esc(r.view) }) : "", what, others.length ? tx("notesUi.markdown.alsoViews", { views: others.map(esc).join(", ") }) : ""].filter(Boolean).join(" · ");
   const notices = r.notices.length ? `<ul class="small muted base-notices">${r.notices.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
   return (
     `<div class="dataview base-view">${head}<table><thead><tr>${r.columns.map((c) => `<th scope="col">${esc(c.label)}</th>`).join("")}</tr></thead>` +
@@ -435,13 +436,13 @@ function codeHtml(text: string, lang: string | undefined, ctx: RenderContext): s
   if (!highlight) void loadExtras().catch(() => {});
   const colored = highlight ? highlight(text, l) : null;
   const label = l ? `<span class="code-lang">${esc(l)}</span>` : "";
-  return `<div class="code-block">${label}<button type="button" class="code-copy" title="Kopiëren">Kopiëren</button><pre><code class="hljs${l ? ` language-${esc(l)}` : ""}">${colored ?? esc(text)}</code></pre></div>\n`;
+  return tx("notesUi.markdown.divClassCodeBlockLabel", { label, v: l ? ` language-${esc(l)}` : "", v2: colored ?? esc(text) });
 }
 
 function makeMarked(ctx: RenderContext): Marked {
   let task = 0;
   const m = new Marked({ gfm: true, breaks: true });
-  m.use(markedFootnote({ description: "Voetnoten", prefixId: "voetnoot-" }));
+  m.use(markedFootnote({ description: tx("notesUi.markdown.footnotes"), prefixId: "voetnoot-" }));
   m.use({
     extensions: [
       {
@@ -531,7 +532,7 @@ function makeMarked(ctx: RenderContext): Marked {
           return undefined;
         },
         renderer: (t) =>
-          `<span class="secret" tabindex="0" title="Klik om te tonen">${esc((t as unknown as { text: string }).text)}</span>`,
+          tx("notesUi.markdown.spanClassSecretTabindex0", { v: esc((t as unknown as { text: string }).text) }),
       },
     ],
     renderer: {
@@ -542,7 +543,7 @@ function makeMarked(ctx: RenderContext): Marked {
         return `<h${depth} data-heading="${esc(slug(text))}">${this.parser.parseInline(tokens)}</h${depth}>\n`;
       },
       checkbox({ checked }) {
-        return `<input type="checkbox" aria-label="Taak afvinken" data-task="${task++}"${checked ? " checked" : ""}>`;
+        return tx("notesUi.markdown.inputTypeCheckboxAriaLabel", { v: task++, word: checked ? " checked" : "" });
       },
       link({ href, title, tokens }) {
         const text = this.parser.parseInline(tokens);
@@ -563,7 +564,7 @@ function makeMarked(ctx: RenderContext): Marked {
           const file = fileHtml(name, ctx, true, text);
           if (file) return file;
         }
-        return `<span class="embed-missing">Afbeelding ${esc(text || href)} wordt niet geladen.</span>`;
+        return tx("notesUi.markdown.spanClassEmbedMissingImage2", { v: esc(text || href) });
       },
       blockquote({ tokens }) {
         const inner = this.parser.parse(tokens);
@@ -627,7 +628,7 @@ function inlineFootnotes(content: string): string {
 function taskStatuses(html: string): string {
   return html.replace(/<li>(\s*<p>)?\[([/-])\]\s/g, (_all, p: string | undefined, mark: string) => {
     const cancelled = mark === "-";
-    const label = cancelled ? "geannuleerd" : "bezig";
+    const label = cancelled ? "geannuleerd" : tx("notesUi.markdown.working");
     return (
       `<li class="task-status ${cancelled ? "task-cancelled" : "task-progress"}">${p ?? ""}` +
       `<input type="checkbox" disabled${cancelled ? " checked" : ""} aria-label="${label}" title="${label}"> `
@@ -653,7 +654,7 @@ export function renderNote(body: string, ctx: RenderContext): { props: Propertie
   const self = ctx.self ? ctx.index.byId.get(ctx.self) : undefined;
   if (ctx.excalidraw && isExcalidraw({ title: self?.title ?? "", body }) && /(?:^|\n)#{1,2} Drawing\r?\n/.test(body)) {
     // De geopende tekening: de tekening zelf, met de eigen notitietekst eronder.
-    const title = (self?.title ?? "tekening").replace(/\.excalidraw$/i, "");
+    const title = (self?.title ?? tx("notesUi.markdown.drawing")).replace(/\.excalidraw$/i, "");
     const drawing = drawingHtml({ stem: self ? notePath(self) : "", title, head: "", kind: "md" }, () => body, ctx);
     const intro = drawingIntro(content);
     return { props, html: DOMPurify.sanitize(drawing, PURIFY) + (intro ? renderBody(intro, ctx) : "") };

@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.errors import ConflictError, InvalidOperationError, NotFoundError
+from app.core.i18n import _
 from app.models import BrowserProfileVersion
 
 SECTIONS = ("bladwijzers", "instellingen")
@@ -28,7 +29,7 @@ ENC_RE = re.compile(r"^2\.[A-Za-z0-9+/=]+\|[A-Za-z0-9+/=]+\|[A-Za-z0-9+/=]+$")
 
 def _check_section(section: str) -> None:
     if section not in SECTIONS:
-        raise NotFoundError(f"Onbekend onderdeel van het profiel: {section}")
+        raise NotFoundError(_("Unknown part of the profile: {section}", section=section))
 
 
 def _out(v: BrowserProfileVersion, with_data: bool) -> dict[str, Any]:
@@ -85,7 +86,7 @@ class BrowserProfileService:
             )
         )
         if v is None:
-            raise NotFoundError("Die versie bestaat niet (meer)")
+            raise NotFoundError(_("That version doesn't exist (any more)"))
         return _out(v, with_data=True)
 
     async def save(
@@ -100,17 +101,23 @@ class BrowserProfileService:
         """Een nieuwe versie bewaren. 409 als base_revision niet de laatste is."""
         _check_section(section)
         if not ENC_RE.match(data):
-            raise InvalidOperationError("De inhoud moet versleuteld zijn (EncString type 2)")
+            raise InvalidOperationError(_("The content must be encrypted (EncString type 2)"))
         size = len(data.encode())
         limit = self.settings.profile_max_kb * 1024
         if size > limit:
             raise InvalidOperationError(
-                f"Het profiel is te groot ({size // 1024} KB, max {self.settings.profile_max_kb} KB)"
+                _(
+                    "The profile is too big ({value} KB, max {profile_max_kb} KB)",
+                    value=size // 1024,
+                    profile_max_kb=self.settings.profile_max_kb,
+                )
             )
         latest = await self._latest(user_id, section)
         current = latest.revision if latest else 0
         if base_revision != current:
-            raise ConflictError(f"Er is al een nieuwere versie ({current}); haal die eerst op")
+            raise ConflictError(
+                _("There's already a newer version ({current}); fetch that first", current=current)
+            )
         v = BrowserProfileVersion(
             user_id=user_id,
             section=section,
@@ -125,7 +132,7 @@ class BrowserProfileService:
             await self.db.flush()
         except IntegrityError as exc:  # twee browsers tegelijk op dezelfde revisie
             await self.db.rollback()
-            raise ConflictError("Er is net een nieuwere versie bewaard; haal die eerst op") from exc
+            raise ConflictError(_("A newer version was just saved; fetch that first")) from exc
         await self._prune(user_id, section, v.revision)
         await self.db.commit()
         await self.db.refresh(v)

@@ -6,12 +6,13 @@ import { api } from "../api/client";
 import type { ConfigExport, ConfigExportList } from "../api/types";
 import { Badge, Card, Empty, ErrorBox, Loading, PageHeader } from "../components/ui";
 import { formatDate } from "../format";
+import { t } from "../i18n";
 
 const STATUS: Record<string, { label: string; tone: "good" | "warn" | "bad" | "neutral" }> = {
-  ok: { label: "gelukt", tone: "good" },
-  partial: { label: "deels", tone: "warn" },
-  failed: { label: "mislukt", tone: "bad" },
-  running: { label: "bezig", tone: "neutral" },
+  ok: { get label() { return t("configsUi.configExports.succeeded"); }, tone: "good" },
+  partial: { get label() { return t("configsUi.configExports.partial"); }, tone: "warn" },
+  failed: { get label() { return t("configsUi.configExports.failed"); }, tone: "bad" },
+  running: { get label() { return t("configsUi.configExports.running"); }, tone: "neutral" },
 };
 
 function counts(e: ConfigExport): string {
@@ -22,10 +23,10 @@ function counts(e: ConfigExport): string {
   };
   const npm = s.npm ?? {};
   const ak = s.authentik ?? {};
-  const parts = [`${s.npm_connections ?? 0} NPM-koppeling(en)`, `${npm.proxy_hosts ?? 0} proxy hosts`];
+  const parts = [t("configsUi.configExports.vNpmConnectionS", { v: s.npm_connections ?? 0 }), `${npm.proxy_hosts ?? 0} proxy hosts`];
   if (Object.keys(ak).length > 0) {
     const providers = (ak.providers_oauth2 ?? 0) + (ak.providers_proxy ?? 0) + (ak.providers_ldap ?? 0);
-    parts.push(`${ak.applications ?? 0} Authentik-applicaties`, `${providers} providers`, `${ak.groups ?? 0} groepen`);
+    parts.push(t("configsUi.configExports.vAuthentikApplications", { v: ak.applications ?? 0 }), `${providers} providers`, t("configsUi.configExports.vGroups", { v: ak.groups ?? 0 }));
   }
   return parts.join(", ");
 }
@@ -47,33 +48,32 @@ export function ConfigExportsPage() {
     <>
       <PageHeader
         title="Config-back-up"
-        subtitle="De config van NPM en Authentik als JSON, zonder geheimen. Ze staat in de database, dus de databasedump neemt ze mee."
+        subtitle={t("configsUi.configExports.theConfigOfNpmAnd")}
         actions={
           <button className="btn btn-primary" disabled={create.isPending} onClick={() => create.mutate()}>
-            {create.isPending ? "Bezig…" : "Nu exporteren"}
+            {create.isPending ? t("configsUi.configExports.working") : t("configsUi.configExports.exportNow")}
           </button>
         }
       />
       <ErrorBox error={create.error} />
       <p className="small muted">
         {enabled
-          ? `Elke nacht vanaf ${hour}:00 (tijd van de server). VaultX bewaart de laatste ${keep}.`
-          : "De nachtelijke export staat uit (VAULTX_CONFIG_EXPORT_ENABLED=false)."}{" "}
-        Wat erin staat: proxy hosts met hun Advanced-config, redirection hosts, 404-hosts, streams, access lists en
-        certificaten (zonder sleutels) uit NPM, en applicaties, providers, outposts, groepen en bindings uit Authentik.
+          ? t("configsUi.configExports.everyNightFromHour00", { hour, keep })
+          : t("configsUi.configExports.theNightlyExportIsOff")}{" "}
+        {t("configsUi.configExports.whatSInItProxy")}
       </p>
       <Card title={`Exports (${items.length})`}>
         {items.length === 0 ? (
-          <Empty>Nog geen export. Klik op Nu exporteren.</Empty>
+          <Empty>{t("configsUi.configExports.noExportYetClickExport")}</Empty>
         ) : (
           <table>
             <thead>
               <tr>
-                <th>Wanneer</th>
-                <th>Soort</th>
+                <th>{t("configsUi.configExports.when")}</th>
+                <th>{t("configsUi.configExports.kind")}</th>
                 <th>Status</th>
-                <th>Inhoud</th>
-                <th><span className="sr-only">Acties</span></th>
+                <th>{t("configsUi.configExports.contents")}</th>
+                <th><span className="sr-only">{t("configsUi.configExports.actions")}</span></th>
               </tr>
             </thead>
             <tbody>
@@ -93,7 +93,7 @@ export function ConfigExportsPage() {
                     <td>
                       {e.status !== "running" && (
                         <a className="btn btn-ghost" href={`/api/v1/config-exports/${e.id}/download`}>
-                          Downloaden
+                          {t("configsUi.configExports.download")}
                         </a>
                       )}
                     </td>

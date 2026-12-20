@@ -16,6 +16,8 @@ from ldap3 import ALL_ATTRIBUTES, NONE, SUBTREE, Connection, Server, Tls
 from ldap3.core.exceptions import LDAPException
 from ldap3.utils.conv import escape_filter_chars
 
+from app.core.i18n import _
+
 TIMEOUT = 8
 
 # (url, verify_tls, bind_dn, password) -> een verbonden, nog niet gebonden Connection.
@@ -89,8 +91,8 @@ def bind_test(
     try:
         conn = factory(url, verify_tls, bind_dn, password)
         if not conn.bind():
-            desc = (conn.result or {}).get("description") or "bind geweigerd"
-            return LdapResult(False, f"Bind als {bind_dn} geweigerd ({desc}).")
+            desc = (conn.result or {}).get("description") or _("bind refused")
+            return LdapResult(False, _("Bind as {bind_dn} refused ({desc}).", bind_dn=bind_dn, desc=desc))
         try:
             conn.search(
                 f"ou=users,{base_dn}", "(objectClass=user)", SUBTREE, attributes=["cn"], size_limit=500
@@ -112,13 +114,19 @@ def bind_test(
             conn.unbind()
     except LDAPException as exc:
         return LdapResult(
-            False, f"LDAP-outpost niet bereikbaar op {url}: {exc.__class__.__name__}: {exc}"[:500]
+            False,
+            _(
+                "LDAP outpost not reachable on {url}: {name__}: {exc}",
+                url=url,
+                name__=exc.__class__.__name__,
+                exc=exc,
+            )[:500],
         )
     except OSError as exc:
-        return LdapResult(False, f"LDAP-outpost niet bereikbaar op {url}: {exc}"[:500])
+        return LdapResult(False, _("LDAP outpost not reachable on {url}: {exc}", url=url, exc=exc)[:500])
     res = LdapResult(
         True,
-        f"Bind gelukt; {len(users)} gebruikers en {len(groups)} groepen zichtbaar.",
+        _("Bind succeeded; {value} users and {value2} groups visible.", value=len(users), value2=len(groups)),
         users=len(users),
         groups=len(groups),
         sample_users=sorted(u for u in users if u)[:10],
@@ -127,9 +135,9 @@ def bind_test(
     )
     if not users:
         res.ok = False
-        res.message = (
-            "Bind gelukt, maar het bind-account ziet geen gebruikers. Heeft het de zoekrechten op de "
-            "LDAP-provider?"
+        res.message = _(
+            "Bind succeeded, but the bind account sees no users. Does it have the search rights on "
+            "the LDAP provider?"
         )
     if username:
         ok, msg, entry = user_bind(factory, url, verify_tls, base_dn, username, user_password or "")
@@ -152,12 +160,12 @@ def login_bind(
     Een gebruiker zonder zoekrechten ziet in de Authentik-outpost enkel zichzelf; dat volstaat.
     """
     if not password:
-        return BindOutcome("refused", "Geen wachtwoord opgegeven.")
+        return BindOutcome("refused", _("No password given."))
     dn = user_dn(username, base_dn)
     try:
         conn = factory(url, verify_tls, dn, password)
         if not conn.bind():
-            return BindOutcome("refused", f"Aanmelden als {username} geweigerd.")
+            return BindOutcome("refused", _("Signing in as {username} refused.", username=username))
         try:
             flt = f"(&(objectClass=user)(cn={escape_filter_chars(username)}))"
             conn.search(f"ou=users,{base_dn}", flt, SUBTREE, attributes=ALL_ATTRIBUTES, size_limit=2)
@@ -165,9 +173,9 @@ def login_bind(
         finally:
             conn.unbind()
     except (LDAPException, OSError) as exc:
-        return BindOutcome("down", f"LDAP-outpost niet bereikbaar: {exc}"[:300])
+        return BindOutcome("down", _("LDAP outpost not reachable: {exc}", exc=exc)[:300])
     entry = dict(entries[0]["attributes"]) if entries else {}
-    return BindOutcome("ok", f"{username} kan zich aanmelden via LDAP.", entry)
+    return BindOutcome("ok", _("{username} can sign in through LDAP.", username=username), entry)
 
 
 def find_username(
@@ -209,8 +217,13 @@ def reachable(factory: ConnectionFactory, url: str, verify_tls: bool) -> tuple[b
         finally:
             conn.unbind()
     except (LDAPException, OSError) as exc:
-        return False, f"LDAP-outpost niet bereikbaar op {url}: {exc.__class__.__name__}: {exc}"[:500]
-    return True, f"LDAP-outpost antwoordt op {url}"
+        return False, _(
+            "LDAP outpost not reachable on {url}: {name__}: {exc}",
+            url=url,
+            name__=exc.__class__.__name__,
+            exc=exc,
+        )[:500]
+    return True, _("LDAP outpost answers on {url}", url=url)
 
 
 def user_bind(

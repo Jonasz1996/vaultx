@@ -51,23 +51,22 @@ import { relative } from "../format";
 import { recentStore } from "../recent";
 import { useVaultKey } from "../notes/session";
 import { decryptText, encryptText, type UserKey } from "../vault/crypto";
+import { t as tx } from "../i18n";
 
-const TITLE = "Configs-kluis";
-const SUBTITLE = "Versleutelde configs, scripts, txt-bestanden en templates in mappen, met versies.";
 
 export function ConfigsPage() {
   const status = useQuery({ queryKey: ["vault"], queryFn: () => api.get<VaultStatus>("/api/v1/me/vault") });
   const { key } = useVaultKey();
   if (status.isLoading) return <Loading />;
   if (!status.data) return <ErrorBox error={status.error} />;
-  if (!status.data.enrolled) return <VaultNotEnrolled title={TITLE} subtitle={SUBTITLE} what="Configs" />;
+  if (!status.data.enrolled) return <VaultNotEnrolled title={tx("configsUi.configs.title")} subtitle={tx("configsUi.configs.subtitle")} what="Configs" />;
   if (!key)
     return (
       <VaultUnlock
         status={status.data}
-        title={TITLE}
-        subtitle={SUBTITLE}
-        intro="Je configs zijn versleuteld met je kluissleutel. Je browser leidt die af uit je master password; VaultX ziet het wachtwoord, de bestandsnamen en de inhoud nooit."
+        title={tx("configsUi.configs.title")}
+        subtitle={tx("configsUi.configs.subtitle")}
+        intro={tx("configsUi.configs.yourConfigsAreEncryptedWith")}
       />
     );
   return <Workspace userKey={key} />;
@@ -276,7 +275,7 @@ function Workspace({ userKey }: { userKey: UserKey }) {
   // ---------------------------------------------------------------- navigeren
 
   const leave = useCallback(() => {
-    if (dirty && !confirm("Je wijzigingen zijn nog niet bewaard. Weggooien?")) return false;
+    if (dirty && !confirm(tx("configsUi.configs.yourChangesHavenTBeen"))) return false;
     setDraft(null);
     setConflict(null);
     setError(null);
@@ -338,25 +337,25 @@ function Workspace({ userKey }: { userKey: UserKey }) {
   const save = async (overwrite = false) => {
     if (!draft || !file || draft.id !== file.id) return;
     if (!dirty && !overwrite) {
-      flash("Niets gewijzigd");
+      flash(tx("configsUi.configs.nothingChanged"));
       return;
     }
     if (byteLength(draft.body) > MAX_BODY_BYTES) {
-      setError(new Error(`Dit bestand is ${sizeLabel(byteLength(draft.body))}; de grens is 512 KiB.`));
+      setError(new Error(tx("configsUi.configs.thisFileIsVThe", { v: sizeLabel(byteLength(draft.body)) })));
       return;
     }
-    await run("Bewaren…", async () => {
+    await run(tx("configsUi.configs.saving"), async () => {
       const res = await store.save({ ...docOf(file), body: draft.body, lang: draft.lang }, overwrite ? file.revision : draft.base);
       if (res.ok) {
         setDraft((d) => (d && d.id === res.file.id ? { ...d, base: res.file.revision } : d));
         setConflict(null);
-        flash(`Bewaard als versie ${res.file.revision}`);
+        flash(tx("configsUi.configs.savedAsVersionRevision", { revision: res.file.revision }));
       } else setConflict(res.current);
     });
   };
 
   const closeEditor = () => {
-    if (dirty && !confirm("Je wijzigingen zijn nog niet bewaard. Weggooien?")) return;
+    if (dirty && !confirm(tx("configsUi.configs.yourChangesHavenTBeen"))) return;
     setDraft(null);
     setConflict(null);
   };
@@ -368,63 +367,63 @@ function Workspace({ userKey }: { userKey: UserKey }) {
   };
 
   const createFolder = async (path: string) => {
-    if (findFolder(tree, path)) throw new Error("Die map bestaat al");
+    if (findFolder(tree, path)) throw new Error(tx("configsUi.configs.thatFolderAlreadyExists"));
     await store.create(emptyDoc(newId(), path, "folder"));
     openView({ kind: "folder", path });
   };
 
   const moveFile = async (f: ConfigFile, path: string) => {
     if (path === f.path) return;
-    if (taken(new Set([f.id])).has(path)) throw new Error("Er bestaat al een bestand met dat pad");
+    if (taken(new Set([f.id])).has(path)) throw new Error(tx("configsUi.configs.aFileWithThatPath"));
     await store.update(f.id, (d) => ({ ...d, path }));
-    flash(`Verplaatst naar ${path}`);
+    flash(tx("configsUi.configs.movedToPath", { path }));
   };
 
   const copyFile = async (f: ConfigFile, path: string) => {
-    if (taken().has(path)) throw new Error("Er bestaat al een bestand met dat pad");
+    if (taken().has(path)) throw new Error(tx("configsUi.configs.aFileWithThatPath"));
     const copy = await store.create({ ...emptyDoc(newId(), path), body: f.body, lang: f.lang });
     openFile(copy.id);
   };
 
   const moveFolder = async (from: string, to: string) => {
     if (to === from) return;
-    if (inFolder(to, from)) throw new Error("Een map kan niet in zichzelf");
+    if (inFolder(to, from)) throw new Error(tx("configsUi.configs.aFolderCanTGo"));
     const items = live.filter((f) => inFolder(f.path, from));
     const others = taken(new Set(items.map((f) => f.id)));
     const clash = items.find((f) => others.has(movePath(f.path, from, to)));
-    if (clash) throw new Error(`Er bestaat al ${movePath(clash.path, from, to)}`);
+    if (clash) throw new Error(tx("configsUi.configs.vAlreadyExists", { v: movePath(clash.path, from, to) }));
     let done = 0;
     for (const f of items) {
-      setBusy(`Verplaatsen… ${++done}/${items.length}`);
+      setBusy(tx("configsUi.configs.movingVItemscount", { v: ++done, itemsCount: items.length }));
       await store.update(f.id, (d) => ({ ...d, path: movePath(d.path, from, to) }));
     }
     setBusy(null);
     openView({ kind: "folder", path: to });
-    flash(`Map verplaatst naar ${to}`);
+    flash(tx("configsUi.configs.folderMovedToTo", { to }));
   };
 
   const trashFile = (f: ConfigFile) =>
-    run("Naar de prullenbak…", async () => {
+    run(tx("configsUi.configs.toTheTrash"), async () => {
       await store.trash(f.id);
       setDraft(null);
       setConflict(null);
       setView({ kind: "folder", path: dirName(f.path) });
       setParams(new URLSearchParams());
-      flash(`${baseName(f.path)} staat in de prullenbak`);
+      flash(tx("configsUi.configs.vIsInTheTrash", { v: baseName(f.path) }));
     });
 
   const trashFolder = (path: string) => {
     const items = live.filter((f) => inFolder(f.path, path));
     const count = items.filter((f) => f.kind === "file").length;
-    if (count && !confirm(`Map "${path}" met ${count} ${count === 1 ? "bestand" : "bestanden"} naar de prullenbak?`)) return;
-    void run("Naar de prullenbak…", async () => {
+    if (count && !confirm(tx("configsUi.configs.moveFolderPathWithCount", { path, count, word: count === 1 ? tx("configsUi.configs.file") : tx("configsUi.configs.files") }))) return;
+    void run(tx("configsUi.configs.toTheTrash"), async () => {
       let done = 0;
       for (const f of items) {
-        setBusy(`Naar de prullenbak… ${++done}/${items.length}`);
+        setBusy(tx("configsUi.configs.toTheTrashVItemscount", { v: ++done, itemsCount: items.length }));
         await store.trash(f.id);
       }
       openView({ kind: "folder", path: dirName(path) });
-      flash(`Map ${baseName(path)} staat in de prullenbak`);
+      flash(tx("configsUi.configs.folderVIsInThe", { v: baseName(path) }));
     });
   };
 
@@ -434,13 +433,13 @@ function Workspace({ userKey }: { userKey: UserKey }) {
       await store.restore(f.id);
       // Intussen een ander bestand met hetzelfde pad: dit krijgt een vrije naam.
       if (busyPaths.has(f.path)) await store.update(f.id, (d) => ({ ...d, path: uniquePath(busyPaths, d.path) }));
-      flash(`${baseName(f.path)} is teruggezet`);
+      flash(tx("configsUi.configs.vWasRestored", { v: baseName(f.path) }));
     });
 
   const removeForever = (items: ConfigFile[]) => {
     const what = items.length === 1 ? `"${items[0].path}"` : `${items.length} items`;
-    if (!confirm(`${what} definitief verwijderen? Dit kan niet ongedaan worden, ook de versies verdwijnen.`)) return;
-    void run("Verwijderen…", async () => {
+    if (!confirm(tx("configsUi.configs.permanentlyDeleteWhatThisCan", { what }))) return;
+    void run(tx("configsUi.configs.deleting"), async () => {
       for (const f of items) await store.remove(f.id);
     });
   };
@@ -448,16 +447,16 @@ function Workspace({ userKey }: { userKey: UserKey }) {
   const copyText = async (text: string) => {
     try {
       await navigator.clipboard.writeText(text);
-      flash("Gekopieerd");
+      flash(tx("configsUi.configs.copied"));
     } catch {
-      setError(new Error("Kopiëren lukt niet in deze browser"));
+      setError(new Error(tx("configsUi.configs.copyingDoesnTWorkIn")));
     }
   };
 
   const restoreVersion = async (f: ConfigFile, v: ConfigVersion) => {
     const res = await store.save({ ...docOf(f), body: v.doc.body, lang: v.doc.lang }, f.revision);
-    if (!res.ok) throw new Error("Het bestand werd intussen elders gewijzigd; open de versies opnieuw");
-    flash(`Versie ${v.revision} teruggezet als versie ${res.file.revision}`);
+    if (!res.ok) throw new Error(tx("configsUi.configs.theFileWasChangedElsewhere"));
+    flash(tx("configsUi.configs.versionRevisionRestoredAsVersion", { revision: v.revision, revision2: res.file.revision }));
   };
 
   // ---------------------------------------------------------------- importeren en exporteren
@@ -467,7 +466,7 @@ function Workspace({ userKey }: { userKey: UserKey }) {
     setError(null);
     try {
       const incoming = await source;
-      if (!incoming.length) throw new Error("Geen bestanden gevonden");
+      if (!incoming.length) throw new Error(tx("configsUi.configs.noFilesFound"));
       setDialog({ kind: "import", plan: planImport(incoming, all, currentFolder, newId), target: currentFolder });
     } catch (e) {
       setError(e);
@@ -477,7 +476,7 @@ function Workspace({ userKey }: { userKey: UserKey }) {
   const runImport = async (plan: ImportPlan, target: string) => {
     const total = plan.create.length + plan.update.length;
     let done = 0;
-    const show = () => setBusy(`Importeren… ${done}/${total}`);
+    const show = () => setBusy(tx("configsUi.configs.importingDoneTotal", { done, total }));
     show();
     try {
       const created = plan.create.length
@@ -493,16 +492,16 @@ function Workspace({ userKey }: { userKey: UserKey }) {
         try {
           const res = await store.save({ ...docOf(u.file), body: u.body }, u.file.revision);
           if (res.ok) updated++;
-          else notUpdated.push(`${u.file.path} (intussen elders gewijzigd)`);
+          else notUpdated.push(tx("configsUi.configs.pathChangedElsewhereInThe", { path: u.file.path }));
         } catch (e) {
           if (!(e instanceof TooLargeError)) throw e;
-          notUpdated.push(`${u.file.path} (te groot)`);
+          notUpdated.push(tx("configsUi.configs.pathTooBig", { path: u.file.path }));
         }
         done = base + updated + notUpdated.length;
         show();
       }
       openView({ kind: "folder", path: target });
-      const skipped = [...created.tooLarge.map((p) => `${p} (te groot)`), ...notUpdated];
+      const skipped = [...created.tooLarge.map((p) => tx("configsUi.configs.pTooBig", { p })), ...notUpdated];
       void reportTransfer({
         event: "import",
         files: created.done,
@@ -510,8 +509,8 @@ function Workspace({ userKey }: { userKey: UserKey }) {
         unchanged: plan.same,
         skipped: plan.skipped.length + skipped.length,
       });
-      flash(`${created.done} nieuw, ${updated} bijgewerkt`);
-      if (skipped.length) setError(new Error(`Niet geïmporteerd: ${skipped.join(", ")}`));
+      flash(tx("configsUi.configs.doneNewUpdatedUpdated", { done: created.done, updated }));
+      if (skipped.length) setError(new Error(tx("configsUi.configs.notImportedV", { v: skipped.join(", ") })));
     } finally {
       setBusy(null);
     }
@@ -542,10 +541,10 @@ function Workspace({ userKey }: { userKey: UserKey }) {
     const f = store.files?.get(id);
     if (!f || dirName(f.path) === folder) return;
     if (editing && f.id === file?.id) {
-      setError(new Error("Bewaar of sluit het bestand eerst"));
+      setError(new Error(tx("configsUi.configs.saveOrCloseTheFile")));
       return;
     }
-    void run("Verplaatsen…", () => moveFile(f, folder ? `${folder}/${baseName(f.path)}` : baseName(f.path)));
+    void run(tx("configsUi.configs.moving"), () => moveFile(f, folder ? `${folder}/${baseName(f.path)}` : baseName(f.path)));
   });
 
   // ---------------------------------------------------------------- weergave
@@ -555,7 +554,7 @@ function Workspace({ userKey }: { userKey: UserKey }) {
       <div className="configs-app configs-error">
         <ErrorBox error={store.loadError} />
         <button className="btn" onClick={() => void store.reload()}>
-          Opnieuw proberen
+          {tx("configsUi.configs.tryAgain")}
         </button>
       </div>
     );
@@ -566,29 +565,29 @@ function Workspace({ userKey }: { userKey: UserKey }) {
 
   return (
     <div className="configs-app">
-      <aside className="notes-side configs-side" aria-label="Configs zoeken en kiezen">
+      <aside className="notes-side configs-side" aria-label={tx("configsUi.configs.searchAndChooseConfigs")}>
         <div className="notes-side-actions">
           <button className="btn btn-primary" onClick={() => setDialog({ kind: "new-file", folder: currentFolder })}>
-            + Bestand
+            {tx("configsUi.configs.file2")}
           </button>
           <button className="btn" onClick={() => setDialog({ kind: "new-folder", folder: currentFolder })}>
-            + Map
+            + {tx("configsUi.configs.folder")}
           </button>
           <div className="menu-wrap">
-            <button className="btn btn-ghost" onClick={() => setMenu(menu === "main" ? null : "main")} aria-label="Meer: importeren, exporteren, prullenbak" aria-expanded={menu === "main"}>
+            <button className="btn btn-ghost" onClick={() => setMenu(menu === "main" ? null : "main")} aria-label={tx("configsUi.configs.moreImportExportTrash")} aria-expanded={menu === "main"}>
               ⋯
             </button>
             {menu === "main" && (
               <div className="menu" onKeyDown={(e) => e.key === "Escape" && setMenu(null)}>
                 <button className="menu-item" onClick={openSwitcher}>
-                  Bestand openen… (Ctrl+O)
+                  {tx("configsUi.configs.openFileCtrlO")}
                 </button>
                 <label className="menu-item">
-                  Bestanden importeren…
+                  {tx("configsUi.configs.importFiles")}
                   <input type="file" multiple hidden onChange={(e) => e.target.files && void startImport(readInput(e.target.files))} />
                 </label>
                 <label className="menu-item">
-                  Map importeren…
+                  {tx("configsUi.configs.importFolder")}
                   <input
                     type="file"
                     multiple
@@ -598,7 +597,7 @@ function Workspace({ userKey }: { userKey: UserKey }) {
                   />
                 </label>
                 <label className="menu-item">
-                  Zip importeren…
+                  {tx("configsUi.configs.importZip")}
                   <input
                     type="file"
                     accept=".zip,application/zip"
@@ -610,10 +609,10 @@ function Workspace({ userKey }: { userKey: UserKey }) {
                   />
                 </label>
                 <button className="menu-item" onClick={() => exportFolder("")}>
-                  Alles exporteren (zip)
+                  {tx("configsUi.configs.exportEverythingZip")}
                 </button>
                 <button className="menu-item" onClick={() => (setMenu(null), openView({ kind: "trash" }))}>
-                  Prullenbak{trashCount ? ` (${trashCount})` : ""}
+                  {tx("configsUi.configs.trash")}{trashCount ? ` (${trashCount})` : ""}
                 </button>
               </div>
             )}
@@ -623,14 +622,14 @@ function Workspace({ userKey }: { userKey: UserKey }) {
           ref={searchBox}
           className="notes-search"
           type="search"
-          aria-label="Zoeken in alle configs"
-          placeholder="Zoeken… (Ctrl+K)"
+          aria-label={tx("configsUi.configs.searchInAllConfigs")}
+          placeholder={tx("configsUi.configs.searchCtrlK")}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
         {hits ? (
           hits.length ? (
-            <ul className="results configs-results" aria-label="Zoekresultaten">
+            <ul className="results configs-results" aria-label={tx("configsUi.configs.searchResults")}>
               {hits.map((h) => (
                 <li key={h.file.id}>
                   <button className={`result${h.file.id === fileId ? " active" : ""}`} onClick={() => openFile(h.file.id, h.lines[0]?.line)}>
@@ -646,7 +645,7 @@ function Workspace({ userKey }: { userKey: UserKey }) {
               ))}
             </ul>
           ) : (
-            <p className="muted small pad">Niets gevonden.</p>
+            <p className="muted small pad">{tx("configsUi.configs.nothingFound")}</p>
           )
         ) : (
           <ConfigTree
@@ -661,7 +660,7 @@ function Workspace({ userKey }: { userKey: UserKey }) {
         )}
         <div className="notes-side-foot">
           <span className="muted small">
-            🔒 {liveFiles.length} {liveFiles.length === 1 ? "bestand" : "bestanden"}, end-to-end versleuteld
+            🔒 {liveFiles.length} {liveFiles.length === 1 ? tx("configsUi.configs.file") : tx("configsUi.configs.files")}{tx("configsUi.configs.endToEndEncrypted")}
           </span>
           <button
             className="btn btn-ghost"
@@ -670,7 +669,7 @@ function Workspace({ userKey }: { userKey: UserKey }) {
               else lock();
             }}
           >
-            Vergrendelen
+            {tx("configsUi.configs.lock")}
           </button>
         </div>
       </aside>
@@ -688,7 +687,7 @@ function Workspace({ userKey }: { userKey: UserKey }) {
         )}
         <ErrorBox error={error} />
         {store.unreadable > 0 && (
-          <div className="warn-box small">{store.unreadable} bestanden konden niet ontsleuteld worden en worden niet getoond.</div>
+          <div className="warn-box small">{store.unreadable} {tx("configsUi.configs.filesCouldNotBeDecrypted")}</div>
         )}
         {recovered && !editing && (
           <RecoveredDraft
@@ -746,7 +745,7 @@ function Workspace({ userKey }: { userKey: UserKey }) {
               }}
             />
           ) : (
-            <Empty>Dit bestand bestaat niet (meer). Kies een bestand links.</Empty>
+            <Empty>{tx("configsUi.configs.thisFileDoesnTExist")}</Empty>
           )
         ) : view.kind === "trash" ? (
           <TrashView files={all} onRestore={(f) => void restoreFile(f)} onRemove={removeForever} />
@@ -798,15 +797,15 @@ function Workspace({ userKey }: { userKey: UserKey }) {
       )}
       {dialog?.kind === "new-file" && (
         <PathDialog
-          title="Nieuw bestand"
-          label="Pad en naam"
+          title={tx("configsUi.configs.newFile")}
+          label={tx("configsUi.configs.pathAndName")}
           initial={dialog.path ?? (dialog.folder ? `${dialog.folder}/` : "")}
-          confirm="Aanmaken"
+          confirm={tx("configsUi.configs.create")}
           folders={folders}
           templates={templatesOf(all)}
           initialTemplate={dialog.template}
           onSubmit={async (path, template) => {
-            if (taken().has(path)) throw new Error("Er bestaat al een bestand met dat pad");
+            if (taken().has(path)) throw new Error(tx("configsUi.configs.aFileWithThatPath"));
             await createFile(path, template);
           }}
           onClose={() => setDialog(null)}
@@ -814,10 +813,10 @@ function Workspace({ userKey }: { userKey: UserKey }) {
       )}
       {dialog?.kind === "new-folder" && (
         <PathDialog
-          title="Nieuwe map"
-          label="Pad van de map"
+          title={tx("configsUi.configs.newFolder")}
+          label={tx("configsUi.configs.pathOfTheFolder")}
           initial={dialog.folder ? `${dialog.folder}/` : ""}
-          confirm="Aanmaken"
+          confirm={tx("configsUi.configs.create")}
           folders={folders}
           onSubmit={(path) => createFolder(path)}
           onClose={() => setDialog(null)}
@@ -825,10 +824,10 @@ function Workspace({ userKey }: { userKey: UserKey }) {
       )}
       {dialog?.kind === "move-file" && (
         <PathDialog
-          title="Hernoemen of verplaatsen"
-          label="Nieuw pad"
+          title={tx("configsUi.configs.renameOrMove")}
+          label={tx("configsUi.configs.newPath")}
           initial={dialog.file.path}
-          confirm="Verplaatsen"
+          confirm={tx("configsUi.configs.move")}
           folders={folders}
           onSubmit={(path) => moveFile(dialog.file, path)}
           onClose={() => setDialog(null)}
@@ -836,10 +835,10 @@ function Workspace({ userKey }: { userKey: UserKey }) {
       )}
       {dialog?.kind === "copy-file" && (
         <PathDialog
-          title="Kopie maken"
-          label="Pad van de kopie"
+          title={tx("configsUi.configs.makeACopy")}
+          label={tx("configsUi.configs.pathOfTheCopy")}
           initial={uniquePath(taken(), dialog.file.path)}
-          confirm="Kopie maken"
+          confirm={tx("configsUi.configs.makeACopy")}
           folders={folders}
           onSubmit={(path) => copyFile(dialog.file, path)}
           onClose={() => setDialog(null)}
@@ -847,10 +846,10 @@ function Workspace({ userKey }: { userKey: UserKey }) {
       )}
       {dialog?.kind === "move-folder" && (
         <PathDialog
-          title="Map hernoemen of verplaatsen"
-          label="Nieuw pad van de map"
+          title={tx("configsUi.configs.renameOrMoveFolder")}
+          label={tx("configsUi.configs.newPathOfTheFolder")}
           initial={dialog.path}
-          confirm="Verplaatsen"
+          confirm={tx("configsUi.configs.move")}
           folders={folders}
           onSubmit={(path) => moveFolder(dialog.path, path)}
           onClose={() => setDialog(null)}
@@ -869,11 +868,11 @@ function Workspace({ userKey }: { userKey: UserKey }) {
         <ImportDialog plan={dialog.plan} target={dialog.target} onRun={() => runImport(dialog.plan, dialog.target)} onClose={() => setDialog(null)} />
       )}
       {dialog?.kind === "conflict" && (
-        <Modal title="Verschil met de versie op de server" open wide onClose={() => setDialog(null)}>
+        <Modal title={tx("configsUi.configs.differenceWithTheVersionOn")} open wide onClose={() => setDialog(null)}>
           <p className="muted small">
-            Rood staat in versie {dialog.theirs.revision} op de server ({relative(dialog.theirs.updated_at)} bewaard), groen in jouw wijzigingen.
+            {tx("configsUi.configs.redIsInVersion")} {dialog.theirs.revision} {tx("configsUi.configs.onTheServer")}{relative(dialog.theirs.updated_at)} {tx("configsUi.configs.savedGreenInYourChanges")}
           </p>
-          <DiffView before={dialog.theirs.body} after={dialog.mine} label="Verschil tussen de server en jouw wijzigingen" />
+          <DiffView before={dialog.theirs.body} after={dialog.mine} label={tx("configsUi.configs.differenceBetweenTheServerAnd")} />
         </Modal>
       )}
     </div>

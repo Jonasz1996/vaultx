@@ -45,6 +45,7 @@ from sqlalchemy.orm import undefer
 from app.core.config import Settings
 from app.core.context import RequestMeta
 from app.core.errors import InvalidOperationError, NotFoundError
+from app.core.i18n import _
 from app.core.security import derive_key
 from app.models import VaultAccount, VaultAttachment, VaultSend
 from app.repositories import VaultAccountRepository
@@ -134,7 +135,7 @@ class SendFileLinks:
         return f"{self.base}/api/sends/{send.id}/{send.file_id}/download?token={token}"
 
     def check(self, file_id: UUID, token: str) -> bool:
-        expires_raw, _, sig = token.partition(".")
+        expires_raw, _unused, sig = token.partition(".")
         if not expires_raw.isdigit() or int(expires_raw) < time.time():
             return False
         return hmac.compare_digest(sig, self._sig(file_id, int(expires_raw)))
@@ -199,7 +200,7 @@ class SendTokens:
                 leeway=10,
             ).validate(decoded.claims)
         except (JoseError, ValueError) as exc:
-            raise VaultAuthError("Ongeldig of verlopen Send-token") from exc
+            raise VaultAuthError(_("Invalid or expired Send token")) from exc
         return decoded.claims
 
 
@@ -312,7 +313,7 @@ class SendService:
     async def get(self, c: VaultCaller, send_id: UUID) -> VaultSend:
         send = await self.db.get(VaultSend, send_id)
         if send is None or send.user_id != c.account.user_id:
-            raise NotFoundError("Send niet gevonden")
+            raise NotFoundError(_("Send not found"))
         return send
 
     async def _touch(self, c: VaultCaller) -> datetime:
@@ -325,44 +326,48 @@ class SendService:
 
     def _validate(self, body: SendInput, existing: VaultSend | None) -> None:
         if body.type not in (TEXT, FILE):
-            raise InvalidOperationError("Dit soort Send ondersteunt VaultX niet; enkel tekst of een bestand.")
+            raise InvalidOperationError(_("VaultX doesn't support this kind of Send; only text or a file."))
         if existing is not None and existing.type != body.type:
-            raise InvalidOperationError("Het soort van een Send kan je niet wijzigen")
+            raise InvalidOperationError(_("You can't change the kind of a Send"))
         if existing is not None and consumed(existing):
             raise InvalidOperationError(
-                "Deze eenmalige Send is al geopend en de inhoud is gewist. Maak een nieuwe Send."
+                _("This one-time Send has already been opened and its content erased. Create a new Send.")
             )
         if body.emails and body.emails.strip():
             raise InvalidOperationError(
-                "Een Send met e-mailverificatie kan VaultX niet versturen (geen mailserver). Gebruik een"
-                " wachtwoord."
+                _("VaultX can't send a Send with email verification (no mail server). Use a password.")
             )
         if not body.key or not body.name:
-            raise InvalidOperationError("Naam en sleutel van de Send ontbreken")
+            raise InvalidOperationError(_("Name and key of the Send are missing"))
         if body.type == TEXT and body.text is None:
-            raise InvalidOperationError("Een tekst-Send zonder tekst")
+            raise InvalidOperationError(_("A text Send without text"))
         if body.type == FILE and existing is None:
             # Enkel bij het aanmaken: een bestaand bestand vervang je niet (zoals bij Bitwarden).
             check_enc_name(body.file_name or "")
             max_bytes = self.settings.vault_attachment_max_mb * 1024 * 1024
             if not body.file_length or body.file_length <= 0 or body.file_length > max_bytes:
                 raise InvalidOperationError(
-                    f"Bestanden via Send mogen maximaal {self.settings.vault_attachment_max_mb} MB zijn"
+                    _(
+                        "Files through Send may be at most {vault_attachment_max_mb} MB",
+                        vault_attachment_max_mb=self.settings.vault_attachment_max_mb,
+                    )
                 )
         for value in (body.name, body.notes, body.key, body.text):
             if value is not None and len(value) > MAX_ENC_LENGTH:
-                raise InvalidOperationError("De Send is te groot")
+                raise InvalidOperationError(_("The Send is too big"))
         now = datetime.now(UTC)
         deletion = _utc(body.deletion_date)
         if deletion is None or deletion <= now:
-            raise InvalidOperationError("Kies een verwijderdatum in de toekomst")
+            raise InvalidOperationError(_("Choose a deletion date in the future"))
         if deletion > now + timedelta(days=MAX_DELETION_DAYS, minutes=5):
-            raise InvalidOperationError(f"Een Send blijft hoogstens {MAX_DELETION_DAYS} dagen bewaard")
+            raise InvalidOperationError(
+                _("A Send is kept at most {MAX_DELETION_DAYS} days", MAX_DELETION_DAYS=MAX_DELETION_DAYS)
+            )
         expiration = _utc(body.expiration_date)
         if expiration is not None and expiration > deletion:
-            raise InvalidOperationError("De vervaldatum moet vóór de verwijderdatum liggen")
+            raise InvalidOperationError(_("The expiration date must be before the deletion date"))
         if body.max_access_count is not None and body.max_access_count < 1:
-            raise InvalidOperationError("Het maximum aantal keer openen moet minstens 1 zijn")
+            raise InvalidOperationError(_("The maximum access count must be at least 1"))
 
     def _apply(self, send: VaultSend, body: SendInput) -> None:
         send.type = body.type
@@ -400,7 +405,7 @@ class SendService:
 
     async def create(self, c: VaultCaller, body: SendInput) -> VaultSend:
         if body.type != TEXT:
-            raise InvalidOperationError("Een bestand-Send maak je via /api/sends/file/v2")
+            raise InvalidOperationError(_("You create a file Send through /api/sends/file/v2"))
         self._validate(body, None)
         now = await self._touch(c)
         send = VaultSend(user_id=c.account.user_id, revision_date=now, created_at=now, access_count=0)
@@ -432,14 +437,14 @@ class SendService:
     async def create_file(self, c: VaultCaller, body: SendInput) -> VaultSend:
         """Bestand-Send aankondigen; de inhoud volgt met :meth:`upload`."""
         if body.type != FILE:
-            raise InvalidOperationError("Verwacht een bestand-Send (type 1)")
+            raise InvalidOperationError(_("Expected a file Send (type 1)"))
         self._validate(body, None)
         now = await self._touch(c)  # lockt het account: quotum en revisie in één keer
         await self.purge(c.account.user_id)
         quota = self.settings.vault_attachment_storage_mb * 1024 * 1024
         if await self._usage(c.account.user_id) + (body.file_length or 0) > quota:
             raise InvalidOperationError(
-                "Je opslag voor bijlagen en bestanden is vol; verwijder eerst andere bijlagen of Sends"
+                _("Your storage for attachments and files is full; delete other attachments or Sends first")
             )
         send = VaultSend(user_id=c.account.user_id, revision_date=now, created_at=now, access_count=0)
         self._apply(send, body)
@@ -454,24 +459,22 @@ class SendService:
     async def _file_send(self, c: VaultCaller, send_id: UUID, file_id: UUID) -> VaultSend:
         send = await self.get(c, send_id)
         if send.type != FILE or send.file_id != file_id:
-            raise NotFoundError("Send niet gevonden")
+            raise NotFoundError(_("Send not found"))
         return send
 
     async def renew(self, c: VaultCaller, send_id: UUID, file_id: UUID) -> VaultSend:
         send = await self._file_send(c, send_id, file_id)
         if send.file_uploaded_at is not None:
-            raise InvalidOperationError("Dit bestand is al geüpload")
+            raise InvalidOperationError(_("This file has already been uploaded"))
         return send
 
     async def upload(self, c: VaultCaller, send_id: UUID, file_id: UUID, data: bytes) -> None:
         send = await self._file_send(c, send_id, file_id)
         if send.file_uploaded_at is not None:
-            raise InvalidOperationError("Dit bestand is al geüpload")
+            raise InvalidOperationError(_("This file has already been uploaded"))
         check_enc_file(data)
         if len(data) != send.file_size:
-            raise InvalidOperationError(
-                "De grootte van het bestand komt niet overeen met wat aangekondigd was"
-            )
+            raise InvalidOperationError(_("The size of the file doesn't match what was announced"))
         now = await self._touch(c)
         send.file_data = data
         send.file_uploaded_at = now
@@ -581,23 +584,26 @@ class SendAccessService:
         """Kort Send-token, plus wat de VaultX-pagina vooraf wil weten (telt nog niet als openen):
         hoe vaak de link nog werkt en of hij eenmalig is. De Bitwarden-clients negeren die velden."""
         if not raw_id:
-            raise _send_error("invalid_request", "send_id_required", "send_id ontbreekt")
+            raise _send_error("invalid_request", "send_id_required", _("send_id is missing"))
         now = datetime.now(UTC)
         send = await self._load(parse_access_id(raw_id), lock=True)
         if not self.available(send, now):
-            raise _send_error("invalid_grant", "send_id_invalid", "Deze Send bestaat niet (meer)")
+            raise _send_error("invalid_grant", "send_id_invalid", _("This Send doesn't exist (any more)"))
         assert send is not None
         problem = await self._check_password(send, password_hash_b64, now)
         if problem == "locked":
             raise _send_error(
                 "invalid_grant",
                 "password_hash_b64_invalid",
-                f"Te veel foute wachtwoorden. Probeer het over {LOCK_MINUTES} minuten opnieuw.",
+                _(
+                    "Too many wrong passwords. Try again in {LOCK_MINUTES} minutes.",
+                    LOCK_MINUTES=LOCK_MINUTES,
+                ),
             )
         if problem == "password_hash_b64_required":
-            raise _send_error("invalid_request", problem, "Deze Send vraagt een wachtwoord")
+            raise _send_error("invalid_request", problem, _("This Send asks for a password"))
         if problem:
-            raise _send_error("invalid_grant", problem, "Fout wachtwoord")
+            raise _send_error("invalid_grant", problem, _("Wrong password"))
         await self.db.commit()
         remaining = None if send.max_access_count is None else send.max_access_count - send.access_count
         hints = {"vaultx_once": bool(send.once), "vaultx_remaining": remaining}
@@ -608,12 +614,12 @@ class SendAccessService:
         try:
             send_id = UUID(str(claims["send_id"]))
         except ValueError as exc:
-            raise VaultAuthError("Ongeldig Send-token") from exc
+            raise VaultAuthError(_("Invalid Send token")) from exc
         send = await self._load(send_id, lock=True)
         now = datetime.now(UTC)
         stale = send is not None and send.password_hash is not None and claims.get("pw") != _pw(send)
         if not self.available(send, now) or send is None or stale:
-            raise NotFoundError("Deze Send bestaat niet (meer)")
+            raise NotFoundError(_("This Send doesn't exist (any more)"))
         if send.type == FILE:
             # Een bestand telt pas mee bij het downloaden (zoals Bitwarden).
             account = await self.db.get(VaultAccount, send.user_id)
@@ -627,18 +633,18 @@ class SendAccessService:
         try:
             send_id = UUID(str(claims["send_id"]))
         except ValueError as exc:
-            raise VaultAuthError("Ongeldig Send-token") from exc
+            raise VaultAuthError(_("Invalid Send token")) from exc
         send = await self._load(send_id, lock=True)
         stale = send is not None and send.password_hash is not None and claims.get("pw") != _pw(send)
         if not self.available(send, datetime.now(UTC)) or send is None or stale:
-            raise NotFoundError("Deze Send bestaat niet (meer)")
+            raise NotFoundError(_("This Send doesn't exist (any more)"))
         return send
 
     async def open_file(self, bearer: str, file_id: UUID, meta: RequestMeta) -> tuple[VaultSend, str]:
         """Download-URL voor het bestand; dit telt als een keer openen."""
         send = await self._open_bearer(bearer)
         if send.type != FILE or send.file_id != file_id:
-            raise NotFoundError("Deze Send bestaat niet (meer)")
+            raise NotFoundError(_("This Send doesn't exist (any more)"))
         await self._count(send, meta)
         return send, SendFileLinks(self.settings).url(send)
 
@@ -649,18 +655,18 @@ class SendAccessService:
         now = datetime.now(UTC)
         send = await self._load(send_id, lock=True)
         if not self.available(send, now) or send is None or send.type != FILE or send.file_id != file_id:
-            raise NotFoundError("Deze Send bestaat niet (meer)")
+            raise NotFoundError(_("This Send doesn't exist (any more)"))
         problem = await self._check_password(send, password_hash_b64, now)
         if problem == "password_hash_b64_required":
-            raise VaultAuthError("Deze Send vraagt een wachtwoord")
+            raise VaultAuthError(_("This Send asks for a password"))
         if problem:
-            raise InvalidOperationError("Fout wachtwoord")
+            raise InvalidOperationError(_("Wrong password"))
         await self._count(send, meta)
         return send, SendFileLinks(self.settings).url(send)
 
     async def download(self, send_id: UUID, file_id: UUID, token: str) -> bytes:
         if not SendFileLinks(self.settings).check(file_id, token):
-            raise NotFoundError("Bestand niet gevonden of link verlopen")
+            raise NotFoundError(_("File not found or link expired"))
         send = await self.db.scalar(
             select(VaultSend)
             .options(undefer(VaultSend.file_data))
@@ -668,7 +674,7 @@ class SendAccessService:
         )
         # Ook na het laatste toegelaten openen nog downloaden met de URL van die keer.
         if send is None or send.file_data is None or send.disabled or send.deletion_date <= datetime.now(UTC):
-            raise NotFoundError("Bestand niet gevonden of link verlopen")
+            raise NotFoundError(_("File not found or link expired"))
         data = send.file_data
         if consumed(send):
             # Eenmalig: na deze download is het bestand weg (ook het quotum komt vrij).
@@ -682,12 +688,12 @@ class SendAccessService:
         now = datetime.now(UTC)
         send = await self._load(parse_access_id(raw_id), lock=True)
         if not self.available(send, now) or send is None:
-            raise NotFoundError("Deze Send bestaat niet (meer)")
+            raise NotFoundError(_("This Send doesn't exist (any more)"))
         problem = await self._check_password(send, password_hash_b64, now)
         if problem == "password_hash_b64_required":
-            raise VaultAuthError("Deze Send vraagt een wachtwoord")
+            raise VaultAuthError(_("This Send asks for a password"))
         if problem:
-            raise InvalidOperationError("Fout wachtwoord")
+            raise InvalidOperationError(_("Wrong password"))
         return await self._count(send, meta)
 
     async def _count(self, send: VaultSend, meta: RequestMeta) -> Opened:
@@ -714,10 +720,12 @@ class SendAccessService:
             ntfy.later(
                 self.settings,
                 f"send-geopend:{send.id}",
-                "Eenmalige link geopend",
-                "Een eenmalige link (Send) uit een kluis is geopend en werkt nu niet meer; de inhoud is "
-                "van de server gewist. Was dit niet de bedoelde persoon? Deel het opnieuw en wijzig wat "
-                "erin stond.",
+                _("One-time link opened"),
+                _(
+                    "A one-time link (Send) from a vault was opened and no longer works; the content "
+                    "was erased from the server. Wasn't that the intended person? Share it again and "
+                    "change what was in it."
+                ),
                 priority=ntfy.INFO,
                 tags=("link",),
                 click="/vault",

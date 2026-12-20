@@ -16,6 +16,7 @@ from app import plugins
 from app.api.deps import CurrentPrincipal, DbSession, SettingsDep
 from app.core.deadline import TEST_TIMEOUT, TestTimeout, within
 from app.core.errors import InvalidOperationError, NotFoundError, PermissionDeniedError
+from app.core.i18n import _
 from app.core.security import open_secret
 from app.models import NpmConnection, Organization
 from app.services import ntfy, push_relay
@@ -29,23 +30,23 @@ router = APIRouter(prefix="/integrations", tags=["integrations"])
 
 def _admin(p: Principal) -> None:
     if not p.is_admin:
-        raise PermissionDeniedError("Enkel een instantiebeheerder wijzigt de integraties")
+        raise PermissionDeniedError(_("Only an instance administrator changes the integrations"))
 
 
 class IntegrationsUpdate(BaseModel):
-    values: dict[str, Any] = Field(default_factory=dict, description="Nieuwe waarden per sleutel")
+    values: dict[str, Any] = Field(default_factory=dict, description="New values per key")
     clear: list[str] = Field(
-        default_factory=list, description="Sleutels die terug de env-variabele (of de standaard) volgen"
+        default_factory=list, description="Keys that follow the env variable (or the default) again"
     )
 
 
-@router.get("", summary="Integratie-instellingen (geheimen enkel als 'ingesteld')")
+@router.get("", summary="Integration settings (secrets only as 'set')")
 async def get_integrations(p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> dict:
     _admin(p)
     return {"groups": await IntegrationService(db, settings).overview()}
 
 
-@router.put("", summary="Integratie-instellingen opslaan (versleuteld in de database)")
+@router.put("", summary="Save integration settings (encrypted in the database)")
 async def put_integrations(
     body: IntegrationsUpdate, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
 ) -> dict:
@@ -56,11 +57,11 @@ async def put_integrations(
 
 
 class AuthentikTest(BaseModel):
-    url: str | None = Field(None, max_length=2048, description="Leeg = de opgeslagen URL")
-    token: str | None = Field(None, max_length=4096, description="Leeg = het opgeslagen token")
+    url: str | None = Field(None, max_length=2048, description="Empty = the stored URL")
+    token: str | None = Field(None, max_length=4096, description="Empty = the stored token")
 
 
-@router.post("/authentik/test", summary="Verbinding met de Authentik-API testen")
+@router.post("/authentik/test", summary="Test the connection with the Authentik API")
 async def test_authentik(
     body: AuthentikTest, request: Request, p: CurrentPrincipal, settings: SettingsDep
 ) -> dict:
@@ -70,7 +71,7 @@ async def test_authentik(
         settings.authentik_api_token.get_secret_value() if settings.authentik_api_token else ""
     )
     if not token:
-        return {"ok": False, "message": "Geen API-token ingesteld"}
+        return {"ok": False, "message": _("No API token set")}
     factory = getattr(request.app.state, "authentik_client_factory", None)
     if factory is not None and not body.url and not body.token:
         client = factory()
@@ -97,21 +98,21 @@ async def test_authentik(
         return {"ok": False, "message": f"{url}: {msg}"}
     return {
         "ok": True,
-        "message": f"Verbonden met {url}"
+        "message": _("Connected to {url}", url=url)
         + (f" (Authentik {version})" if version else "")
-        + f": token geldig, {len(outposts)} proxy-outpost(s).",
+        + _(": token valid, {value} proxy outpost(s).", value=len(outposts)),
     }
 
 
 class NtfyTest(BaseModel):
-    url: str | None = Field(None, max_length=2048, description="Leeg = de opgeslagen server")
-    token: str | None = Field(None, max_length=4096, description="Leeg = het opgeslagen token")
-    topic: str | None = Field(None, max_length=64, description="Leeg = het opgeslagen topic")
+    url: str | None = Field(None, max_length=2048, description="Empty = the stored server")
+    token: str | None = Field(None, max_length=4096, description="Empty = the stored token")
+    topic: str | None = Field(None, max_length=64, description="Empty = the stored topic")
 
 
 @router.post(
     "/ntfy/test",
-    summary="Een testmelding naar ntfy sturen",
+    summary="Send a test notification to ntfy",
     dependencies=[Depends(plugins.require("ntfy"))],
 )
 async def test_ntfy(body: NtfyTest, request: Request, p: CurrentPrincipal, settings: SettingsDep) -> dict:
@@ -128,11 +129,14 @@ async def test_ntfy(body: NtfyTest, request: Request, p: CurrentPrincipal, setti
         target = ntfy.resolve_target(settings, url=url, token=token, topic=(body.topic or "").strip() or None)
     except ntfy.NtfyError as exc:
         if token == "":
-            return {"ok": False, "message": "Ander adres dan bewaard: vul ook het token in om te testen"}
+            return {
+                "ok": False,
+                "message": _("Different address than stored: also fill in the token to test"),
+            }
         return {"ok": False, "message": exc.message}
     msg = ntfy.Message(
-        "Testmelding van VaultX",
-        "Meldingen van VaultX komen hier aan. Verstuurd vanuit Instellingen > Integraties.",
+        _("Test notification from VaultX"),
+        _("VaultX notifications arrive here. Sent from Settings > Integrations."),
         ntfy.DEFAULT,
         ("white_check_mark",),
         "/instellingen/integraties",
@@ -147,23 +151,27 @@ async def test_ntfy(body: NtfyTest, request: Request, p: CurrentPrincipal, setti
         return {"ok": False, "message": exc.message}
     except ntfy.NtfyError as exc:
         return {"ok": False, "message": exc.message}
-    how = "met token" if target.token else "zonder token"
+    how = _("with token") if target.token else _("without token")
     return {
         "ok": True,
-        "message": f"Testmelding verstuurd naar topic {target.topic} op {target.base} ({how}). "
-        "Kijk in je ntfy-app.",
+        "message": _(
+            "Test notification sent to topic {topic} on {base} ({how}). Look in your ntfy app.",
+            topic=target.topic,
+            base=target.base,
+            how=how,
+        ),
     }
 
 
 class PushTest(BaseModel):
-    region: int | None = Field(None, description="Leeg = de opgeslagen regio (1 VS, 2 EU)")
-    installation_id: str | None = Field(None, max_length=64, description="Leeg = de opgeslagen id")
-    installation_key: str | None = Field(None, max_length=4096, description="Leeg = de opgeslagen sleutel")
+    region: int | None = Field(None, description="Empty = the stored region (1 US, 2 EU)")
+    installation_id: str | None = Field(None, max_length=64, description="Empty = the stored id")
+    installation_key: str | None = Field(None, max_length=4096, description="Empty = the stored key")
 
 
 @router.post(
     "/push/test",
-    summary="Installatie-id en -sleutel nakijken bij de pushrelay van Bitwarden",
+    summary="Check installation id and key at the Bitwarden push relay",
     dependencies=[Depends(plugins.require("push"))],
 )
 async def test_push(body: PushTest, request: Request, p: CurrentPrincipal, settings: SettingsDep) -> dict:
@@ -176,10 +184,10 @@ async def test_push(body: PushTest, request: Request, p: CurrentPrincipal, setti
         or (region and region != settings.push_region)
     ):
         # De bewaarde sleutel gaat enkel mee met de bewaarde id en regio (een geheim komt nooit terug).
-        return {"ok": False, "message": "Andere id of regio dan bewaard: vul ook de sleutel in om te testen"}
+        return {"ok": False, "message": _("Different id or region than stored: also fill in the key to test")}
     cfg = push_relay.make_config(settings, installation_id=iid, installation_key=key, region=region)
     if cfg is None:
-        return {"ok": False, "message": "Vul een installatie-id (zoals 00000000-0000-…) en een sleutel in"}
+        return {"ok": False, "message": _("Fill in an installation id (like 00000000-0000-…) and a key")}
 
     async def run() -> str:
         async with httpx.AsyncClient(timeout=push_relay.TIMEOUT, transport=push_relay.TRANSPORT) as client:
@@ -193,12 +201,18 @@ async def test_push(body: PushTest, request: Request, p: CurrentPrincipal, setti
         return {"ok": False, "message": exc.message}
     return {
         "ok": True,
-        "message": f"Bitwarden ({cfg.region_label}) aanvaardt de installatie-id en -sleutel. "
-        "Log op je gsm uit en opnieuw in in de Bitwarden-app, dan meldt die zich aan voor pushmeldingen.",
+        "message": _(
+            (
+                "Bitwarden ({region_label}) accepts the installation id and key. Log out and "
+                "back in to the Bitwarden app on your phone, then it registers for push "
+                "notifications."
+            ),
+            region_label=cfg.region_label,
+        ),
     }
 
 
-@router.get("/npm", summary="NPM-koppelingen (zonder wachtwoorden)")
+@router.get("/npm", summary="NPM connections (without passwords)")
 async def list_npm(p: CurrentPrincipal, db: DbSession) -> dict:
     _admin(p)
     rows = (
@@ -230,14 +244,14 @@ async def list_npm(p: CurrentPrincipal, db: DbSession) -> dict:
 
 
 class NpmTest(BaseModel):
-    connection_id: UUID | None = Field(None, description="Een bewaarde koppeling testen")
-    base_url: str | None = Field(None, max_length=2048, description="Of nieuwe gegevens, nog niet bewaard")
+    connection_id: UUID | None = Field(None, description="Test a saved connection")
+    base_url: str | None = Field(None, max_length=2048, description="Or new details, not saved yet")
     identity: str | None = Field(None, max_length=320)
     secret: str | None = Field(None, max_length=1024)
     verify_tls: bool = True
 
 
-@router.post("/npm/test", summary="Aanmelden bij NPM testen (bewaarde koppeling of nieuwe gegevens)")
+@router.post("/npm/test", summary="Test signing in to NPM (saved connection or new details)")
 async def test_npm(
     body: NpmTest, request: Request, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
 ) -> dict:
@@ -245,7 +259,7 @@ async def test_npm(
     if body.connection_id:
         conn = await db.get(NpmConnection, body.connection_id)
         if conn is None:
-            raise NotFoundError("Koppeling niet gevonden")
+            raise NotFoundError(_("Connection not found"))
         try:
             secret = open_secret(
                 settings.secret_key.get_secret_value(), conn.secret_ciphertext, f"npm:{conn.id}"
@@ -253,12 +267,12 @@ async def test_npm(
         except Exception:  # noqa: BLE001 - InvalidTag: andere VAULTX_SECRET_KEY
             return {
                 "ok": False,
-                "message": "Het bewaarde wachtwoord kan niet ontsleuteld worden. Vul het opnieuw in.",
+                "message": _("The stored password can't be decrypted. Fill it in again."),
             }
         identity = conn.identity
     else:
         if not (body.base_url and body.identity and body.secret):
-            raise InvalidOperationError("Vul de URL, het e-mailadres en het wachtwoord van NPM in")
+            raise InvalidOperationError(_("Fill in the NPM URL, email address and password"))
         try:
             url = normalize_base_url(body.base_url)
         except NPMError as exc:
@@ -287,6 +301,11 @@ async def test_npm(
         return {"ok": False, "message": exc.message}
     return {
         "ok": True,
-        "message": f"Aangemeld bij {conn.base_url} (NPM {version or 'onbekende versie'}): "
-        f"{hosts} proxy host(s) zichtbaar voor {identity}.",
+        "message": _(
+            "Signed in to {base_url} (NPM {value}): {hosts} proxy host(s) visible for {identity}.",
+            base_url=conn.base_url,
+            value=version or _("unknown version"),
+            hosts=hosts,
+            identity=identity,
+        ),
     }

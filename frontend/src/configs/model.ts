@@ -2,6 +2,7 @@
 // netwerk, geen sleutels): paden, de boom, de taal voor de syntax-kleuren, zoeken en vergelijken.
 
 import { fuzzyScore } from "../fuzzy";
+import { t } from "../i18n";
 
 /** Wat de browser versleutelt; de server ziet enkel de EncString ervan. */
 export interface ConfigDoc {
@@ -37,12 +38,12 @@ export function cleanPath(raw: string): string {
     .split("/")
     .map((p) => p.trim())
     .filter((p) => p && p !== ".");
-  if (!parts.length) throw new PathError("Geef een naam");
-  if (parts.some((p) => p === "..")) throw new PathError("Een pad mag geen .. bevatten");
+  if (!parts.length) throw new PathError(t("configsUi.model.giveAName"));
+  if (parts.some((p) => p === "..")) throw new PathError(t("configsUi.model.aPathMayNotContain"));
   const control = (p: string) => [...p].some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127);
-  if (parts.some(control)) throw new PathError("Een pad mag geen stuurtekens bevatten");
+  if (parts.some(control)) throw new PathError(t("configsUi.model.aPathMayNotContain2"));
   const path = parts.join("/");
-  if (path.length > 512) throw new PathError("Dat pad is te lang (hoogstens 512 tekens)");
+  if (path.length > 512) throw new PathError(t("configsUi.model.thatPathIsTooLong"));
   return path;
 }
 
@@ -115,9 +116,10 @@ export function isExecutable(body: string): boolean {
 // --------------------------------------------------------------------------- talen
 
 /** Keuzes in het menu Taal (namen van highlight.js, zie notes/highlight.ts). */
+/** Labels for the Language menu; "" and plaintext are translated where they are shown. */
 export const LANGUAGES: [string, string][] = [
-  ["", "Automatisch"],
-  ["plaintext", "Platte tekst"],
+  ["", "Automatic"],
+  ["plaintext", "Plain text"],
   ["bash", "Shell (bash)"],
   ["powershell", "PowerShell"],
   ["python", "Python"],
@@ -144,7 +146,7 @@ export const LANGUAGES: [string, string][] = [
 
 /** Naam van een taal voor op het scherm ("nginx", "Shell (bash)"); leeg = platte tekst. */
 export function languageName(lang: string): string {
-  if (!lang) return "Platte tekst";
+  if (!lang || lang === "plaintext") return t("configsUi.model.plainText");
   return LANGUAGES.find(([code]) => code === lang)?.[1] ?? lang;
 }
 
@@ -385,7 +387,7 @@ export function fromTemplatePath(path: string): string {
     .filter((p) => p && !/^templates?$/i.test(p));
   const name = baseName(path).replace(/\.(tpl|tmpl)$/i, "");
   const rest = name.replace(/(^|[-_. ])template(?=[-_. ]|$)/i, "").replace(/^[-_ ]+/, "");
-  return [...dirs, rest && !rest.startsWith(".") ? rest : `nieuw${rest}`].join("/");
+  return [...dirs, rest && !rest.startsWith(".") ? rest : t("configsUi.model.newRest", { rest })].join("/");
 }
 
 /** Jinja-bestanden (Ansible): `{{ x | filter }}` is daar geen invulveld, dus standaard niet invullen. */
@@ -435,7 +437,7 @@ export function parseConfigDoc(json: string): Omit<ConfigDoc, "id"> & { id?: str
     v: 1,
     id: typeof raw.id === "string" ? raw.id : undefined,
     kind: raw.kind === "folder" ? "folder" : "file",
-    path: typeof raw.path === "string" ? raw.path : "naamloos.txt",
+    path: typeof raw.path === "string" ? raw.path : t("configsUi.model.untitledTxt"),
     lang: typeof raw.lang === "string" ? raw.lang : "",
     body: typeof raw.body === "string" ? raw.body : "",
   };

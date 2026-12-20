@@ -6,10 +6,10 @@ from pydantic import BaseModel, Field
 
 
 class EventCountOut(BaseModel):
-    key: str = Field(description="Gebruikersnaam (mislukte logins) of naam van de app")
+    key: str = Field(description="Username (failed logins) or name of the app")
     count: int
     last: datetime | None = None
-    others: list[str] = Field(default_factory=list, description="IP-adressen, of gebruikers per app")
+    others: list[str] = Field(default_factory=list, description="IP addresses, or users per app")
 
 
 class EventRowOut(BaseModel):

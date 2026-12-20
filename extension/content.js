@@ -721,6 +721,97 @@
     queueToast = { ui, timer: setTimeout(done, 2500) };
   }
 
+  // ---------------------------------------------------------------- meldingen met knoppen
+  //
+  // Rechtsonder een kleine melding met knoppen (bg/gezondheid.js: gelekt, zwak of hergebruikt
+  // wachtwoord; bg/phishing.js: een kluiswachtwoord op een andere site). Enkel in het hoofdframe,
+  // nooit een wachtwoord, en enkel een echte klik telt (zoals bij Opslaan in VaultX?). Wat een knop
+  // doet, beslist de achtergrond (vx-notice-action met de naam van de knop).
+  let notice = null;
+  function closeNotice() {
+    if (!notice) return;
+    clearTimeout(notice.timer);
+    unguard(notice.ui);
+    notice.ui.el.remove();
+    notice = null;
+  }
+
+  function showNotice(msg) {
+    if (window !== window.top || !document.documentElement) return;
+    // Dezelfde melding nog eens (bv. na het laden van de volgende pagina): enkel het nieuwe id, niet
+    // opnieuw tekenen. Anders telt een klik net na het hertekenen niet (de eerste halve seconde).
+    const key = JSON.stringify([msg.title, msg.text, msg.tone, msg.buttons]);
+    if (notice && notice.key === key && notice.ui.el.isConnected) {
+      notice.id = String(msg.id || "");
+      return;
+    }
+    closeNotice();
+    const warn = msg.tone === "danger" ? "#b42318" : "#b54708";
+    const ui = host(`${PROMPT_CSS}.box{width:330px}.head{background:${warn}}`);
+    ui.el.setAttribute("role", msg.tone === "danger" ? "alertdialog" : "status");
+    ui.el.setAttribute("aria-label", String(msg.text || ""));
+    place(ui, { bottom: 16, right: 16 });
+    const make = (tag, cls, text) => {
+      const el = document.createElement(tag);
+      if (cls) el.className = cls;
+      if (text != null) el.textContent = text;
+      return el;
+    };
+    const act = (action) =>
+      ext.runtime.sendMessage({ type: "vx-notice-action", id: notice?.id || "", action }).catch(() => undefined);
+    const box = make("div", "box");
+    const head = make("div", "head");
+    const x = make("button", "x", "×");
+    x.type = "button";
+    x.title = String(msg.close || "");
+    x.setAttribute("aria-label", x.title);
+    head.append(make("span", "t", String(msg.title || "VaultX")), x);
+    const body = make("div", "body");
+    const note = make("p", "msg");
+    note.hidden = true;
+    const row = make("div", "row");
+    for (const b of Array.isArray(msg.buttons) ? msg.buttons.slice(0, 3) : []) {
+      const btn = make("button", b.primary ? "b p" : "b", String(b.label || ""));
+      btn.type = "button";
+      btn.addEventListener("click", (e) => {
+        const problem = clickProblem(ui, e);
+        if (problem) {
+          if (problem === "verborgen") {
+            note.textContent = t("Klik genegeerd: de pagina bedekt of verbergt deze vraag. Gebruik het VaultX-icoon in de werkbalk.");
+            note.hidden = false;
+          }
+          return;
+        }
+        act(String(b.action || ""));
+        closeNotice();
+      });
+      row.append(btn);
+    }
+    body.append(make("p", "who", String(msg.text || "")), note, row);
+    box.append(head, body);
+    ui.shadow.append(box);
+    x.addEventListener("click", (e) => {
+      if (!e.isTrusted) return;
+      act("close");
+      closeNotice();
+    });
+    notice = { ui, key, id: String(msg.id || ""), timer: msg.tone === "danger" ? 0 : setTimeout(closeNotice, 20000) };
+  }
+
+  // Een wachtwoord dat je zelf typte (niet door de Invuller ingevuld): de achtergrond kijkt of het
+  // bij een item van een andere site hoort (bg/phishing.js). Bij het verlaten van het veld, zodat
+  // de waarschuwing er staat voor je verstuurt; bij het versturen nog eens via vx-submitted.
+  const typedSeen = new WeakMap();
+  document.addEventListener("change", (e) => {
+    if (!e.isTrusted) return;
+    const el = e.composedPath()[0];
+    if (!(el instanceof HTMLInputElement) || el.type !== "password") return;
+    const v = el.value;
+    if (!v || v.length < 4 || v.length > 2048 || typedSeen.get(el) === v) return;
+    typedSeen.set(el, v);
+    send({ type: "vx-typed-password", password: v }).catch(() => undefined);
+  }, true);
+
   // ---------------------------------------------------------------- login opslaan of bijwerken
 
   /** Zichtbaar op het scherm (ook als de pagina het veld tijdens het versturen uitschakelt). */
@@ -852,14 +943,34 @@
     return todo.length;
   }
 
-  /** Een gegenereerd wachtwoord in het veld met de cursor (en een leeg bevestigingsveld erna). */
-  function insertValue(value) {
-    if (!document.hasFocus()) return;
+  /** Het veld met de cursor, als het een tekst- of wachtwoordveld is. */
+  function focusedField() {
+    if (!document.hasFocus()) return null;
     let el = document.activeElement;
     while (el && el.shadowRoot && el.shadowRoot.activeElement) el = el.shadowRoot.activeElement;
     const ok = (el instanceof HTMLInputElement && ["", "text", "password", "email", "search"].includes((el.getAttribute("type") || "").toLowerCase())) ||
       el instanceof HTMLTextAreaElement;
-    if (!ok || el.readOnly || el.disabled) return;
+    return ok && !el.readOnly && !el.disabled ? el : null;
+  }
+
+  /** maxlength, minlength, pattern en passwordrules van het veld met de cursor (enkel tekst, geen waarde). */
+  function focusedFieldRules() {
+    const el = focusedField();
+    if (!el) return null;
+    const attr = (n) => String(el.getAttribute(n) || "").slice(0, 1000);
+    return {
+      maxLength: el.maxLength > 0 ? el.maxLength : 0,
+      minLength: el.minLength > 0 ? el.minLength : 0,
+      pattern: el instanceof HTMLInputElement ? attr("pattern") : "",
+      passwordrules: attr("passwordrules"),
+      password: el instanceof HTMLInputElement && el.type === "password",
+    };
+  }
+
+  /** Een gegenereerd wachtwoord in het veld met de cursor (en een leeg bevestigingsveld erna). */
+  function insertValue(value) {
+    const el = focusedField();
+    if (!el) return;
     setValue(el, value);
     if (el.type === "password") {
       const next = deepAll(el.form || document, "input[type=password]")
@@ -1104,11 +1215,18 @@
         filled = 0;
       }
       reply({ filled });
+    } else if (msg?.type === "vx-field-rules") {
+      // Wat het veld met de cursor aanvaardt, voor de generator. Enkel het frame met de focus
+      // antwoordt; de andere zwijgen (dan wint het juiste frame).
+      const rules = focusedFieldRules();
+      if (rules) reply(rules);
     } else if (msg?.type === "vx-insert" && typeof msg.value === "string") {
       insertValue(msg.value);
     } else if (msg?.type === "vx-save-prompt" && msg.view && window === window.top) {
       if (msg.lang && i18n) i18n.setLang(msg.lang);
       showSavePrompt(msg.view);
+    } else if (msg?.type === "vx-notice" && typeof msg.text === "string" && window === window.top) {
+      showNotice(msg);
     } else if (msg?.type === "vx-queue-toast" && typeof msg.text === "string" && window === window.top) {
       showQueueToast(msg.text);
     } else if (msg?.type === "vx-save-prompt-close" && window === window.top) {

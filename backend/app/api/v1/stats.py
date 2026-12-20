@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from app.api.deps import CurrentPrincipal, DbSession, MetaDep, OIDCDep, SettingsDep, current_principal
 from app.core.errors import InvalidOperationError, PermissionDeniedError
+from app.core.i18n import _
 from app.models import ApiKey
 from app.repositories import MembershipRepository
 from app.schemas.common import ORMModel
@@ -80,11 +81,11 @@ StatsPrincipal = Annotated[Principal, Depends(stats_principal)]
 
 @router.get(
     "/stats",
-    summary="Statistieken voor een dashboard (alleen tellingen, nooit inhoud)",
+    summary="Statistics for a dashboard (only counts, never content)",
     description=(
-        "Werkt met een API-sleutel (`Authorization: Bearer vxk_...`) of de gewone login. "
-        "Een instantiebeheerder krijgt cijfers over heel VaultX (`scope: instance`), "
-        "een gewone gebruiker enkel over zichzelf (`scope: user`)."
+        "Works with an API key (`Authorization: Bearer vxk_...`) or the normal login. An instance "
+        "administrator gets figures about all of VaultX (`scope: instance`), a normal user only "
+        "about themselves (`scope: user`)."
     ),
 )
 async def stats(p: StatsPrincipal, db: DbSession, response: Response) -> dict[str, Any]:
@@ -92,7 +93,7 @@ async def stats(p: StatsPrincipal, db: DbSession, response: Response) -> dict[st
     return await StatsService(db).collect(p)
 
 
-@router.get("/me/api-keys", response_model=list[ApiKeyOut], summary="Mijn API-sleutels")
+@router.get("/me/api-keys", response_model=list[ApiKeyOut], summary="My API keys")
 async def list_api_keys(p: CurrentPrincipal, db: DbSession) -> list[ApiKey]:
     return await ApiKeyService(db).list(p)
 
@@ -101,16 +102,14 @@ async def list_api_keys(p: CurrentPrincipal, db: DbSession) -> list[ApiKey]:
     "/me/api-keys",
     response_model=ApiKeyCreated,
     status_code=status.HTTP_201_CREATED,
-    summary="API-sleutel aanmaken; de sleutel staat enkel in dit antwoord",
+    summary="Create an API key; the key is only in this answer",
 )
 async def create_api_key(body: ApiKeyIn, p: CurrentPrincipal, db: DbSession) -> ApiKeyCreated:
     key, token = await ApiKeyService(db).create(p, body.name, body.expires_in_days)
     return ApiKeyCreated(key=ApiKeyOut.model_validate(key), token=token)
 
 
-@router.delete(
-    "/me/api-keys/{key_id}", status_code=status.HTTP_204_NO_CONTENT, summary="API-sleutel intrekken"
-)
+@router.delete("/me/api-keys/{key_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Revoke API key")
 async def revoke_api_key(key_id: UUID, p: CurrentPrincipal, db: DbSession) -> Response:
     await ApiKeyService(db).revoke(p, key_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -118,13 +117,13 @@ async def revoke_api_key(key_id: UUID, p: CurrentPrincipal, db: DbSession) -> Re
 
 @router.get(
     "/health/details",
-    summary="Dezelfde controles als `python -m app.cli doctor --json` (enkel instantiebeheerders)",
+    summary="The same checks as `python -m app.cli doctor --json` (instance administrators only)",
     description=(
-        "Voor ClusterForge of een monitor: database, migraties, instellingen, Authentik, NPM en "
-        "API-sleutels van deze node. Met een API-sleutel van een instantiebeheerder of de gewone "
-        "login. 200 als er geen fout is (`ready: true`, waarschuwingen mogen), anders 503. "
-        "Geheimen staan nooit in het antwoord. Met `only=media-sync,npm` enkel die controles "
-        "(zoals `doctor --only`); de database wordt altijd geprobeerd."
+        "For ClusterForge or a monitor: database, migrations, settings, Authentik, NPM and API keys "
+        "of this node. With an API key of an instance administrator or the normal login. 200 if "
+        "there's no error (`ready: true`, warnings allowed), otherwise 503. Secrets are never in the "
+        "answer. With `only=media-sync,npm` only those checks (like `doctor --only`); the database "
+        "is always tried."
     ),
 )
 async def health_details(
@@ -132,10 +131,10 @@ async def health_details(
     db: DbSession,
     settings: SettingsDep,
     request: Request,
-    only: Annotated[str | None, Query(max_length=200, description="Komma-lijst van controles")] = None,
+    only: Annotated[str | None, Query(max_length=200, description="Comma list of checks")] = None,
 ) -> JSONResponse:
     if not p.is_admin:
-        raise PermissionDeniedError("Enkel instantiebeheerders zien de controles van de node.")
+        raise PermissionDeniedError(_("Only instance administrators see the node's checks."))
     try:
         wanted = parse_only(only)
     except ValueError as exc:
@@ -157,14 +156,14 @@ async def health_details(
 
 @router.post(
     "/health/preflight",
-    summary="Preflight vóór een update met een bundel van de nieuwe commit (enkel instantiebeheerders)",
+    summary="Preflight before an update with a bundle of the new commit (instance administrators only)",
     description=(
-        "Zoals `python -m app.cli preflight <map> --json`, maar zonder SSH naar een node: stuur een "
-        "tar of tar.gz van de nieuwe commit als body (`Content-Type: application/gzip`). Genoeg is "
-        "`git archive <commit> CHANGELOG.md backend/requirements.txt backend/app/__init__.py "
-        "backend/alembic/versions` (zonder CHANGELOG.md geen `changelog` in het antwoord). "
-        "Migraties worden gelezen, niet uitgevoerd. Antwoord volgt `docs/contract/preflight.schema.json`; "
-        "422 als het geen VaultX-bundel is. Wijzigt niets."
+        "Like `python -m app.cli preflight <folder> --json`, but without SSH to a node: send a tar "
+        "or tar.gz of the new commit as body (`Content-Type: application/gzip`). Enough is `git "
+        "archive <commit> CHANGELOG.md backend/requirements.txt backend/app/__init__.py "
+        "backend/alembic/versions` (without CHANGELOG.md no `changelog` in the answer). Migrations "
+        "are read, not run. The answer follows `docs/contract/preflight.schema.json`; 422 if it's "
+        "not a VaultX bundle. Changes nothing."
     ),
 )
 async def health_preflight(p: StatsPrincipal, db: DbSession, request: Request) -> JSONResponse:
@@ -175,14 +174,16 @@ async def health_preflight(p: StatsPrincipal, db: DbSession, request: Request) -
     from app.services import preflight as pf
 
     if not p.is_admin:
-        raise PermissionDeniedError("Enkel instantiebeheerders mogen een preflight vragen.")
+        raise PermissionDeniedError(_("Only instance administrators may request a preflight."))
     data = bytearray()
     async for chunk in request.stream():
         data += chunk
         if len(data) > pf.MAX_BUNDLE:
-            raise InvalidOperationError("Bundel te groot (max. 50 MB): stuur enkel backend/ (zie de uitleg).")
+            raise InvalidOperationError(
+                _("Bundle too big (max. 50 MB): send only backend/ (see the explanation).")
+            )
     if not data:
-        raise InvalidOperationError("Lege body: stuur een tar(.gz) van de nieuwe commit.")
+        raise InvalidOperationError(_("Empty body: send a tar(.gz) of the new commit."))
     heads = {r[0] for r in (await db.execute(sql("SELECT version_num FROM alembic_version"))).all()}
 
     def run() -> dict[str, Any]:
@@ -199,17 +200,17 @@ async def health_preflight(p: StatsPrincipal, db: DbSession, request: Request) -
 
 @router.get(
     "/metrics",
-    summary="Metrics in Prometheus-formaat (enkel instantiebeheerders)",
+    summary="Metrics in Prometheus format (instance administrators only)",
     description=(
-        "Voor Prometheus, ClusterForge of Uptime Kuma: gebruikers, sessies, kluisitems, gedeelde "
-        "kluizen, NPM-sync, LDAP-outpost, migratiestand en verzoeken van deze node. Met een "
-        "API-sleutel van een instantiebeheerder (`Authorization: Bearer vxk_...`). Nooit inhoud."
+        "For Prometheus, ClusterForge or Uptime Kuma: users, sessions, vault items, shared vaults, "
+        "NPM sync, LDAP outpost, migration state and requests of this node. With an API key of an "
+        "instance administrator (`Authorization: Bearer vxk_...`). Never content."
     ),
     response_class=PlainTextResponse,
 )
 async def metrics(p: StatsPrincipal, db: DbSession) -> PlainTextResponse:
     if not p.is_admin:
-        raise PermissionDeniedError("Enkel instantiebeheerders zien de metrics.")
+        raise PermissionDeniedError(_("Only instance administrators see the metrics."))
     return PlainTextResponse(
         await render_metrics(db),
         media_type="text/plain; version=0.0.4; charset=utf-8",

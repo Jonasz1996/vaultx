@@ -8,6 +8,7 @@ import { Link } from "react-router";
 import { emptyItem, encryptCipher, type RawCipher } from "../vault/items";
 import { useWebVault } from "../vault/webSession";
 import { Card, ErrorBox } from "./ui";
+import { t } from "../i18n";
 
 export function LdapLoginCard({ username: suggested, apps }: { username: string; apps: string[] }) {
   const { key, request } = useWebVault();
@@ -20,7 +21,7 @@ export function LdapLoginCard({ username: suggested, apps }: { username: string;
 
   const create = useMutation({
     mutationFn: async () => {
-      if (!key) throw new Error("Ontgrendel eerst je kluis.");
+      if (!key) throw new Error(t("authentikUi.ldapLogin.unlockYourVaultFirst"));
       const item = emptyItem(1);
       item.name = "Authentik (LDAP-apps)";
       item.login.username = username.trim();
@@ -28,9 +29,9 @@ export function LdapLoginCard({ username: suggested, apps }: { username: string;
       item.login.totp = mfa === "code" ? totp.trim() : "";
       item.login.uris = [];
       item.notes =
-        "Je Authentik-login voor apps die via de LDAP-outpost aanmelden. VaultX Invuller vult hem in op de " +
-        "hosts die VaultX als LDAP-app kent" +
-        (mfa === "code" ? ", met ;code achter het wachtwoord." : ".");
+        t("authentikUi.ldapLogin.yourAuthentikLoginForApps") +
+        t("authentikUi.ldapLogin.hostsVaultxKnowsAsLdap") +
+        (mfa === "code" ? t("authentikUi.ldapLogin.withCodeAfterThePassword") : ".");
       item.fields = [
         { name: "vx:ldap", value: "ja", type: 0, linkedId: null },
         { name: "vx:ldap-mfa", value: mfa, type: 0, linkedId: null },
@@ -46,23 +47,17 @@ export function LdapLoginCard({ username: suggested, apps }: { username: string;
   });
 
   return (
-    <Card title="Automatisch inloggen op LDAP-apps (VaultX Invuller)">
+    <Card title={t("authentikUi.ldapLogin.automaticLoginToLdapApps")}>
       <p className="muted small" style={{ marginTop: 0 }}>
-        {apps.length ? `${apps.join(", ")} melden` : "Apps achter de LDAP-outpost melden"} aan met je Authentik-account.
-        Bewaar die login één keer in je kluis: VaultX Invuller vult hem dan in op elk van die apps, zonder dat je per
-        app een item nodig hebt. Gebruik je een authenticator-app in Authentik, geef dan de sleutel mee: de extensie zet
-        zelf <code>;123456</code> achter het wachtwoord. Bij push (Authentik vraagt het op je telefoon) vult ze enkel
-        het wachtwoord in.
+        {apps.length ? t("authentikUi.ldapLogin.vSignIn", { v: apps.join(", ") }) : t("authentikUi.ldapLogin.appsBehindTheLdapOutpost")} {t("authentikUi.ldapLogin.withYourAuthentikAccountSave")} <code>;123456</code> {t("authentikUi.ldapLogin.afterThePasswordItselfWith")}
       </p>
       {done ? (
         <div className="info-box small">
-          Bewaard als <Link to="/vault">Authentik (LDAP-apps)</Link>. De extensie haalt het op bij de volgende
-          synchronisatie.
+          {t("authentikUi.ldapLogin.savedAs")} <Link to="/vault">Authentik (LDAP-apps)</Link>{t("authentikUi.ldapLogin.theExtensionFetchesItOn")}
         </div>
       ) : !key ? (
         <div className="warn-box small">
-          Je kluis is vergrendeld in dit tabblad. <Link to="/vault">Ontgrendel ze op Mijn kluis</Link> en kom daarna
-          terug.
+          {t("authentikUi.ldapLogin.yourVaultIsLockedIn")} <Link to="/vault">{t("authentikUi.ldapLogin.unlockItOnMyVault")}</Link> {t("authentikUi.ldapLogin.andComeBackAfterwards")}
         </div>
       ) : (
         <form
@@ -74,11 +69,11 @@ export function LdapLoginCard({ username: suggested, apps }: { username: string;
           }}
         >
           <label className="field">
-            <span>Gebruikersnaam in Authentik</span>
+            <span>{t("authentikUi.ldapLogin.usernameInAuthentik")}</span>
             <input required value={username} onChange={(e) => setUsername(e.target.value)} />
           </label>
           <label className="field">
-            <span>Wachtwoord in Authentik</span>
+            <span>{t("authentikUi.ldapLogin.passwordInAuthentik")}</span>
             <input
               required
               type="password"
@@ -88,23 +83,23 @@ export function LdapLoginCard({ username: suggested, apps }: { username: string;
             />
           </label>
           <label className="field">
-            <span>Tweede factor op de LDAP-outpost</span>
+            <span>{t("authentikUi.ldapLogin.secondFactorOnTheLdap")}</span>
             <select value={mfa} onChange={(e) => setMfa(e.target.value as "code" | "push" | "nee")}>
-              <option value="code">Code uit een authenticator-app (wachtwoord;code)</option>
-              <option value="push">Push of andere melding van Authentik</option>
-              <option value="nee">Geen</option>
+              <option value="code">{t("authentikUi.ldapLogin.codeFromAnAuthenticatorApp")}</option>
+              <option value="push">{t("authentikUi.ldapLogin.pushOrOtherNotificationFrom")}</option>
+              <option value="nee">{t("authentikUi.ldapLogin.none")}</option>
             </select>
           </label>
           {mfa === "code" && (
             <label className="field">
-              <span>TOTP-sleutel of otpauth://-link (dezelfde als in je authenticator-app)</span>
+              <span>{t("authentikUi.ldapLogin.totpKeyOrOtpauthLink")}</span>
               <input autoComplete="off" value={totp} onChange={(e) => setTotp(e.target.value)} />
             </label>
           )}
           <ErrorBox error={create.error} />
           <div className="form-actions">
             <button className="btn btn-primary" disabled={create.isPending || !password || !username.trim()}>
-              In mijn kluis bewaren
+              {t("authentikUi.ldapLogin.saveInMyVault")}
             </button>
           </div>
         </form>

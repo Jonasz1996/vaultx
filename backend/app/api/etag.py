@@ -2,7 +2,9 @@
 
 from fastapi import Request, Response, status
 
-NOT_MODIFIED = {304: {"description": "Niets veranderd sinds de ETag in If-None-Match"}}
+from app.core.i18n import N_
+
+NOT_MODIFIED = {304: {"description": N_("Nothing changed since the ETag in If-None-Match")}}
 
 
 def etag_matches(request: Request, tag: str) -> bool:

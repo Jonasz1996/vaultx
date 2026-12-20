@@ -96,6 +96,7 @@ GOOD = {
     "later": "later-pw",
     "spanieuw": "spanieuw-pw",
     "tweeling": "plain-pw",  # equivalent domein van plain: dezelfde login
+    "zwak": "welkom",  # grote update 18/12: melding over een zwak wachtwoord na het invullen
 }
 
 # Afrekenen met een kaart- en een adresformulier; het iframe van een andere site blijft leeg.
@@ -219,6 +220,16 @@ class Sites:
                     )
                 if site in PASSKEY_SITES and path == "/":
                     return self.page(f"Passkey op {site}", PASSKEY_PAGE)
+                if site == "pkmaak" and path == "/":
+                    return self.page("Passkey maken", PASSKEY_CREATE_PAGE)
+                if site == "regels" and path == "/":
+                    return self.page(
+                        "Registreren",
+                        """<form method=post action=/signup><label>Nieuw wachtwoord<input name=password
+                        type=password autocomplete=new-password maxlength=12
+                        passwordrules="required: upper; required: digit; allowed: lower; max-consecutive: 2"></label>
+                        <button type=submit>Registreren</button></form>""",
+                    )
                 if site in PASSKEY_SITES and path == "/options":
                     challenge = b64u(os.urandom(32))
                     sites.challenges[site] = challenge
@@ -345,6 +356,62 @@ document.getElementById('go').addEventListener('click', async () => {
     out.innerHTML = res.ok ? `<span id=ok>Aangemeld als ${d.user} via ${d.via}</span>` : `<span id=error>${d.error}</span>`;
   } catch (e) {
     out.innerHTML = `<span id=error>${e.name}</span>`;
+  }
+});
+</script>"""
+
+# Grote update 18/12, punt 1: een site maakt een passkey (navigator.credentials.create) en meldt zich er
+# daarna mee aan; de site kijkt de handtekening na met de publieke sleutel uit het antwoord.
+PASSKEY_CREATE_PAGE = r"""<button id=make type=button>Passkey maken</button>
+<button id=again type=button>Nog eens maken</button>
+<button id=use type=button>Aanmelden met de nieuwe passkey</button><p id=out></p><script>
+const b64e = (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_')
+  .replace(/=+$/, '');
+let made = null;
+const out = (html) => { document.getElementById('out').innerHTML = html; };
+async function make(exclude) {
+  try {
+    const cred = await navigator.credentials.create({ publicKey: {
+      challenge: crypto.getRandomValues(new Uint8Array(32)),
+      rp: { name: 'Passkey-maak-site' },
+      user: { id: new TextEncoder().encode('pk-new-42'), name: 'pk-nieuw', displayName: 'PK Nieuw' },
+      pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+      authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' },
+      excludeCredentials: exclude ? [{ type: 'public-key', id: made.rawId }] : [],
+      timeout: 60000 } });
+    const r = cred.response;
+    const ok = cred instanceof PublicKeyCredential && r instanceof AuthenticatorAttestationResponse
+      && r.getPublicKeyAlgorithm() === -7 && r.attestationObject.byteLength > 100;
+    made = { rawId: cred.rawId, key: r.getPublicKey(), json: cred.toJSON() };
+    out(ok ? `<span id=created>Passkey gemaakt: ${cred.id.length}</span>` : '<span id=error>vreemd antwoord</span>');
+  } catch (e) {
+    out(`<span id=error>${e.name}</span>`);
+  }
+}
+document.getElementById('make').addEventListener('click', () => make(false));
+document.getElementById('again').addEventListener('click', () => make(true));
+document.getElementById('use').addEventListener('click', async () => {
+  try {
+    const challenge = crypto.getRandomValues(new Uint8Array(32));
+    const cred = await navigator.credentials.get({ publicKey: { challenge, userVerification: 'preferred',
+      allowCredentials: [{ type: 'public-key', id: made.rawId }], timeout: 60000 } });
+    const r = cred.response;
+    const key = await crypto.subtle.importKey('spki', made.key, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+    // DER naar r|s (64 bytes) voor WebCrypto.
+    const der = new Uint8Array(r.signature);
+    const int = (o) => { const len = der[o + 1]; let v = der.slice(o + 2, o + 2 + len); while (v.length > 32) v = v.slice(1);
+      const p = new Uint8Array(32); p.set(v, 32 - v.length); return [p, o + 2 + len]; };
+    const [rr, next] = int(2); const [ss] = int(next);
+    const sig = new Uint8Array(64); sig.set(rr); sig.set(ss, 32);
+    const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', r.clientDataJSON));
+    const data = new Uint8Array(r.authenticatorData.byteLength + 32);
+    data.set(new Uint8Array(r.authenticatorData)); data.set(hash, r.authenticatorData.byteLength);
+    const ok = await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, sig, data);
+    const client = JSON.parse(new TextDecoder().decode(r.clientDataJSON));
+    out(ok && client.challenge === b64e(challenge) ? '<span id=ok>Aangemeld met de nieuwe passkey</span>'
+      : '<span id=error>handtekening klopt niet</span>');
+  } catch (e) {
+    out(`<span id=error>${e.name}</span>`);
   }
 });
 </script>"""
@@ -826,17 +893,17 @@ def wait_until(fn, what: str, timeout: float = 15) -> None:
     raise AssertionError(f"{what}: {last!r}")
 
 
-def prompt(ctx, page: Page) -> dict | None:
+def prompt(ctx, page: Page, role: str = "dialog") -> dict | None:
     """De vraag "Opslaan in VaultX?" van de Invuller. Die zit in een gesloten shadow root (de pagina
     kan er niet aan, Playwright ook niet): tekst en knoppen via CDP (DOM.getDocument met pierce)."""
     cdp = ctx.new_cdp_session(page)
     try:
-        return _prompt(cdp)
+        return _prompt(cdp, role)
     finally:
         cdp.detach()
 
 
-def _prompt(cdp) -> dict | None:
+def _prompt(cdp, role: str = "dialog") -> dict | None:
     doc = cdp.send("DOM.getDocument", {"depth": -1, "pierce": True})
 
     def attrs(n: dict) -> dict[str, str]:
@@ -844,7 +911,7 @@ def _prompt(cdp) -> dict | None:
         return dict(zip(a[::2], a[1::2], strict=False))
 
     def find(n: dict) -> dict | None:
-        if n.get("nodeName") == "VAULTX-INVULLER" and attrs(n).get("role") == "dialog":
+        if n.get("nodeName") == "VAULTX-INVULLER" and attrs(n).get("role") == role:
             return n
         for c in (n.get("children") or []) + (n.get("shadowRoots") or []):
             hit = find(c)
@@ -879,13 +946,13 @@ def _prompt(cdp) -> dict | None:
     }
 
 
-def prompt_click(ctx, page: Page, label: str) -> None:
+def prompt_click(ctx, page: Page, label: str, role: str = "dialog") -> None:
     """Een echte klik (isTrusted) op een knop van de vraag, midden op de knop. Niet in de eerste
     halve seconde: zo'n klik negeert de Invuller (clickjacking, backlog 180)."""
     page.wait_for_timeout(600)
     cdp = ctx.new_cdp_session(page)
     try:
-        info = _prompt(cdp)
+        info = _prompt(cdp, role)
         assert info and label in info["buttons"], info
         quad = cdp.send("DOM.getBoxModel", {"nodeId": info["buttons"][label]})["model"]["content"]
     finally:
@@ -1706,6 +1773,154 @@ def passkey_steps(ctx, worker, sites: Sites, api: str, account, headers: dict, v
     worker.evaluate("setSettings({ settings: { passkeys: true } })")
 
 
+def update_steps(ctx, worker, sites: Sites, api: str, account, headers: dict, visit, open_popup, nav, shot, errors: list) -> None:
+    """Grote update 18/12: generator met de regels van de site, melding over de gezondheid van een
+    wachtwoord, waarschuwing tegen phishing, passkeys maken en ontgrendelen met een passkey (PRF)."""
+
+    def tab_call(expr: str, url: str):
+        return worker.evaluate(
+            f"""async (url) => {{
+                const tab = (await chrome.tabs.query({{}})).find((x) => (x.url || '').startsWith(url));
+                return {expr};
+            }}""",
+            url,
+        )
+
+    step("Generator volgt de regels van het veld (maxlength 12, passwordrules: hoofdletter, cijfer, enkel letters)")
+    site = visit(sites.url("regels"))
+    site.bring_to_front()
+    site.locator("input[name=password]").focus()
+    tab_call("onCommand('generate_password', tab)", sites.url("regels"))
+    wait_until(lambda: site.locator("input[name=password]").input_value(), "gegenereerd wachtwoord")
+    value = site.locator("input[name=password]").input_value()
+    assert len(value) == 12 and re.fullmatch(r"[A-Za-z0-9]{12}", value), value
+    assert re.search(r"[A-Z]", value) and re.search(r"[0-9]", value) and not re.search(r"(.)\1\1", value), value
+    site.close()
+
+    step("Gezondheid: na het invullen van een zwak wachtwoord een melding met 'Wachtwoord wijzigen'")
+    zwak = add_cipher(
+        api, headers, account,
+        {"type": 1, "name": "Zwakke site", "login": {"username": "zwak-user", "password": GOOD["zwak"], "uris": [sites.url("zwak")]}},
+    )
+    worker.evaluate("sync()")
+    assert worker.evaluate(f"itemHealth({{ id: '{zwak}' }})")["problems"] == ["zwak"]
+    site = visit(sites.url("zwak"))
+    expect(site.locator("vaultx-invuller")).to_have_count(1, timeout=15000)
+    tab_call(f"fillTab(tab.id, '{zwak}')", sites.url("zwak"))
+    expect(site.locator("#ok")).to_have_text("Ingelogd op zwak", timeout=15000)
+    wait_until(lambda: prompt(ctx, site, "status") is not None, "melding over het zwakke wachtwoord")
+    info = prompt(ctx, site, "status")
+    assert "zwak" in info["label"] and "Wachtwoord wijzigen" in info["buttons"], info
+    shot(site, "30-gezondheid-melding")
+    prompt_click(ctx, site, "Wachtwoord wijzigen", "status")
+    change_url = sites.url("zwak", "/.well-known/change-password")
+    # De extensie opent het tabblad (tabs.create); Playwright ziet zo'n tabblad niet altijd als pagina,
+    # dus via de extensie zelf nakijken en sluiten.
+    find_tab = "(async (u) => (await chrome.tabs.query({})).find((x) => (x.url || x.pendingUrl || '').startsWith(u)) || null)"
+    wait_until(lambda: worker.evaluate(find_tab, change_url), "tabblad met de wijzigpagina van de site")
+    tab = worker.evaluate(find_tab, change_url)
+    assert tab.get("openerTabId") is not None or tab["index"] >= 1, tab
+    worker.evaluate("(id) => chrome.tabs.remove(id)", tab["id"])
+    site.close()
+
+    step("Phishing: het wachtwoord van een andere site zelf intypen geeft meteen een waarschuwing")
+    site = visit(sites.url("nagemaakt"))
+    site.locator("input[name=username]").fill("plain-user")
+    site.locator("input[name=password]").fill(GOOD["plain"])
+    site.locator("input[name=password]").press("Tab")
+    wait_until(lambda: prompt(ctx, site, "alertdialog") is not None, "waarschuwing tegen phishing")
+    info = prompt(ctx, site, "alertdialog")
+    assert f"nagemaakt.localhost:{sites.port}" in info["label"] and "Dit is de juiste site" in info["buttons"], info
+    shot(site, "31-phishing")
+    prompt_click(ctx, site, "Dit is de juiste site", "alertdialog")
+    wait_until(lambda: prompt(ctx, site, "alertdialog") is None, "waarschuwing weg")
+    assert any(k.startswith(f"http://nagemaakt.localhost:{sites.port}|") for k in worker.evaluate("local.get('phishOk')"))
+    site.close()
+    # Het eigen wachtwoord op de eigen site: geen waarschuwing.
+    site = visit(sites.url("plain"))
+    site.locator("input[name=username]").fill("plain-user")
+    site.locator("input[name=password]").fill(GOOD["plain"])
+    site.locator("input[name=password]").press("Tab")
+    site.wait_for_timeout(1500)
+    assert prompt(ctx, site, "alertdialog") is None
+    site.close()
+
+    step("Passkey maken: de site vraagt navigator.credentials.create, de passkey komt in een nieuwe login")
+    site = visit(sites.url("pkmaak"))
+
+    def window_after(button: str) -> Page:
+        with ctx.expect_page(timeout=15000) as info:
+            site.get_by_role("button", name=button).click()
+        win = info.value
+        win.on("pageerror", lambda e: errors.append(str(e)))
+        win.wait_for_load_state()
+        return win
+
+    win = window_after("Passkey maken")
+    expect(win.get_by_role("heading", name="Passkey bewaren")).to_be_visible()
+    expect(win.get_by_text(f"pkmaak.localhost:{sites.port} wil een passkey maken voor pk-nieuw.")).to_be_visible()
+    shot(win, "32-passkey-maken")
+    win.get_by_role("button", name="Bewaren in VaultX").click()
+    expect(site.locator("#created")).to_be_visible(timeout=15000)
+    sync = httpx.get(f"{api}/api/sync", headers=headers).json()
+    made = [c for c in sync["ciphers"] if (c.get("login") or {}).get("fido2Credentials") and not c.get("deletedDate")]
+    rps = []
+    for c in made:
+        k = decrypt(c["key"], account.user_key[:32], account.user_key[32:]) if c.get("key") else account.user_key
+        rps.append(decrypt(c["login"]["fido2Credentials"][0]["rpId"], k[:32], k[32:]).decode())
+    assert "pkmaak.localhost" in rps, rps
+
+    step("Met de nieuwe passkey aanmelden; nog eens maken met excludeCredentials geeft InvalidStateError")
+    win = window_after("Aanmelden met de nieuwe passkey")
+    win.get_by_role("button", name="Aanmelden", exact=True).click()
+    expect(site.locator("#ok")).to_have_text("Aangemeld met de nieuwe passkey", timeout=15000)
+    site.get_by_role("button", name="Nog eens maken").click()
+    expect(site.locator("#error")).to_have_text("InvalidStateError", timeout=15000)
+    site.close()
+
+    step("Ontgrendelen met vingerafdruk (passkey met PRF, hier een virtuele authenticator): instellen, vergrendelen, ontgrendelen")
+    ext_id = worker.url.split("/")[2]
+    page = ctx.new_page()
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(f"chrome-extension://{ext_id}/biometrie.html?mode=setup")
+    cdp = ctx.new_cdp_session(page)
+    cdp.send("WebAuthn.enable", {"enableUI": False})
+    cdp.send(
+        "WebAuthn.addVirtualAuthenticator",
+        {
+            "options": {
+                "protocol": "ctap2",
+                "ctap2Version": "ctap2_1",
+                "transport": "internal",
+                "hasResidentKey": True,
+                "hasUserVerification": True,
+                "isUserVerified": True,
+                "hasPrf": True,
+                "automaticPresenceSimulation": True,
+            }
+        },
+    )
+    page.evaluate("window.close = () => {}")
+    expect(page.get_by_role("heading", name="Ontgrendelen met vingerafdruk instellen")).to_be_visible()
+    shot(page, "33-vingerafdruk-instellen")
+    page.get_by_role("button", name="Instellen").click()
+    expect(page.get_by_text("Ontgrendelen met vingerafdruk staat aan op deze browser.")).to_be_visible(timeout=15000)
+    assert worker.evaluate("bioStatus()")["usable"] is True
+    worker.evaluate("lock(null, { manual: true })")
+    assert worker.evaluate("userKey().then((k) => Boolean(k))") is False
+    popup = open_popup(520)
+    expect(popup.get_by_role("button", name="Vingerafdruk of Windows Hello")).to_be_visible(timeout=15000)
+    popup.close()
+    page.goto(f"chrome-extension://{ext_id}/biometrie.html?mode=unlock")
+    page.evaluate("window.close = () => {}")
+    page.get_by_role("button", name="Ontgrendelen").click()
+    expect(page.get_by_text("Kluis ontgrendeld.")).to_be_visible(timeout=15000)
+    assert worker.evaluate("userKey().then((k) => Boolean(k))") is True
+    assert worker.evaluate("session.get('unlock')")["via"] == "biometrie"
+    cdp.detach()
+    page.close()
+
+
 def main() -> None:
     shots = Path(sys.argv[1]) if len(sys.argv) > 1 else None
     if shots:
@@ -2190,7 +2405,13 @@ def main() -> None:
             nav(popup, "Instellingen")
             expect(popup.get_by_text("Zonder toestemming voor je bladwijzers", exact=False)).to_be_visible(timeout=15000)
             expect(popup.get_by_role("button", name="Bladwijzers ook syncen")).to_be_visible()
-            popup.get_by_text("Zonder toestemming voor je bladwijzers", exact=False).scroll_into_view_if_needed()
+            # Het profielvak en de balk-kaart laden los van elkaar: de instellingen kunnen nog eens tekenen.
+            for _ in range(5):
+                try:
+                    popup.get_by_text("Zonder toestemming voor je bladwijzers", exact=False).scroll_into_view_if_needed(timeout=3000)
+                    break
+                except Exception:
+                    popup.wait_for_timeout(300)
             shot(popup, "20b-profiel-zonder-bladwijzers")
             popup.close()
             worker.evaluate(
@@ -2249,11 +2470,22 @@ def main() -> None:
             pk = [i for i in d["items"] if i["host"].startswith(("passkey.", "pkprompt.")) and i["passkeys"]]
             assert sum(i["passkeys"] for i in pk) == 3 and d["passkeys"] == 3, d
 
+            update_steps(ctx, worker, sites, api, account, headers, visit, open_popup, nav, shot, errors)
+
             step("Afgemeld door VaultX (Overal afmelden, of een nieuwe sleutel): netjes afmelden en zeggen waarom")
             # "Dit apparaat 30 dagen onthouden" van de tweestapsverificatie: weg na afmelden (ronde 2, punt 6).
             worker.evaluate("local.set('twoFactorRemember', { 'e2e@example.com': 'onthoud-token' })")
             web.post("/auth/logout-everywhere").raise_for_status()
-            worker.evaluate("sync().catch(() => null)")
+            try:
+                worker.evaluate("sync().catch(() => null)")
+            except Exception as exc:  # Chromium start de service worker soms opnieuw (MV3): dan de nieuwe nemen
+                if "restarted" not in str(exc) and "closed" not in str(exc):
+                    raise
+                time.sleep(1)
+                worker = extension_worker(ctx)
+                # Headless Chromium geeft een herstarte worker soms "en" als taal van de browser.
+                worker.evaluate("ready.then(() => setSettings({ settings: { language: 'nl' } }))")
+                worker.evaluate("sync().catch(() => null)")
             wait_until(lambda: worker.evaluate("status()")["configured"] is False, "de extensie meldt af")
             st = worker.evaluate("status()")
             assert st["signedOut"] and st["signedOut"].startswith("Je bent afgemeld bij VaultX"), st

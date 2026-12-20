@@ -19,6 +19,7 @@ from sqlalchemy import select
 
 from app.core.config import get_settings
 from app.core.db import get_sessionmaker
+from app.core.i18n import translate
 from app.core.security import seal_secret
 from app.models import AuditLog, LdapSetup, User, VaultAccount
 from app.services import secret_check, totp
@@ -244,7 +245,7 @@ async def test_doctor_and_integrations_name_what_does_not_open(admin, make_clien
     assert found.level == WARN, found
     assert found.message.startswith("7 van 7 geheimen gaan niet open")
     for kind in secret_check.KINDS:
-        assert kind.label in found.message
+        assert translate("nl", kind.label) in found.message
     assert "npm-secret" not in found.message and "bind-pw" not in found.message
     groups = (await admin.get("/api/v1/integrations")).json()["groups"]
     field = next(f for g in groups for f in g["fields"] if f["key"] == "oidc_new_accounts")

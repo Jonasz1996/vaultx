@@ -8,6 +8,7 @@ from sqlalchemy import select
 
 from app.api.deps import CurrentPrincipal, DbSession, SettingsDep
 from app.core.errors import PermissionDeniedError
+from app.core.i18n import _
 from app.models import AuditCheckpoint
 from app.schemas.audit import AuditLogOut, AuditPage, AuditVerifyOut, DashboardOut
 from app.services.audit_export import export_csv
@@ -16,20 +17,24 @@ from app.services.audit_query import AuditQueryService
 router = APIRouter(tags=["audit"])
 
 
-@router.get("/audit", response_model=AuditPage, summary="Auditlog doorzoeken (nieuwste eerst)")
+@router.get("/audit", response_model=AuditPage, summary="Search the audit log (newest first)")
 async def search_audit(
     p: CurrentPrincipal,
     db: DbSession,
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
-    before_id: Annotated[int | None, Query(description="Cursor: geef regels met id kleiner dan dit")] = None,
+    before_id: Annotated[
+        int | None, Query(description="Cursor: give entries with an id smaller than this")
+    ] = None,
     organization_id: UUID | None = None,
-    instance_only: Annotated[bool, Query(description="Enkel de instantieketen (geen organisatie)")] = False,
+    instance_only: Annotated[bool, Query(description="Only the instance chain (no organization)")] = False,
     actor_user_id: UUID | None = None,
     action: Annotated[
-        str | None, Query(max_length=64, description="Prefix, bv. 'auth.' of 'membership.'")
+        str | None, Query(max_length=64, description="Prefix, e.g. 'auth.' or 'membership.'")
     ] = None,
     outcome: Literal["success", "failure", "denied"] | None = None,
-    target_id: Annotated[str | None, Query(max_length=64, description="Bv. de id van een applicatie")] = None,
+    target_id: Annotated[
+        str | None, Query(max_length=64, description="E.g. the id of an application")
+    ] = None,
     since: datetime | None = None,
     until: datetime | None = None,
 ) -> AuditPage:
@@ -52,7 +57,7 @@ async def search_audit(
     )
 
 
-@router.get("/audit/verify", response_model=AuditVerifyOut, summary="Hashketen controleren")
+@router.get("/audit/verify", response_model=AuditVerifyOut, summary="Verify the hash chain")
 async def verify_audit(
     p: CurrentPrincipal, db: DbSession, organization_id: UUID | None = None
 ) -> AuditVerifyOut:
@@ -67,14 +72,14 @@ async def verify_audit(
     )
 
 
-@router.get("/dashboard", response_model=DashboardOut, summary="Kerncijfers voor het dashboard")
+@router.get("/dashboard", response_model=DashboardOut, summary="Key figures for the dashboard")
 async def dashboard(p: CurrentPrincipal, db: DbSession) -> DashboardOut:
     return await AuditQueryService(db).dashboard(p)
 
 
 @router.get(
     "/audit/export.csv",
-    summary="Auditlog exporteren als CSV (zelfde filters en rechten als zoeken, max. 100.000 regels)",
+    summary="Export the audit log as CSV (same filters and rights as search, max. 100,000 lines)",
     response_class=Response,
 )
 async def export_audit(
@@ -127,10 +132,12 @@ class RetentionOut(BaseModel):
     checkpoints: list[CheckpointOut]
 
 
-@router.get("/audit/retention", response_model=RetentionOut, summary="Bewaartermijn en opgeruimde regels")
+@router.get(
+    "/audit/retention", response_model=RetentionOut, summary="Retention period and cleaned-up entries"
+)
 async def audit_retention(p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> RetentionOut:
     if not p.is_admin:
-        raise PermissionDeniedError("Enkel instantiebeheerders")
+        raise PermissionDeniedError(_("Instance administrators only"))
     rows = (await db.scalars(select(AuditCheckpoint).order_by(AuditCheckpoint.chain))).all()
     return RetentionOut(
         days=settings.audit_retention_days,

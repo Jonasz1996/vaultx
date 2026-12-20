@@ -1,6 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { LinkShare, SharedLink } from "../api/types";
 import { groupShared, sharedHref, shareState, shareToken } from "./share";
+import { setLocale } from "../i18n";
+
+// These tests check the Dutch texts.
+beforeAll(() => setLocale("nl"));
+afterAll(() => setLocale("en"));
 
 const link = (name: string, collection = "", extra: Partial<SharedLink> = {}): SharedLink => ({
   name,

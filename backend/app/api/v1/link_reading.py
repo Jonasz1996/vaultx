@@ -17,14 +17,12 @@ from app.services.links import LinksService
 router = APIRouter(prefix="/links", tags=["links"])
 
 
-@router.get("/reading", response_model=LinkReadingSummary, summary="Hoeveel links op de leeslijst staan")
+@router.get("/reading", response_model=LinkReadingSummary, summary="How many links are on the reading list")
 async def reading_summary(p: CurrentPrincipal, db: DbSession) -> LinkReadingSummary:
     return LinkReadingSummary(**await link_reading.summary(db, p.user.id))
 
 
-@router.put(
-    "/{link_id}/reading", response_model=LinkOut, summary="Op de leeslijst zetten, gelezen of ongelezen"
-)
+@router.put("/{link_id}/reading", response_model=LinkOut, summary="Put on the reading list, read or unread")
 async def set_reading(link_id: UUID, body: LinkReadingIn, p: CurrentPrincipal, db: DbSession) -> LinkOut:
     """`later`: true = op de leeslijst (een gelezen link wordt weer ongelezen; stond hij er al op, dan houdt
     hij zijn plaats), false = van de leeslijst. `read`: true = gelezen (de browser zet dat ook als je de

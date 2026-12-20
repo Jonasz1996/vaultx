@@ -12,7 +12,7 @@ router = APIRouter(prefix="/authentik-tokens", tags=["authentik"])
 @router.get(
     "",
     response_model=AuthentikTokensOut,
-    summary="API-tokens en app-wachtwoorden in Authentik die nooit verlopen",
+    summary="API tokens and app passwords in Authentik that never expire",
 )
 async def authentik_tokens(
     request: Request, p: CurrentPrincipal, db: DbSession, settings: SettingsDep

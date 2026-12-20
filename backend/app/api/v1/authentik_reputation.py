@@ -21,7 +21,7 @@ def _service(request: Request, db: DbSession, settings: SettingsDep) -> Authenti
 @router.get(
     "",
     response_model=AuthentikReputationOut,
-    summary="Negatieve reputatiescores in Authentik (mislukte aanmeldingen per IP en gebruikersnaam)",
+    summary="Negative reputation scores in Authentik (failed sign-ins per IP and username)",
 )
 async def authentik_reputation(
     request: Request, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
@@ -32,7 +32,7 @@ async def authentik_reputation(
 @router.delete(
     "/{score_uuid}",
     response_model=ReputationOut,
-    summary="Eén reputatiescore in Authentik wissen (begint weer bij 0)",
+    summary="Delete one reputation score in Authentik (starts at 0 again)",
 )
 async def clear_authentik_reputation(
     score_uuid: UUID, request: Request, p: CurrentPrincipal, db: DbSession, settings: SettingsDep

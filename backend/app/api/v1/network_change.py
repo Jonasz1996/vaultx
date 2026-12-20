@@ -17,8 +17,8 @@ router = APIRouter(
 
 
 class NetworkIn(BaseModel):
-    old: str = Field(min_length=7, max_length=43, description="Oud subnet, bv. 192.168.0.0/24")
-    new: str = Field(min_length=7, max_length=43, description="Nieuw subnet, bv. 192.168.1.0/24")
+    old: str = Field(min_length=7, max_length=43, description="Old subnet, e.g. 192.168.0.0/24")
+    new: str = Field(min_length=7, max_length=43, description="New subnet, e.g. 192.168.1.0/24")
 
 
 class NetworkItem(BaseModel):
@@ -73,7 +73,7 @@ def _service(request: Request, db: DbSession, settings: SettingsDep) -> NetworkC
     return NetworkChangeService(manage, getattr(state, "authentik_client_factory", None))
 
 
-@router.post("/preview", response_model=NetworkScanOut, summary="Wat er moet veranderen (schrijft niets)")
+@router.post("/preview", response_model=NetworkScanOut, summary="What needs to change (writes nothing)")
 async def preview(
     org_id: UUID,
     conn_id: UUID,
@@ -95,7 +95,7 @@ async def preview(
 @router.post(
     "/apply",
     response_model=list[NetworkResultOut],
-    summary="Gekozen wijzigingen uitvoeren, één host tegelijk",
+    summary="Run the chosen changes, one host at a time",
 )
 async def apply(
     org_id: UUID,

@@ -27,6 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.errors import InvalidOperationError, NotFoundError, UpstreamError
+from app.core.i18n import N_, _
 from app.services import ntfy
 from app.services.audit import AuditService
 from app.services.authentik_client import AuthentikClient, AuthentikError
@@ -37,25 +38,25 @@ USER_RIGHT = "authentik_core.view_user"
 RESET_RIGHT = "authentik_core.reset_user_password"
 SEARCH_MAX = 20
 SERVICE_TYPES = {"service_account", "internal_service_account"}
-NOT_SET = "De Authentik-API is niet ingesteld (Integraties > Authentik-API)."
-NO_FLOW = (
-    "Authentik heeft geen herstelflow{where}, en zonder herstelflow maakt het geen herstellink. Importeer in "
-    "Authentik een herstelflow (bv. het voorbeeld *Recovery with email verification*, of een eigen flow met "
-    "een wachtwoord- en een MFA-stap) en kies hem bij *System* > *Brands* > de brand > *Default flows* > "
-    "*Recovery flow*."
+NOT_SET = N_("The Authentik API is not set up (Integrations > Authentik API).")
+NO_FLOW = N_(
+    "Authentik has no recovery flow{where}, and without a recovery flow it creates no recovery "
+    "link. Import a recovery flow in Authentik (e.g. the example *Recovery with email "
+    "verification*, or your own flow with a password and an MFA stage) and choose it at *System* "
+    "> *Brands* > the brand > *Default flows* > *Recovery flow*."
 )
-NO_RESET = (
-    "Het Authentik-token mag geen herstellink maken. Geef het VaultX-serviceaccount in Authentik het recht "
-    f"{RESET_RIGHT} (via zijn rol), of gebruik een token van een beheerder."
+NO_RESET = N_(
+    "The Authentik token may not create a recovery link. Give the VaultX service account in "
+    "Authentik the right {right} (through its role), or use an administrator's token."
 )
-NO_VIEW = (
-    "Het Authentik-token mag de gebruikers niet lezen. Geef het VaultX-serviceaccount in Authentik het recht "
-    f"{USER_RIGHT} (via zijn rol), of gebruik een token van een beheerder."
+NO_VIEW = N_(
+    "The Authentik token may not read the users. Give the VaultX service account in Authentik the "
+    "right {right} (through its role), or use an administrator's token."
 )
 
 
 def no_flow(domain: str | None) -> str:
-    return NO_FLOW.format(where=f" voor de brand die VaultX gebruikt ({domain})" if domain else "")
+    return _(NO_FLOW, where=_(" for the brand VaultX uses ({domain})", domain=domain) if domain else "")
 
 
 def public_link(link: str, api_base: str, public_base: str) -> str:
@@ -117,7 +118,7 @@ class AuthentikRecoveryService:
         await self._admin(p, "authentik_recovery.view")
         out: dict[str, Any] = {"authentik": False, "error": None, "flow": None, "domain": None}
         if not self.settings.authentik_api_enabled:
-            return out | {"error": NOT_SET}
+            return out | {"error": _(NOT_SET)}
         try:
             async with self.authentik_factory() as client:
                 brand = await client.current_brand()
@@ -135,13 +136,13 @@ class AuthentikRecoveryService:
     async def search(self, p: Principal, search: str) -> list[dict[str, Any]]:
         await self._admin(p, "authentik_recovery.view")
         if not self.settings.authentik_api_enabled:
-            raise InvalidOperationError(NOT_SET)
+            raise InvalidOperationError(_(NOT_SET))
         try:
             async with self.authentik_factory() as client:
                 found = await client.search_users(search, SEARCH_MAX)
         except AuthentikError as exc:
             if exc.status == 403:
-                raise InvalidOperationError(NO_VIEW) from exc
+                raise InvalidOperationError(_(NO_VIEW, right=USER_RIGHT)) from exc
             raise UpstreamError(f"Authentik: {exc.message}") from exc
         base = self.settings.authentik_public_base
         return [
@@ -156,7 +157,7 @@ class AuthentikRecoveryService:
         """De link voor één gebruiker. Enkel in het antwoord; nergens bewaard of gelogd."""
         await self._admin(p, ACTION)
         if not self.settings.authentik_api_enabled:
-            raise InvalidOperationError(NOT_SET)
+            raise InvalidOperationError(_(NOT_SET))
         username = f"#{user_pk}"
         try:
             async with self.authentik_factory() as client:
@@ -164,16 +165,21 @@ class AuthentikRecoveryService:
                     user = await client.user(user_pk)
                 except AuthentikError as exc:
                     if exc.status == 404:
-                        raise NotFoundError("Deze gebruiker bestaat niet (meer) in Authentik") from exc
+                        raise NotFoundError(
+                            _("This user doesn't exist (or no longer exists) in Authentik")
+                        ) from exc
                     if exc.status == 403:
-                        raise InvalidOperationError(NO_VIEW) from exc
+                        raise InvalidOperationError(_(NO_VIEW, right=USER_RIGHT)) from exc
                     raise
                 username = str(user.get("username") or username)
                 if user.get("type") in SERVICE_TYPES:
-                    raise InvalidOperationError("Een serviceaccount meldt niet aan met een wachtwoord")
+                    raise InvalidOperationError(_("A service account doesn't sign in with a password"))
                 if user.get("is_active") is False:
                     raise InvalidOperationError(
-                        f"{username} is uitgeschakeld in Authentik: schakel het account eerst weer in"
+                        _(
+                            "{username} is disabled in Authentik: enable the account again first",
+                            username=username,
+                        )
                     )
                 try:
                     link = await client.recovery_link(user_pk)
@@ -193,10 +199,12 @@ class AuthentikRecoveryService:
         ntfy.later(
             self.settings,
             "authentik-herstellink",
-            "Herstellink gemaakt",
-            "Een beheerder maakte in VaultX een herstellink van Authentik voor een account: daarmee stelt "
-            "iemand een nieuw wachtwoord of een nieuwe tweede factor in. Was dit niet de bedoeling? Kijk in "
-            "de auditlog wie en voor wie.",
+            _("Recovery link created"),
+            _(
+                "An administrator created an Authentik recovery link for an account in VaultX: with it "
+                "someone sets a new password or a new second factor. Not intended? Check in the audit "
+                "log who did it and for whom."
+            ),
             priority=ntfy.WAARSCHUWING,
             tags=("key",),
             click=f"/audit?action={ACTION}",
@@ -209,17 +217,23 @@ class AuthentikRecoveryService:
         """Waarom Authentik geen link gaf, in de auditlog (zonder link) en als fout voor de kaart."""
         error: Exception
         if exc.status == 403:
-            reason, error = "geen recht", InvalidOperationError(NO_RESET)
+            reason, error = _("no right"), InvalidOperationError(_(NO_RESET, right=RESET_RIGHT))
         elif "No recovery flow" in exc.message or exc.status == 404:
             # Recente versies: 400 "No recovery flow set."; oudere: 404 met een lege link.
             domain = None
             with suppress(AuthentikError):  # enkel om de brand te noemen
                 domain = (await client.current_brand()).get("matched_domain") or None
-            reason, error = "geen herstelflow", InvalidOperationError(no_flow(domain))
+            reason, error = _("no recovery flow"), InvalidOperationError(no_flow(domain))
         elif exc.status == 400:
             text = "; ".join(str(m) for m in exc.fields.get("non_field_errors") or []) or exc.message
             reason = "weigert"
-            error = InvalidOperationError(f"Authentik maakt voor {username} geen herstellink: {text[:300]}")
+            error = InvalidOperationError(
+                _(
+                    "Authentik creates no recovery link for {username}: {value}",
+                    username=username,
+                    value=text[:300],
+                )
+            )
         else:
             return UpstreamError(f"Authentik: {exc.message}")
         await self.audit.record(

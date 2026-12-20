@@ -7,6 +7,7 @@ import { api } from "../api/client";
 import { Checksums, releaseFiles, useRelease } from "../components/downloads";
 import { Badge, ErrorBox, Modal } from "../components/ui";
 import { relative } from "../format";
+import { t } from "../i18n";
 
 const BASE = "/obsidian/vaultx-sync";
 
@@ -56,7 +57,7 @@ export function ObsidianDialog({ open, onClose }: { open: boolean; onClose: () =
       const r = await fetch(`${BASE}/manifest.json`, { cache: "no-cache" });
       const type = r.headers.get("content-type") ?? "";
       // Zonder gebouwde plugin geeft de server de webinterface (index.html) terug.
-      if (!r.ok || !type.includes("json")) throw new Error("niet gebouwd");
+      if (!r.ok || !type.includes("json")) throw new Error(t("notesUi.obsidianDialog.notBuilt"));
       return (await r.json()) as Manifest;
     },
     enabled: open,
@@ -83,46 +84,43 @@ export function ObsidianDialog({ open, onClose }: { open: boolean; onClose: () =
   return (
     <Modal title="Obsidian: VaultX Sync" open={open} onClose={onClose}>
       <p>
-        Gebruik Obsidian als editor met al zijn plugins; VaultX Sync houdt een Obsidian-kluis end-to-end versleuteld
-        gelijk met deze notities.
+        {t("notesUi.obsidianDialog.useObsidianAsEditorWith")}
       </p>
       {manifest.isError ? (
         <p className="small">
-          Deze server heeft de plugin niet mee gebouwd. Bouw hem zelf met{" "}
+          {t("notesUi.obsidianDialog.thisServerDidnTBuild")}{" "}
           <code>cd obsidian-plugin &amp;&amp; npm ci &amp;&amp; npm run build</code>.
         </p>
       ) : (
         <p className="row">
-          <span>Downloaden:</span>
+          <span>{t("notesUi.obsidianDialog.download")}</span>
           <a className="btn btn-primary" href={`${BASE}/main.js`} download="main.js">
             main.js
           </a>
           <a className="btn" href={`${BASE}/manifest.json`} download="manifest.json">
             manifest.json
           </a>
-          {manifest.data && <span className="muted small">versie {manifest.data.version}</span>}
+          {manifest.data && <span className="muted small">{t("notesUi.obsidianDialog.versionN", { n: manifest.data.version })}</span>}
         </p>
       )}
       <Checksums entries={releaseFiles(release.data, ["main.js", "manifest.json"])} />
       <ol className="small">
         <li>
-          Zet beide bestanden in <code>&lt;je kluis&gt;/.obsidian/plugins/vaultx-sync/</code>.
+          {t("notesUi.obsidianDialog.putBothFilesIn")} <code>{t("notesUi.obsidianDialog.yourVaultObsidianPluginsVaultx")}</code>.
         </li>
-        <li>Obsidian &gt; Instellingen &gt; Community-plugins &gt; VaultX Sync aanzetten.</li>
+        <li>{t("notesUi.obsidianDialog.obsidianSettingsCommunityPluginsTurn")}</li>
         <li>
-          Instellingen van VaultX Sync: server <code>{window.location.origin}</code> en je e-mailadres.
+          {t("notesUi.obsidianDialog.vaultxSyncSettingsServer")} <code>{window.location.origin}</code> {t("notesUi.obsidianDialog.andYourEmailAddress")}
         </li>
-        <li>Ontgrendelen met je master password (en je authenticator-code als je kluis die vraagt).</li>
+        <li>{t("notesUi.obsidianDialog.unlockWithYourMasterPassword")}</li>
       </ol>
-      <h3>Zonder plugin: een gewone map</h3>
+      <h3>{t("notesUi.obsidianDialog.withoutThePluginANormal")}</h3>
       <p className="small">
-        Het commando <strong>vaultx-notes</strong> houdt een map met Markdown-bestanden gelijk met deze notities; de
-        echte Obsidian-app opent die map rechtstreeks, zonder plugin. Het ontsleutelt op je toestel (Node.js 20 of
-        nieuwer); de server blijft end-to-end versleuteld.
+        {t("notesUi.obsidianDialog.theCommand")} <strong>vaultx-notes</strong> {t("notesUi.obsidianDialog.keepsAFolderWithMarkdown")}
       </p>
       {!manifest.isError && (
         <p className="row">
-          <span>Downloaden:</span>
+          <span>{t("notesUi.obsidianDialog.download")}</span>
           <a className="btn" href={`${BASE}/vaultx-notes.mjs`} download="vaultx-notes.mjs">
             vaultx-notes.mjs
           </a>
@@ -130,23 +128,23 @@ export function ObsidianDialog({ open, onClose }: { open: boolean; onClose: () =
       )}
       <Checksums entries={releaseFiles(release.data, ["vaultx-notes.mjs"])} />
       <pre className="command small mono">
-        node vaultx-notes.mjs sync ~/Notities --server {window.location.origin} --email jij@voorbeeld.be
+        {t("notesUi.obsidianDialog.nodeVaultxNotesMjsSync")} {window.location.origin} {t("notesUi.obsidianDialog.emailYouExampleCom")}
       </pre>
       <p className="muted small">
-        De eerste keer vraagt het je master password (en de code van je authenticator-app). Met <code>--watch</code>{" "}
-        blijft het lopen; <code>--help</code> toont alle opties. De map zelf is niet versleuteld.
+        {t("notesUi.obsidianDialog.theFirstTimeItAsks")} <code>--watch</code>{" "}
+        {t("notesUi.obsidianDialog.itKeepsRunning")} <code>--help</code> {t("notesUi.obsidianDialog.showsAllOptionsTheFolder")}
       </p>
-      <h3>Je toestellen</h3>
+      <h3>{t("notesUi.obsidianDialog.yourDevices")}</h3>
       {devices.data && devices.data.length > 0 ? (
         <div className="table-wrap">
           <table className="small">
             <thead>
               <tr>
-                <th scope="col">Toestel</th>
-                <th scope="col">Versie</th>
-                <th scope="col">Laatst gezien</th>
+                <th scope="col">{t("notesUi.obsidianDialog.device")}</th>
+                <th scope="col">{t("notesUi.obsidianDialog.version")}</th>
+                <th scope="col">{t("notesUi.obsidianDialog.lastSeen")}</th>
                 <th scope="col">
-                  <span className="sr-only">Acties</span>
+                  <span className="sr-only">{t("notesUi.obsidianDialog.actions")}</span>
                 </th>
               </tr>
             </thead>
@@ -166,11 +164,11 @@ export function ObsidianDialog({ open, onClose }: { open: boolean; onClose: () =
                     <code>{d.client_version}</code>{" "}
                     {latest &&
                       (compareVersions(d.client_version.replace(/-cli$/, ""), latest) < 0 ? (
-                        <Badge tone="warn" title={`Versie ${latest} staat klaar om te downloaden`}>
-                          nieuwere versie: {latest}
+                        <Badge tone="warn" title={t("notesUi.obsidianDialog.versionLatestIsReadyTo", { latest })}>
+                          {t("notesUi.obsidianDialog.newerVersion")} {latest}
                         </Badge>
                       ) : (
-                        <Badge tone="good">bijgewerkt</Badge>
+                        <Badge tone="good">{t("notesUi.obsidianDialog.upToDate")}</Badge>
                       ))}
                   </td>
                   <td>
@@ -180,9 +178,9 @@ export function ObsidianDialog({ open, onClose }: { open: boolean; onClose: () =
                         {" "}
                         <Badge
                           tone="warn"
-                          title="Dit toestel stuurde te veel aanvragen per minuut en moest wachten. Kijk het sync-interval in VaultX Sync na."
+                          title={t("notesUi.obsidianDialog.thisDeviceSentTooMany")}
                         >
-                          te veel aanvragen {relative(d.throttled_at)}
+                          {t("notesUi.obsidianDialog.tooManyRequests")} {relative(d.throttled_at)}
                         </Badge>
                       </>
                     )}
@@ -192,9 +190,9 @@ export function ObsidianDialog({ open, onClose }: { open: boolean; onClose: () =
                       className="btn btn-ghost btn-danger-text"
                       onClick={() => revoke.mutate(d.id)}
                       disabled={revoke.isPending}
-                      aria-label={`Afmelden: ${d.name}`}
+                      aria-label={t("notesUi.obsidianDialog.signOutName", { name: d.name })}
                     >
-                      Afmelden
+                      {t("notesUi.obsidianDialog.signOut")}
                     </button>
                   </td>
                 </tr>
@@ -203,8 +201,7 @@ export function ObsidianDialog({ open, onClose }: { open: boolean; onClose: () =
           </table>
           {!!devices.data[0]?.rate_per_minute && (
             <p className="muted small">
-              Elk toestel mag hoogstens {devices.data[0].rate_per_minute} aanvragen per minuut sturen; daarboven wacht
-              VaultX Sync even en probeert opnieuw.
+              {t("notesUi.obsidianDialog.everyDeviceMaySendAt")} {devices.data[0].rate_per_minute} {t("notesUi.obsidianDialog.requestsPerMinuteAboveThat")}
             </p>
           )}
           <ErrorBox error={revoke.error} />
@@ -212,12 +209,12 @@ export function ObsidianDialog({ open, onClose }: { open: boolean; onClose: () =
       ) : (
         <p className="muted small">
           {devices.isError
-            ? "Kon de toestellen niet ophalen."
-            : "Nog geen toestel met VaultX Sync 0.2.0 of nieuwer of vaultx-notes gezien. Oudere versies melden hun versie niet."}
+            ? t("notesUi.obsidianDialog.couldnTFetchTheDevices")
+            : t("notesUi.obsidianDialog.noDeviceWithVaultxSync")}
         </p>
       )}
       <p className="muted small">
-        Meer uitleg: <code>docs/obsidian.md</code>. Een nieuwe versie installeer je door de twee bestanden te vervangen.
+        {t("notesUi.obsidianDialog.moreExplanation")} <code>docs/obsidian.md</code>{t("notesUi.obsidianDialog.youInstallANewVersion")}
       </p>
     </Modal>
   );

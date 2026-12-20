@@ -77,8 +77,16 @@ test("Chromium-zip en Firefox-XPI met elk hun manifest, zelfde code", async () =
   // Winkelpakket (client-apps 14/12, punt 1): dezelfde Chromium-bestanden, manifest bovenaan.
   const store = unzip(readFileSync(join(dir, info.files.store)));
   assert.deepEqual(Object.keys(store).sort(), Object.keys(zip).map((n) => n.slice("vaultx-invuller/".length)).sort());
-  for (const [n, d] of Object.entries(store)) assert.equal(String(d), String(zip[`vaultx-invuller/${n}`]), n);
-  assert.equal(JSON.parse(store["manifest.json"]).update_url, undefined);
+  for (const [n, d] of Object.entries(store)) {
+    if (n !== "manifest.json") assert.equal(String(d), String(zip[`vaultx-invuller/${n}`]), n);
+  }
+  const sm = JSON.parse(store["manifest.json"]);
+  assert.equal(sm.update_url, undefined);
+  // De winkel weigert "key"; verder hetzelfde manifest als de zip.
+  assert.equal(sm.key, undefined);
+  const { key, ...cmZonderKey } = cm;
+  assert.ok(key);
+  assert.deepEqual(sm, cmZonderKey);
   // De licentie van VaultX (GNU AGPL-3.0, LICENSE in de map erboven) zit in elk pakket.
   const license = readFileSync(join(__dirname, "..", "..", "LICENSE"), "utf8");
   assert.match(license, /GNU AFFERO GENERAL PUBLIC LICENSE\s+Version 3/);
@@ -130,4 +138,19 @@ test("zonder LICENSE in de map erboven: pakketten zonder, met een waarschuwing (
   assert.ok(xpi["manifest.json"]);
   assert.equal(warn.mock.callCount(), 1);
   assert.match(String(warn.mock.calls[0].arguments[0]), /zonder LICENSE/);
+});
+
+test("uitgepakte Chromium-extensie: vast ID uit de sleutel, in welke map je ze ook uitpakt", async () => {
+  const { CHROMIUM_KEY, CHROMIUM_ID } = await import("../build.mjs");
+  const { createHash } = await import("node:crypto");
+  // Zoals Chrome: SHA-256 van de publieke sleutel (DER), de eerste 16 bytes, hex 0-f als letters a-p.
+  const hex = createHash("sha256").update(Buffer.from(CHROMIUM_KEY, "base64")).digest("hex").slice(0, 32);
+  const id = [...hex].map((c) => String.fromCharCode(97 + parseInt(c, 16))).join("");
+  assert.equal(id, CHROMIUM_ID);
+  const dir = mkdtempSync(join(tmpdir(), "vx-ext-"));
+  const { buildPackages } = await import("../build.mjs");
+  const info = buildPackages(dir);
+  assert.equal(info.chromium_id, CHROMIUM_ID);
+  const cm = JSON.parse(unzip(readFileSync(join(dir, info.files.chromium)))["vaultx-invuller/manifest.json"]);
+  assert.equal(cm.key, CHROMIUM_KEY);
 });

@@ -23,6 +23,9 @@
     "vault.passkey_unlock.add": "Passkey koppelen om de kluis te ontgrendelen",
     "vault.passkey_unlock.remove": "Passkey om de kluis te ontgrendelen weghalen",
     "vault.password.change": "Masterwachtwoord wijzigen",
+    "vault.recovery_key.create": "Herstelsleutel aanmaken",
+    "vault.recovery_key.delete": "Herstelsleutel verwijderen",
+    "vault.recovery_key.use": "Masterwachtwoord opnieuw ingesteld met herstelsleutel",
     "vault.key_rotation.start": "Sleutel van de kluis vervangen: starten",
     "vault.key_rotation.commit": "Sleutel van de kluis vervangen",
     "vault.key_rotation.undo": "Sleutelrotatie ongedaan maken",
@@ -113,6 +116,7 @@
     "links.bulk": "Meerdere links tegelijk wijzigen",
     "links.merge": "Dubbele links samenvoegen",
     "links.merge/groups": "Dubbele links samenvoegen in {n} groepen",
+    "links.bar.sync": "Bladwijzerbalk syncen met Links",
     "links.check": "Link opnieuw nakijken",
     "links.collection.create": "Linkcollectie aanmaken",
     "links.collection.delete": "Linkcollectie verwijderen",
@@ -296,7 +300,9 @@
     "sso_plugin.delete": "Toestel verwijderen bij SSO-plugins",
     "sso_plugin.host_key": "SSH-hostsleutel van een toestel ophalen of bevestigen",
     "sso_plugin.rollout": "SSO-plugin uitrollen of verwijderen",
-    "sso_plugin.check": "Loginpagina en SSO-knop van een toestel controleren"
+    "sso_plugin.check": "Loginpagina en SSO-knop van een toestel controleren",
+    "system.crash_reports.clear": "Crashrapporten wissen",
+    "system.crash_reports.clear/n": "{n} crashrapporten wissen"
   },
   "n": {
     "files": {
@@ -394,6 +400,10 @@
     "archivesMoved": {
       "one": "{count} kopie verhuisd",
       "other": "{count} kopieën verhuisd"
+    },
+    "barFolders": {
+      "one": "{count} map gewijzigd",
+      "other": "{count} mappen gewijzigd"
     },
     "newLinks": {
       "one": "{count} nieuwe link",

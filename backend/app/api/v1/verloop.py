@@ -15,7 +15,7 @@ from app.services import verloop
 router = APIRouter(tags=["verloopoverzicht"])
 
 
-@router.get("/verloop", summary="Wat verloopt: certificaten, tokens, API-sleutels en kluisitems")
+@router.get("/verloop", summary="What expires: certificates, tokens, API keys and vault items")
 async def overview(
     p: CurrentPrincipal, db: DbSession, settings: SettingsDep, request: Request, vernieuwen: bool = False
 ):
@@ -43,7 +43,7 @@ class MarksIn(BaseModel):
 
 @router.put(
     "/verloop/kluis",
-    summary="Vervaldata van je kluisitems (enkel id en datum, door de webkluis berekend)",
+    summary="Expiry dates of your vault items (only id and date, calculated by the web vault)",
 )
 async def put_vault_marks(body: MarksIn, p: CurrentPrincipal, db: DbSession):
     marks = [(m.cipher_id, m.expires_on, m.source) for m in body.items]

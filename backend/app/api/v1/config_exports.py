@@ -8,6 +8,7 @@ from sqlalchemy import select
 
 from app.api.deps import CurrentPrincipal, DbSession, SettingsDep
 from app.core.errors import NotFoundError
+from app.core.i18n import _
 from app.models import ConfigExport
 from app.schemas.config_export import ConfigExportListOut, ConfigExportOut
 from app.services.audit import AuditService
@@ -34,7 +35,7 @@ def _out(row: ConfigExport) -> ConfigExportOut:
     )
 
 
-@router.get("", response_model=ConfigExportListOut, summary="Exports van de NPM- en Authentik-config")
+@router.get("", response_model=ConfigExportListOut, summary="Exports of the NPM and Authentik config")
 async def list_exports(p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> ConfigExportListOut:
     await _admin(p, db, "list")
     rows = (
@@ -54,7 +55,7 @@ async def list_exports(p: CurrentPrincipal, db: DbSession, settings: SettingsDep
     "",
     response_model=ConfigExportOut,
     status_code=status.HTTP_201_CREATED,
-    summary="Nu een export maken",
+    summary="Create an export now",
 )
 async def create_export(
     request: Request, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
@@ -80,12 +81,12 @@ async def create_export(
     return _out(row)
 
 
-@router.get("/{export_id}/download", summary="Een export als JSON-bestand")
+@router.get("/{export_id}/download", summary="An export as a JSON file")
 async def download_export(export_id: UUID, p: CurrentPrincipal, db: DbSession) -> Response:
     await _admin(p, db, "download")
     row = await db.get(ConfigExport, export_id)
     if row is None:
-        raise NotFoundError("Export niet gevonden")
+        raise NotFoundError(_("Export not found"))
     await AuditService(db).record(
         "config_export.download", p.actor, target_type="config_export", target_id=row.id
     )

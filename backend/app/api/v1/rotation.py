@@ -7,6 +7,7 @@ from sqlalchemy import select
 
 from app.api.deps import CurrentPrincipal, DbSession, SettingsDep
 from app.core.errors import InvalidOperationError
+from app.core.i18n import _
 from app.core.security import open_secret, seal_secret
 from app.models.catalog import NpmConnection
 from app.services.audit import AuditService
@@ -28,8 +29,8 @@ class RotationIn(BaseModel):
 
 class RotationOut(BaseModel):
     ok: bool
-    changed: bool = Field(description="Staat het nieuwe wachtwoord (mogelijk) al in de app?")
-    verified: bool = Field(description="Aanmelden met het nieuwe wachtwoord is getest en werkt")
+    changed: bool = Field(description="Is the new password (possibly) already in the app?")
+    verified: bool = Field(description="Signing in with the new password has been tested and works")
     steps: list[str]
     message: str
 
@@ -50,7 +51,7 @@ async def _update_npm_connections(db, settings, data: RotationIn) -> list[str]:
         except (ValueError, InvalidOperationError, InvalidTag):  # kapotte koppeling: overslaan
             continue
         conn.secret_ciphertext = seal_secret(key, data.new or "", f"npm:{conn.id}")
-        done.append(f"NPM-koppeling '{conn.name}' in VaultX kreeg het nieuwe wachtwoord.")
+        done.append(_("NPM connection '{name}' in VaultX got the new password.", name=conn.name))
     return done
 
 
@@ -83,12 +84,12 @@ async def _run(data: RotationIn, p, db, *, apply: bool, settings=None) -> Rotati
 
 
 @router.post(
-    "/check", response_model=RotationOut, summary="Roteren voorbereiden: aanmelden met het huidige wachtwoord"
+    "/check", response_model=RotationOut, summary="Prepare rotating: sign in with the current password"
 )
 async def check(data: RotationIn, p: CurrentPrincipal, db: DbSession):
     return await _run(data, p, db, apply=False)
 
 
-@router.post("/apply", response_model=RotationOut, summary="Nieuw wachtwoord in de app zetten en testen")
+@router.post("/apply", response_model=RotationOut, summary="Set the new password in the app and test it")
 async def apply(data: RotationIn, p: CurrentPrincipal, db: DbSession, settings: SettingsDep):
     return await _run(data, p, db, apply=True, settings=settings)

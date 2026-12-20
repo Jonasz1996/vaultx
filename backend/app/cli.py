@@ -36,6 +36,7 @@ from app.core.config import get_settings
 from app.core.context import RequestMeta
 from app.core.db import dispose_engine, get_sessionmaker
 from app.core.errors import VaultXError
+from app.core.i18n import _
 from app.models import User
 from app.repositories import UserRepository
 from app.services.audit import AuditService
@@ -56,9 +57,9 @@ log = logging.getLogger("app.cli")
 def _read_password(from_stdin: bool) -> str:
     if from_stdin:
         return sys.stdin.readline().rstrip("\n")
-    first = getpass.getpass("Nieuw wachtwoord: ")
-    if getpass.getpass("Nogmaals: ") != first:
-        raise VaultXError("De wachtwoorden zijn niet gelijk")
+    first = getpass.getpass(_("New password: "))
+    if getpass.getpass(_("Again: ")) != first:
+        raise VaultXError(_("The passwords do not match"))
     return first
 
 
@@ -67,7 +68,7 @@ async def create_user(username: str, email: str, name: str | None, admin: bool, 
     async with get_sessionmaker()() as db:
         users = UserRepository(db)
         if await users.login_name_taken({username, email.lower()}):
-            raise VaultXError("Deze gebruikersnaam of dit e-mailadres is al in gebruik")
+            raise VaultXError(_("This username or email address is already in use"))
         user = User(
             username=username,
             email=email.lower(),
@@ -105,7 +106,7 @@ async def reset_password(login: str, password: str) -> User:
             if name in {(u.username or "").lower(), (u.email or "").lower()}
         ]
         if len(matches) != 1:
-            raise VaultXError(f"Geen eenduidig account gevonden voor {login!r}")
+            raise VaultXError(_("No unique account found for {login}", login=f"{login!r}"))
         user = matches[0]
         check_password_policy(settings, password, user)
         had_password = user.has_password
@@ -132,7 +133,7 @@ async def reset_vault_two_factor(email: str) -> str:
         found = await VaultAccountRepository(db).by_email(normalize_email(email))
         account = await VaultAccountRepository(db).lock(found.user_id) if found else None
         if account is None or not account.two_factor_enabled:
-            raise VaultXError(f"Geen kluis met tweestapsverificatie voor {email!r}")
+            raise VaultXError(_("No vault with two-step login for {email}", email=f"{email!r}"))
         await clear_vault_two_factor(db, get_settings(), account)
         await AuditService(db).record(
             "vault.2fa.disable",
@@ -162,12 +163,19 @@ async def delete_empty_user(login: str) -> str:
         )
         if len(users) != 1:
             raise VaultXError(
-                f"{len(users)} accounts passen bij {login!r}; geef het e-mailadres of de naam exact."
+                _(
+                    "{value} accounts match {login}; give the exact email address or name.",
+                    value=len(users),
+                    login=f"{login!r}",
+                )
             )
         user = users[0]
         if not await IdentityService(db, get_settings()).is_empty(user):
             raise VaultXError(
-                f"{login!r} heeft een kluis of links; dat account verwijdert dit commando niet."
+                _(
+                    "{login} has a vault or links; this command does not delete that account.",
+                    login=f"{login!r}",
+                )
             )
         label = user.email or user.username or str(user.id)
         await AuditService(db).record(
@@ -175,7 +183,7 @@ async def delete_empty_user(login: str) -> str:
             Actor.system("cli", RequestMeta()),
             target_type="user",
             target_id=user.id,
-            details={"email": user.email, "username": user.username, "reason": "leeg account"},
+            details={"email": user.email, "username": user.username, "reason": _("empty account")},
         )
         await db.delete(user)
         await db.commit()
@@ -191,7 +199,7 @@ async def reset_login_two_factor(login: str) -> str:
         user = await _find_user(db, login)
         svc = LoginSecurityKeyService(db, get_settings())
         if not await svc.keys(user.id) and user.login_totp_secret is None:
-            raise VaultXError(f"{login!r} heeft geen tweede stap voor het wachtwoordlogin")
+            raise VaultXError(_("{login} has no second step for the password login", login=f"{login!r}"))
         await svc.reset(user, Actor.system("cli", RequestMeta()))
         return user.username or user.email or str(user.id)
 
@@ -232,12 +240,12 @@ async def reset_account(
     from app.services.webauthn import SCOPE_LOGIN, WebAuthnService
 
     if minutes < 5 or minutes > 7 * 24 * 60:
-        raise VaultXError("De geldigheid moet tussen 5 minuten en 7 dagen liggen")
+        raise VaultXError(_("The validity must be between 5 minutes and 7 days"))
     settings = get_settings()
     temp = password if password is not None else new_temporary_password()
     check_password_policy(settings, temp)
     if (code is None) == (login is None):
-        raise VaultXError("Geef een herstelcode of (met --login) een gebruikersnaam of e-mailadres")
+        raise VaultXError(_("Give a recovery code or (with --login) a username or email address"))
     async with get_sessionmaker()() as db:
         request = await account_reset.redeem(db, code) if code is not None else None
         try:
@@ -248,8 +256,13 @@ async def reset_account(
             # De code was echt, maar bij die login hoort geen (eenduidig) account. Code is op.
             await db.commit()
             raise VaultXError(
-                f"De code is geldig, maar er is geen eenduidig VaultX-account voor {request.login!r}. "
-                "Er is niets gewijzigd."
+                _(
+                    (
+                        "The code is valid, but there is no unique VaultX account for {login}. Nothing was "
+                        "changed."
+                    ),
+                    login=f"{request.login!r}",
+                )
             ) from None
         user = await db.get(User, found.id, with_for_update=True)
         assert user is not None
@@ -276,7 +289,7 @@ async def reset_account(
                 actor,
                 target_type="vault",
                 target_id=user.id,
-                details={"via": "accountherstel (cli)"},
+                details={"via": _("account recovery (cli)")},
             )
         await AuditService(db).record(
             "user.account_reset",
@@ -323,7 +336,7 @@ async def _vault_account(db, email: str):
 
     account = await VaultAccountRepository(db).by_email(normalize_email(email))
     if account is None:
-        raise VaultXError(f"Geen kluis voor {email!r}")
+        raise VaultXError(_("No vault for {email}", email=f"{email!r}"))
     return account
 
 
@@ -333,14 +346,14 @@ def _present(data: dict) -> str:
     marks = [
         name
         for name, value in (
-            ("gebruiker", login.get("username")),
-            ("wachtwoord", login.get("password")),
+            (_("user"), login.get("username")),
+            (_("password"), login.get("password")),
             ("totp", login.get("totp")),
             ("uris", login.get("uris")),
             ("passkey", login.get("fido2Credentials")),
-            ("notities", data.get("notes")),
-            ("velden", data.get("fields")),
-            ("geschiedenis", data.get("passwordHistory")),
+            (_("notes"), data.get("notes")),
+            (_("fields"), data.get("fields")),
+            (_("history"), data.get("passwordHistory")),
         )
         if value
     ]
@@ -358,9 +371,9 @@ async def item_history(email: str, item: str | None, limit: int) -> int:
             account.user_id, UUID(item) if item else None, limit
         )
     if not rows:
-        print("Geen bewaarde versies.")
+        print(_("No saved versions."))
         return 0
-    print("versie\titem\tvervangen op (lokaal)\treden\tdoor\tversie was van\tingevuld")
+    print(_("version\titem\treplaced on (local)\treason\tby\tversion was from\tfilled in"))
     for v in rows:
         print(
             f"{v.id}\t{v.cipher_id}\t{v.replaced_at.astimezone():%Y-%m-%d %H:%M:%S}\t{v.reason}\t"
@@ -388,7 +401,7 @@ async def _find_user(db, login: str) -> User:
         if name in {(u.username or "").lower(), (u.email or "").lower()}
     ]
     if len(matches) != 1:
-        raise VaultXError(f"Geen eenduidig VaultX-account gevonden voor {login!r}")
+        raise VaultXError(_("No unique VaultX account found for {login}", login=f"{login!r}"))
     return matches[0]
 
 
@@ -405,11 +418,19 @@ async def import_linkwarden(args: argparse.Namespace) -> int:
         with LinkwardenDatabase(args.dsn) as lw:
             if args.list_users:
                 for u in lw.users():
-                    print(f"{u.id}\t{u.username or '-'}\t{u.email or '-'}\t{u.collections} collecties")
+                    print(
+                        _(
+                            "{id}\t{value}\t{value2}\t{collections} collections",
+                            id=u.id,
+                            value=u.username or "-",
+                            value2=u.email or "-",
+                            collections=u.collections,
+                        )
+                    )
                 return 0
             lw_user = lw.pick_user(args.source_user)
             data = lw.read(lw_user, Path(args.files) if args.files else None)
-            print(f"Linkwarden-gebruiker {lw_user.username or lw_user.email}: ", end="")
+            print(_("Linkwarden user {value}: ", value=lw_user.username or lw_user.email), end="")
             # De bestanden worden pas bij het importeren gelezen; tel ontbrekende achteraf.
             importer_db = lw
     else:
@@ -420,15 +441,15 @@ async def import_linkwarden(args: argparse.Namespace) -> int:
             else parse_linkwarden_json(raw)
         )
         importer_db = None
-    print(f"{len(data.collections)} collecties en {len(data.links)} links gelezen.")
+    print(
+        _("{value} collections and {value2} links read.", value=len(data.collections), value2=len(data.links))
+    )
     if args.dry_run:
         for w in data.warnings:
-            print(f"  let op: {w}")
+            print(_("  note: {w}", w=w))
         return 0
     if not args.to:
-        raise VaultXError(
-            "Geef met --to het VaultX-account (gebruikersnaam of e-mail) waar de links naartoe gaan"
-        )
+        raise VaultXError(_("Give with --to the VaultX account (username or email) the links go to"))
     try:
         async with get_sessionmaker()() as db:
             await plugins.load(db)  # markeringen enkel als de plugin aan staat
@@ -438,17 +459,36 @@ async def import_linkwarden(args: argparse.Namespace) -> int:
         if importer_db is not None:
             missing = importer_db.missing_files
     print(
-        f"OK voor {user.username or user.email}: {res.collections_created} collecties en "
-        f"{res.links_created} links "
-        f"aangemaakt, {res.links_updated} bestaande links aangevuld, {res.tags_created} nieuwe tags, "
-        f"{res.archives_added} archieven, "
-        + (f"{res.highlights_added} markeringen, " if res.highlights_added else "")
-        + f"{res.skipped} overgeslagen."
+        _(
+            (
+                "OK for {value}: {collections_created} collections and {links_created} links created, "
+                "{links_updated} existing links completed, {tags_created} new tags, {archives_added} "
+                "archives, "
+            ),
+            value=user.username or user.email,
+            collections_created=res.collections_created,
+            links_created=res.links_created,
+            links_updated=res.links_updated,
+            tags_created=res.tags_created,
+            archives_added=res.archives_added,
+        )
+        + (
+            _("{highlights_added} highlights, ", highlights_added=res.highlights_added)
+            if res.highlights_added
+            else ""
+        )
+        + _("{skipped} skipped.", skipped=res.skipped)
     )
     if missing:
-        print(f"  let op: {missing} archiefbestanden staan in de database maar niet in {args.files}")
+        print(
+            _(
+                "  note: {missing} archive files are in the database but not in {files}",
+                missing=missing,
+                files=args.files,
+            )
+        )
     for w in res.warnings:
-        print(f"  let op: {w}")
+        print(_("  note: {w}", w=w))
     return 0
 
 
@@ -458,28 +498,34 @@ def _print_account_reset(res: AccountReset) -> None:
     print(f"Account {u.username or u.email} ({u.email or '-'}) is gereset.")
     if res.requested_at is not None:
         when = res.requested_at.astimezone().strftime("%d-%m-%Y %H:%M")
-        print(f"Herstelcode aangevraagd op {when} vanaf {res.requested_from or 'onbekend adres'}.")
+        print(
+            _(
+                "Recovery code requested on {when} from {value}.",
+                when=when,
+                value=res.requested_from or _("unknown address"),
+            )
+        )
     print()
-    print(f"  Tijdelijk wachtwoord:  {res.password}")
-    print(f"  Geldig tot:            {until} (daarna opnieuw resetten)")
+    print(_("  Temporary password:  {password}", password=res.password))
+    print(_("  Valid until:           {until} (reset again after that)", until=until))
     print()
-    print("Geef dit wachtwoord persoonlijk door. Bij de eerste login kiest de gebruiker meteen een")
-    print("eigen wachtwoord; het tijdelijke geeft zelf geen toegang tot VaultX.")
+    print(_("Give this password to the user in person. At the first login the user immediately picks"))
+    print(_("their own password; the temporary one gives no access to VaultX by itself."))
     print()
-    print(f"  - beveiligingssleutels voor het wachtwoordlogin weggehaald: {res.login_keys}")
+    print(_("  - security keys for the password login removed: {login_keys}", login_keys=res.login_keys))
     print(
-        "  - tweestapsverificatie van de kluis (authenticator-app, sleutels, herstelcode): "
-        + ("uitgezet" if res.vault_two_factor else "stond niet aan of bewust behouden")
+        _("  - two-step login of the vault (authenticator app, keys, recovery code): ")
+        + (_("turned off") if res.vault_two_factor else _("was not on or deliberately kept"))
     )
-    print(f"  - VaultX-sessies ingetrokken: {res.sessions_revoked}")
+    print(_("  - VaultX sessions revoked: {sessions_revoked}", sessions_revoked=res.sessions_revoked))
     if res.reactivated:
-        print("  - het account was gedeactiveerd en is weer actief")
+        print(_("  - the account was deactivated and is active again"))
     print()
-    print("Niet gereset: het master password van de kluis. Daarmee is de kluis versleuteld; een")
-    print("beheerder kan het niet resetten zonder dat de kluisinhoud verloren gaat. Kwijt? Dan blijft")
-    print("enkel de kluis opnieuw aanmaken over (Mijn kluis), met verlies van de items.")
-    print("De gebruiker stelt na het inloggen zelf opnieuw een beveiligingssleutel en de")
-    print("tweestapsverificatie van de kluis in. Alles staat in de auditlog (user.account_reset).")
+    print(_("Not reset: the master password of the vault. The vault is encrypted with it; an"))
+    print(_("administrator cannot reset it without losing the vault contents. Lost? Then the only option"))
+    print(_("left is to create the vault again (My vault), losing the items."))
+    print(_("After logging in, the user sets up a security key and the two-step login of the vault"))
+    print(_("again. Everything is in the audit log (user.account_reset)."))
 
 
 async def export_config(out: str | None) -> int:
@@ -489,15 +535,21 @@ async def export_config(out: str | None) -> int:
         row = await ConfigExportService(db, get_settings()).create("manual")
         summary = row.summary or {}
         print(f"Export {row.id}: {row.status}")
-        print(f"  NPM-koppelingen: {summary.get('npm_connections', 0)}, objecten: {summary.get('npm', {})}")
-        print(f"  Authentik: {summary.get('authentik', {}) or 'niet ingesteld'}")
+        print(
+            _(
+                "  NPM connections: {value}, objects: {value2}",
+                value=summary.get("npm_connections", 0),
+                value2=summary.get("npm", {}),
+            )
+        )
+        print(f"  Authentik: {summary.get('authentik', {}) or _('not set up')}")
         for err in row.errors or []:
-            print(f"  fout: {err}")
+            print(_("  error: {err}", err=err))
         if out:
             fd = os.open(out, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
             with os.fdopen(fd, "w", encoding="utf-8") as fh:
                 json.dump(row.data, fh, indent=2, ensure_ascii=False, default=str)
-            print(f"  geschreven naar {out}")
+            print(_("  written to {out}", out=out))
         return 0 if row.status != "failed" else 1
 
 
@@ -509,14 +561,14 @@ async def doctor(as_json: bool, only: list[str] | None = None) -> int:
     try:
         wanted = parse_only(only)
     except ValueError as exc:
-        print(f"Fout: {exc}", file=sys.stderr)
+        print(_("Error: {exc}", exc=exc), file=sys.stderr)
         return 2
 
     try:
         settings = get_settings()
     except ValidationError as exc:
         missing = ", ".join("VAULTX_" + str(e["loc"][0]).upper() for e in exc.errors() if e.get("loc"))
-        msg = f"Ongeldig of ontbrekend in de omgeving: {missing}"
+        msg = _("Invalid or missing in the environment: {missing}", missing=missing)
         if as_json:
             print(
                 json.dumps(
@@ -529,7 +581,7 @@ async def doctor(as_json: bool, only: list[str] | None = None) -> int:
                 )
             )
         else:
-            print(f"FOUT    instellingen  {msg}")
+            print(_("FAIL    instellingen  {msg}", msg=msg))
         return 1
     try:
         async with get_sessionmaker()() as db:
@@ -549,24 +601,31 @@ async def audit_prune(days: int | None, dry_run: bool) -> int:
     settings = get_settings()
     days = days or settings.audit_retention_days
     if not days:
-        print("Fout: geef --days of zet VAULTX_AUDIT_RETENTION_DAYS", file=sys.stderr)
+        print(_("Error: give --days or set VAULTX_AUDIT_RETENTION_DAYS"), file=sys.stderr)
         return 1
     async with get_sessionmaker()() as db:
         svc = AuditRetention(db)
         if dry_run:
             preview = await svc.preview(days)
             for chain, n in sorted(preview.items()):
-                print(f"{chain}: {n} regel(s) ouder dan {days} dagen")
-            print(f"Samen {sum(preview.values())} regel(s); niets verwijderd (--dry-run).")
+                print(_("{chain}: {n} entry(ies) older than {days} days", chain=chain, n=n, days=days))
+            print(_("{value} entry(ies) in total; nothing deleted (--dry-run).", value=sum(preview.values())))
             return 0
         results = await svc.prune(days, Actor.system("cli"))
     for r in results:
         if r.refused:
-            print(f"{r.chain}: NIET opgeruimd, {r.refused}")
+            print(_("{chain}: NOT cleaned up, {refused}", chain=r.chain, refused=r.refused))
         else:
-            print(f"{r.chain}: {r.deleted} regel(s) verwijderd (tot #{r.until_id})")
+            print(
+                _(
+                    "{chain}: {deleted} entry(ies) deleted (up to #{until_id})",
+                    chain=r.chain,
+                    deleted=r.deleted,
+                    until_id=r.until_id,
+                )
+            )
     if not results:
-        print(f"Niets ouder dan {days} dagen.")
+        print(_("Nothing older than {days} days.", days=days))
     return 1 if any(r.refused for r in results) else 0
 
 
@@ -577,16 +636,23 @@ async def audit_check() -> int:
     settings = get_settings()
     results = await ac.run_check(force=True)
     if results is None:
-        print("Een andere node rekent de ketens nu na; probeer het zo opnieuw.")
+        print(_("Another node is verifying the chains right now; try again in a moment."))
         return 0
     await ac.notify(settings, results)
     for r in results:
         if r.valid:
-            print(f"{r.chain}: klopt ({r.checked} regel(s))")
+            print(_("{chain}: correct ({checked} entry(ies))", chain=r.chain, checked=r.checked))
         else:
-            print(f"{r.chain}: GEBROKEN bij regel #{r.broken_at_id} ({r.reason})")
+            print(
+                _(
+                    "{chain}: BROKEN at entry #{broken_at_id} ({reason})",
+                    chain=r.chain,
+                    broken_at_id=r.broken_at_id,
+                    reason=r.reason,
+                )
+            )
     if not results:
-        print("Nog geen auditregels.")
+        print(_("No audit entries yet."))
     return 1 if any(not r.valid for r in results) else 0
 
 
@@ -596,21 +662,34 @@ async def purge_trash(days: int | None, dry_run: bool) -> int:
     settings = get_settings()
     days = days or settings.vault_trash_days
     if not days:
-        print("Fout: geef --days of zet VAULTX_VAULT_TRASH_DAYS", file=sys.stderr)
+        print(_("Error: give --days or set VAULTX_VAULT_TRASH_DAYS"), file=sys.stderr)
         return 1
     async with get_sessionmaker()() as db:
         svc = VaultTrash(db)
         if dry_run:
             p = await svc.preview(days)
             print(
-                f"{p['personal']} persoonlijk(e) en {p['organization']} gedeeld(e) item(s) langer dan"
-                f" {days} dagen in de prullenbak; niets verwijderd (--dry-run)."
+                _(
+                    (
+                        "{personal} personal and {organization} shared item(s) longer than {days} days in "
+                        "the trash; nothing deleted (--dry-run)."
+                    ),
+                    personal=p["personal"],
+                    organization=p["organization"],
+                    days=days,
+                )
             )
             return 0
         r = await svc.purge(days, Actor.system("cli"))
     print(
-        f"{r.personal} persoonlijk(e) en {r.organization} gedeeld(e) item(s) definitief verwijderd."
-        " Een versleutelde versie blijft bewaard (item-history)."
+        _(
+            (
+                "{personal} personal and {organization} shared item(s) permanently deleted. An encrypted "
+                "version is kept (item-history)."
+            ),
+            personal=r.personal,
+            organization=r.organization,
+        )
     )
     return 0
 
@@ -624,7 +703,7 @@ def verify_backup(args: argparse.Namespace) -> int:
     secret = os.environ.get("VAULTX_SECRET_KEY")
     database_url = os.environ.get("VAULTX_DATABASE_URL")
     if not database_url:
-        print("Fout: VAULTX_DATABASE_URL niet gezet (lees eerst /etc/vaultx/vaultx.env in)", file=sys.stderr)
+        print(_("Error: VAULTX_DATABASE_URL not set (load /etc/vaultx/vaultx.env first)"), file=sys.stderr)
         return 1
     verifier = BackupVerifier(database_url, secret, admin_url=args.admin_url)
     try:
@@ -654,7 +733,7 @@ def verify_backup(args: argparse.Namespace) -> int:
         try:
             asyncio.run(run_notify())
         except Exception as exc:  # noqa: BLE001 - een melding mag de controle nooit laten falen
-            log.warning("verify-backup niet naar ntfy: %s", type(exc).__name__)
+            log.warning("verify-backup not sent to ntfy: %s", type(exc).__name__)
     return exit_code(findings)
 
 
@@ -673,22 +752,27 @@ async def backup_notify(findings) -> bool:  # type: ignore[no-untyped-def]
         if not ntfy.infra_on(settings):
             # Back-ups zijn infra: die meldt ClusterForge (rolverdeling 8/12). Stond er nog een
             # probleem open van vroeger, dan één keer sluiten.
-            return await ntfy.resolved(settings, ntfy.BACKUP_KEY, ntfy.HANDOVER)
+            return await ntfy.resolved(settings, ntfy.BACKUP_KEY, _(ntfy.HANDOVER))
         failed = [f for f in findings if f.level == FAIL]
         if failed:
             return await ntfy.problem(
                 settings,
                 ntfy.BACKUP_KEY,
-                "Back-up niet terug te zetten",
-                f"{failed[0].message}\nDe dagelijkse controle (verify-backup) van de nachtelijke dump "
-                "mislukte. Draai ze op de node opnieuw: python -m app.cli verify-backup <dump>.",
+                _("Backup cannot be restored"),
+                _(
+                    (
+                        "{message}\nThe daily check (verify-backup) of the nightly dump failed. Run it "
+                        "again on the node: python -m app.cli verify-backup <dump>."
+                    ),
+                    message=failed[0].message,
+                ),
                 priority=ntfy.DEGRADED,
                 tags=("floppy_disk", "warning"),
                 click="/",
             )
-        return await ntfy.resolved(settings, ntfy.BACKUP_KEY, "De nachtelijke dump is weer terug te zetten.")
+        return await ntfy.resolved(settings, ntfy.BACKUP_KEY, _("The nightly dump can be restored again."))
     except Exception as exc:  # noqa: BLE001
-        log.warning("verify-backup niet naar ntfy: %s", type(exc).__name__)
+        log.warning("verify-backup not sent to ntfy: %s", type(exc).__name__)
         return False
 
 
@@ -702,15 +786,15 @@ async def ntfy_test() -> int:
         await integrations.load(db, settings)
         await plugins.load(db)
     if not plugins.is_enabled("ntfy", settings):
-        print("Plugin ntfy staat uit (Instellingen > Plugins).", file=sys.stderr)
+        print(_("Plugin ntfy is off (Settings > Plugins)."), file=sys.stderr)
         return 1
     try:
         target = ntfy.resolve_target(settings)
         await ntfy.send(
             settings,
             ntfy.Message(
-                "Testmelding van VaultX",
-                f"Verstuurd vanaf node {socket.gethostname()} met python -m app.cli ntfy-test.",
+                _("Test notification from VaultX"),
+                _("Sent from node {value} with python -m app.cli ntfy-test.", value=socket.gethostname()),
                 ntfy.DEFAULT,
                 ("white_check_mark",),
                 "/instellingen/integraties",
@@ -718,10 +802,17 @@ async def ntfy_test() -> int:
             to=target,
         )
     except ntfy.NtfyError as exc:
-        print(f"Fout: {exc.message}", file=sys.stderr)
+        print(_("Error: {message}", message=exc.message), file=sys.stderr)
         return 1
-    how = "met" if target.token else "zonder"
-    print(f"OK: testmelding naar topic {target.topic} op {target.base} ({how} token).")
+    how = _("with") if target.token else _("without")
+    print(
+        _(
+            "OK: test notification to topic {topic} on {base} ({how} token).",
+            topic=target.topic,
+            base=target.base,
+            how=how,
+        )
+    )
     return 0
 
 
@@ -746,34 +837,40 @@ async def media_command(args) -> int:  # type: ignore[no-untyped-def]
             return exit_code(findings)
         passphrase = (
             settings.media_sync_passphrase.get_secret_value() if settings.media_sync_passphrase else ""
-        ) or getpass.getpass("Wachtzin van de snapshot: ")
+        ) or getpass.getpass(_("Passphrase of the snapshot: "))
         if args.command == "media-push":
             if args.no_upload:
                 payload = await media_sync.build_payload(db, settings)
                 blob, header = media_sync.seal(payload, passphrase)
             else:
                 result = await media_sync.push(db, settings, actor)
-                print(f"Naar media: {result['id']} ({result['size']} bytes)")
+                print(_("To media: {id} ({size} bytes)", id=result["id"], size=result["size"]))
                 blob = None
             if args.out:
                 if blob is None:
                     blob, header = media_sync.seal(await media_sync.build_payload(db, settings), passphrase)
                 await asyncio.to_thread(Path(args.out).write_bytes, blob)
-                print(f"Bewaard: {args.out} ({len(blob)} bytes)")
+                print(_("Saved: {out} ({value} bytes)", out=args.out, value=len(blob)))
             return 0
         if args.file:
             blob = await asyncio.to_thread(Path(args.file).read_bytes)
         else:
             blob = await media_sync.client_from(settings).get_snapshot(args.id)
-        header, _, _ = media_sync.read_header(blob)
+        header, _unused, _unused = media_sync.read_header(blob)
         print(
-            f"Snapshot van {header['created_at']} ({header['instance']}): {header['users']} kluis(sen), "
-            f"{header['items']} items, {header['notes']} notities."
+            _(
+                "Snapshot of {created_at} ({instance}): {users} vault(s), {items} items, {notes} notes.",
+                created_at=header["created_at"],
+                instance=header["instance"],
+                users=header["users"],
+                items=header["items"],
+                notes=header["notes"],
+            )
         )
-        question = "Terugzetten? Typ TERUGZETTEN: "
+        question = _("Restore? Type TERUGZETTEN: ")
         answer = "TERUGZETTEN" if args.yes else await asyncio.to_thread(input, question)
         if answer.strip() != "TERUGZETTEN":
-            print("Niets gedaan.")
+            print(_("Nothing done."))
             return 1
         counts = await media_sync.restore(db, settings, media_sync.open_blob(blob, passphrase), actor)
         for name, n in counts.items():
@@ -800,7 +897,7 @@ async def preflight(target: str, as_json: bool) -> int:
     try:
         report = await asyncio.to_thread(pf.compare, Path(target), db_heads=db_heads)
     except pf.PreflightError as exc:
-        print(f"Fout: {exc}", file=sys.stderr)
+        print(_("Error: {exc}", exc=exc), file=sys.stderr)
         return 1
     targets = pf.scan_targets(report)
     if db_heads is not None and targets:  # backlog 216: hoe lang duren de nieuwe migraties?
@@ -808,158 +905,172 @@ async def preflight(target: str, as_json: bool) -> int:
             async with get_sessionmaker()() as db:
                 pf.apply_counts(report, await pf.count_rows(db, targets))
         except Exception:  # noqa: BLE001 - dan zonder schatting
-            print("Let op: de rijen voor de duur van de migraties zijn niet geteld.", file=sys.stderr)
+            print(_("Note: the rows for the duration of the migrations were not counted."), file=sys.stderr)
     print(json.dumps(report, ensure_ascii=False, indent=2) if as_json else pf.render(report))
     return 0
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="python -m app.cli", description="VaultX-accounts beheren")
+    parser = argparse.ArgumentParser(prog="python -m app.cli", description=_("Manage VaultX accounts"))
     sub = parser.add_subparsers(dest="command", required=True)
-    c = sub.add_parser("create-user", help="Gewoon account aanmaken")
+    c = sub.add_parser("create-user", help=_("Create a regular account"))
     c.add_argument("--username", required=True)
     c.add_argument("--email", required=True)
     c.add_argument("--name")
-    c.add_argument("--admin", action="store_true", help="Instantiebeheerder maken")
+    c.add_argument("--admin", action="store_true", help=_("Make an instance administrator"))
     c.add_argument("--password-stdin", action="store_true")
-    s = sub.add_parser("set-password", help="Wachtwoord van een account instellen en het account activeren")
-    s.add_argument("login", help="Gebruikersnaam of e-mailadres")
+    s = sub.add_parser("set-password", help=_("Set the password of an account and activate the account"))
+    s.add_argument("login", help=_("Username or email address"))
     s.add_argument("--password-stdin", action="store_true")
-    de = sub.add_parser("delete-empty-user", help="Een account zonder kluis en zonder links verwijderen")
-    de.add_argument("login", help="E-mailadres of gebruikersnaam")
-    t = sub.add_parser("reset-vault-2fa", help="Tweestapsverificatie van een kluis uitzetten")
-    t.add_argument("email", help="E-mailadres van de kluis (login in de Bitwarden-apps)")
+    de = sub.add_parser("delete-empty-user", help=_("Delete an account without a vault and without links"))
+    de.add_argument("login", help=_("Email address or username"))
+    t = sub.add_parser("reset-vault-2fa", help=_("Turn off two-step login of a vault"))
+    t.add_argument("email", help=_("Email address of the vault (login in the Bitwarden apps)"))
     r = sub.add_parser(
         "reset-login-2fa",
-        help="Tweede stap voor het wachtwoordlogin weghalen (sleutels en authenticator-app)",
+        help=_("Remove the second step of the password login (keys and authenticator app)"),
     )
-    r.add_argument("login", help="Gebruikersnaam of e-mailadres")
+    r.add_argument("login", help=_("Username or email address"))
     ra = sub.add_parser(
         "reset-account",
-        help="Accountherstel: MFA weg en een tijdelijk wachtwoord, bij de eerste login te wijzigen",
+        help=_("Account recovery: MFA removed and a temporary password, to be changed at the first login"),
     )
     ra.add_argument(
         "code",
         nargs="?",
-        help="Herstelcode die de gebruiker op de loginpagina kreeg (login.XXXX-XXXX-XXXX-XXXX)",
+        help=_("Recovery code the user got on the login page (login.XXXX-XXXX-XXXX-XXXX)"),
     )
-    ra.add_argument("--login", help="Zonder code: gebruikersnaam of e-mailadres rechtstreeks")
+    ra.add_argument("--login", help=_("Without a code: username or email address directly"))
     ra.add_argument(
         "--minutes",
         type=int,
         default=TEMPORARY_PASSWORD_MINUTES,
-        help=f"Zo lang werkt het tijdelijke wachtwoord (standaard {TEMPORARY_PASSWORD_MINUTES})",
+        help=_(
+            "How long the temporary password works (default {TEMPORARY_PASSWORD_MINUTES})",
+            TEMPORARY_PASSWORD_MINUTES=TEMPORARY_PASSWORD_MINUTES,
+        ),
     )
     ra.add_argument(
         "--keep-vault-2fa",
         action="store_true",
-        help="Tweestapsverificatie van de kluis (Bitwarden-apps) laten staan",
+        help=_("Keep two-step login of the vault (Bitwarden apps)"),
     )
     ra.add_argument(
         "--password-stdin",
         action="store_true",
-        help="Zelf het tijdelijke wachtwoord geven (stdin) in plaats van er een te laten maken",
+        help=_("Give the temporary password yourself (stdin) instead of having one generated"),
     )
-    ih = sub.add_parser("item-history", help="Vorige versies van kluisitems tonen")
-    ih.add_argument("email", help="E-mailadres van de kluis")
-    ih.add_argument("--item", help="Enkel dit item (id)")
+    ih = sub.add_parser("item-history", help=_("Show previous versions of vault items"))
+    ih.add_argument("email", help=_("Email address of the vault"))
+    ih.add_argument("--item", help=_("Only this item (id)"))
     ih.add_argument("--limit", type=int, default=100)
     ir = sub.add_parser(
-        "item-restore", help="Een vorige versie terugzetten als extra item (overschrijft niets)"
+        "item-restore", help=_("Restore a previous version as an extra item (overwrites nothing)")
     )
-    ir.add_argument("email", help="E-mailadres van de kluis")
-    ir.add_argument("version", type=int, help="Versienummer uit item-history")
+    ir.add_argument("email", help=_("Email address of the vault"))
+    ir.add_argument("version", type=int, help=_("Version number from item-history"))
     li = sub.add_parser(
         "import-linkwarden",
-        help="Links importeren uit een Linkwarden-database, Linkwarden-export (JSON) of bladwijzers (HTML)",
+        help=_("Import links from a Linkwarden database, Linkwarden export (JSON) or bookmarks (HTML)"),
     )
     src = li.add_mutually_exclusive_group(required=True)
     src.add_argument(
         "--dsn",
-        help="Linkwarden-database, bv. postgresql://linkwarden@192.168.1.193:5433/linkwarden "
-        "(wachtwoord via PGPASSWORD of ~/.pgpass)",
+        help=_(
+            "Linkwarden database, e.g. postgresql://linkwarden@192.168.1.193:5433/linkwarden "
+            "(password through PGPASSWORD or ~/.pgpass)"
+        ),
     )
-    src.add_argument("--file", help="Linkwarden-export (.json) of browserbladwijzers (.html)")
-    li.add_argument("--to", help="VaultX-account (gebruikersnaam of e-mail) dat de links krijgt")
-    li.add_argument("--from", dest="source_user", help="Linkwarden-gebruiker (id, gebruikersnaam of e-mail)")
-    li.add_argument("--files", help="Map met de Linkwarden-bestanden (STORAGE_FOLDER, standaard data)")
-    li.add_argument("--list-users", action="store_true", help="Enkel de Linkwarden-gebruikers tonen")
-    li.add_argument("--dry-run", action="store_true", help="Enkel lezen en tellen, niets importeren")
+    src.add_argument("--file", help=_("Linkwarden export (.json) or browser bookmarks (.html)"))
+    li.add_argument("--to", help=_("VaultX account (username or email) that gets the links"))
+    li.add_argument("--from", dest="source_user", help=_("Linkwarden user (id, username or email)"))
+    li.add_argument("--files", help=_("Folder with the Linkwarden files (STORAGE_FOLDER, default data)"))
+    li.add_argument("--list-users", action="store_true", help=_("Only show the Linkwarden users"))
+    li.add_argument("--dry-run", action="store_true", help=_("Only read and count, import nothing"))
     ce = sub.add_parser(
-        "export-config", help="Config van NPM en Authentik nu exporteren naar JSON (zonder geheimen)"
+        "export-config", help=_("Export the NPM and Authentik config to JSON now (without secrets)")
     )
-    ce.add_argument("--out", help="Ook naar dit bestand schrijven (anders enkel in de database)")
+    ce.add_argument("--out", help=_("Also write to this file (otherwise only to the database)"))
     dr = sub.add_parser(
-        "doctor", help="Controleren of database, migraties, Authentik en NPM in orde zijn (wijzigt niets)"
+        "doctor",
+        help=_("Check whether the database, migrations, Authentik and NPM are fine (changes nothing)"),
     )
-    dr.add_argument("--json", action="store_true", help="Uitvoer als JSON")
+    dr.add_argument("--json", action="store_true", help=_("Output as JSON"))
     dr.add_argument(
         "--only",
         action="append",
-        metavar="CONTROLE",
-        help="Enkel deze controle(s), bv. media-sync of npm,authentik (herhaalbaar)",
+        metavar=_("CHECK"),
+        help=_("Only these check(s), e.g. media-sync or npm,authentik (repeatable)"),
     )
-    ap = sub.add_parser("audit-prune", help="Auditregels ouder dan de bewaartermijn opruimen (min. 90 dagen)")
-    ap.add_argument("--days", type=int, help="Standaard VAULTX_AUDIT_RETENTION_DAYS")
-    ap.add_argument("--dry-run", action="store_true", help="Enkel tellen")
-    sub.add_parser("audit-check", help="Elke keten van de auditlog nu narekenen (zoals elke dag)")
-    pt = sub.add_parser(
-        "purge-trash", help="Items die te lang in de prullenbak van een kluis liggen verwijderen"
+    ap = sub.add_parser(
+        "audit-prune", help=_("Clean up audit entries older than the retention period (min. 90 days)")
     )
-    pt.add_argument("--days", type=int, help="Standaard VAULTX_VAULT_TRASH_DAYS")
-    pt.add_argument("--dry-run", action="store_true", help="Enkel tellen")
+    ap.add_argument("--days", type=int, help=_("Default VAULTX_AUDIT_RETENTION_DAYS"))
+    ap.add_argument("--dry-run", action="store_true", help=_("Only count"))
+    sub.add_parser("audit-check", help=_("Verify every chain of the audit log now (as every day)"))
+    pt = sub.add_parser("purge-trash", help=_("Delete items that have been in the trash of a vault too long"))
+    pt.add_argument("--days", type=int, help=_("Default VAULTX_VAULT_TRASH_DAYS"))
+    pt.add_argument("--dry-run", action="store_true", help=_("Only count"))
     vb = sub.add_parser(
         "verify-backup",
-        help="Dump terugzetten in een tijdelijke database en controleren (live database blijft onaangeroerd)",
+        help=_("Restore a dump into a temporary database and check it (live database stays untouched)"),
     )
-    vb.add_argument("dump", help="pg_dump-bestand (-Fc), bv. /var/backups/vaultx/vaultx-<tijd>.dump")
-    vb.add_argument("--upgrade", action="store_true", help="Ook de migraties van deze code erop uitvoeren")
+    vb.add_argument("dump", help=_("pg_dump file (-Fc), e.g. /var/backups/vaultx/vaultx-<time>.dump"))
+    vb.add_argument("--upgrade", action="store_true", help=_("Also run this code's migrations on it"))
     vb.add_argument(
-        "--into", help="Bestaande lege database (naam begint met vaultx_verify) i.p.v. een nieuwe"
+        "--into", help=_("Existing empty database (name starts with vaultx_verify) instead of a new one")
     )
     vb.add_argument(
-        "--keep", action="store_true", help="De tijdelijke database laten staan om zelf te bekijken"
+        "--keep", action="store_true", help=_("Keep the temporary database to inspect it yourself")
     )
-    vb.add_argument("--admin-url", help="Andere databasegebruiker om de tijdelijke database te maken")
-    vb.add_argument("--max-age-hours", type=int, default=48, help="Waarschuwen als de dump ouder is")
-    vb.add_argument("--json", action="store_true", help="Uitvoer als JSON")
-    mp = sub.add_parser("media-push", help="Snapshot naar media sturen (docs/media-sync.md)")
-    mp.add_argument("--out", help="Ook (of enkel, met --no-upload) als bestand bewaren")
-    mp.add_argument("--no-upload", action="store_true", help="Niet naar media sturen, enkel --out")
+    vb.add_argument("--admin-url", help=_("Other database user to create the temporary database"))
+    vb.add_argument("--max-age-hours", type=int, default=48, help=_("Warn if the dump is older"))
+    vb.add_argument("--json", action="store_true", help=_("Output as JSON"))
+    mp = sub.add_parser("media-push", help=_("Send a snapshot to media (docs/media-sync.md)"))
+    mp.add_argument("--out", help=_("Also (or only, with --no-upload) keep as a file"))
+    mp.add_argument("--no-upload", action="store_true", help=_("Don't send to media, only --out"))
     mr = sub.add_parser(
-        "media-restore", help="Snapshot van media (of uit een bestand) terugzetten in deze lege VaultX"
+        "media-restore", help=_("Restore a snapshot from media (or from a file) into this empty VaultX")
     )
-    mr.add_argument("--file", help="Snapshotbestand in plaats van media")
-    mr.add_argument("--id", default="latest", help="Id van de snapshot op media (standaard de nieuwste)")
-    mr.add_argument("--yes", action="store_true", help="Niet om bevestiging vragen")
+    mr.add_argument("--file", help=_("Snapshot file instead of media"))
+    mr.add_argument("--id", default="latest", help=_("Id of the snapshot on media (default the newest)"))
+    mr.add_argument("--yes", action="store_true", help=_("Don't ask for confirmation"))
     mv = sub.add_parser(
         "media-verify",
-        help="Snapshot van media halen, openen en naast de live database leggen (wijzigt niets)",
+        help=_(
+            "Fetch a snapshot from media, open it and compare it with the live database (changes nothing)"
+        ),
     )
-    mv.add_argument("--id", default="latest", help="Id van de snapshot op media (standaard de nieuwste)")
-    mv.add_argument("--json", action="store_true", help="Uitvoer als JSON (zoals doctor --json)")
+    mv.add_argument("--id", default="latest", help=_("Id of the snapshot on media (default the newest)"))
+    mv.add_argument("--json", action="store_true", help=_("Output as JSON (like doctor --json)"))
     pf = sub.add_parser(
         "preflight",
-        help="Vóór een update: nieuwe migraties en Python-afhankelijkheden (checkout van de nieuwe commit)",
+        help=_("Before an update: new migrations and Python dependencies (checkout of the new commit)"),
     )
-    pf.add_argument("target", help="Map met de nieuwe commit (git worktree of uitgepakte bundel)")
-    pf.add_argument("--json", action="store_true", help="Uitvoer volgens docs/contract/preflight.schema.json")
-    sub.add_parser("ntfy-test", help="Testmelding naar ntfy vanaf deze node (plugin ntfy, docs/ntfy.md)")
-    pd = sub.add_parser("plugins-docs", help="Tabel met plugins voor docs/plugins.md (uit app/plugins.py)")
-    pd.add_argument("--write", action="store_true", help="docs/plugins.md meteen bijwerken")
+    pf.add_argument("target", help=_("Folder with the new commit (git worktree or unpacked bundle)"))
+    pf.add_argument(
+        "--json", action="store_true", help=_("Output according to docs/contract/preflight.schema.json")
+    )
+    sub.add_parser(
+        "ntfy-test", help=_("Test notification to ntfy from this node (plugin ntfy, docs/ntfy.md)")
+    )
+    pd = sub.add_parser("plugins-docs", help=_("Table of plugins for docs/plugins.md (from app/plugins.py)"))
+    pd.add_argument("--write", action="store_true", help=_("Update docs/plugins.md right away"))
     aib = sub.add_parser(
         "authentik-invite-blueprint",
-        help="Blueprint met de inschrijvingsflow voor uitnodigingen (plugin uitnodigen)",
+        help=_("Blueprint with the enrollment flow for invitations (plugin uitnodigen)"),
     )
-    aib.add_argument("--lang", choices=("en", "nl"), default="en", help="Taal van het formulier")
+    aib.add_argument("--lang", choices=("en", "nl"), default="en", help=_("Language of the form"))
     aib.add_argument(
-        "--write", action="store_true", help="deploy/authentik/vaultx-uitnodiging.yaml bijwerken (Engels)"
+        "--write", action="store_true", help=_("Update deploy/authentik/vaultx-uitnodiging.yaml (English)")
     )
     spp = sub.add_parser(
         "sso-plugin-pins",
-        help="SSO-plugins: kloppen de bestanden met de SHA-256 in plugin.json? Toont de hash van elke bundel",
+        help=_("SSO plugins: do the files match the SHA-256 in plugin.json? Shows the hash of every bundle"),
     )
-    spp.add_argument("--write", action="store_true", help="De SHA-256 van elk bestand in plugin.json zetten")
+    spp.add_argument(
+        "--write", action="store_true", help=_("Write the SHA-256 of every file into plugin.json")
+    )
     args = parser.parse_args(argv)
 
     if args.command == "sso-plugin-pins":
@@ -968,17 +1079,31 @@ def main(argv: list[str] | None = None) -> int:
         if args.write:
             for plugin in ssop.registry().values():
                 if not ssop.is_extern(plugin) and ssop.write_pins(plugin):
-                    print(f"Bijgewerkt: {plugin.dir / 'plugin.json'}")
+                    print(_("Updated: {value}", value=plugin.dir / "plugin.json"))
             ssop.registry.cache_clear()
         bad = 0
         for plugin in ssop.registry().values():
             if ssop.is_extern(plugin):
-                print(f"{plugin.key} {plugin.version}: uitrol buiten VaultX, geen bundel")
+                print(
+                    _(
+                        "{key} {version}: rolled out outside VaultX, no bundle",
+                        key=plugin.key,
+                        version=plugin.version,
+                    )
+                )
                 continue
             problems = ssop.integrity(plugin)
             bad += bool(problems)
-            state = "; ".join(problems) if problems else "in orde"
-            print(f"{plugin.key} {plugin.version}: {state}, bundel sha256 {ssop.bundle_sha256(plugin)}")
+            state = "; ".join(problems) if problems else _("in order")
+            print(
+                _(
+                    "{key} {version}: {state}, bundle sha256 {value}",
+                    key=plugin.key,
+                    version=plugin.version,
+                    state=state,
+                    value=ssop.bundle_sha256(plugin),
+                )
+            )
         return 1 if bad else 0
 
     if args.command == "authentik-invite-blueprint":
@@ -991,7 +1116,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         target = Path(__file__).resolve().parents[2] / "deploy" / "authentik" / "vaultx-uitnodiging.yaml"
         target.write_text(blueprint("en"))
-        print(f"Bijgewerkt: {target}")
+        print(_("Updated: {target}", target=target))
         return 0
 
     if args.command == "plugins-docs":
@@ -1004,7 +1129,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         doc = Path(__file__).resolve().parents[2] / "docs" / "plugins.md"
         doc.write_text(plugin_registry.docs_replace(doc.read_text()))
-        print(f"Bijgewerkt: {doc}")
+        print(_("Updated: {doc}", doc=doc))
         return 0
 
     if args.command == "ntfy-test":
@@ -1038,7 +1163,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             return asyncio.run(run_media())
         except (VaultXError, OSError, ValueError) as exc:
-            print(f"Fout: {getattr(exc, 'message', exc)}", file=sys.stderr)
+            print(_("Error: {value}", value=getattr(exc, "message", exc)), file=sys.stderr)
             return 1
 
     if args.command == "doctor":
@@ -1055,7 +1180,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             return asyncio.run(run_prune())
         except ValueError as exc:
-            print(f"Fout: {exc}", file=sys.stderr)
+            print(_("Error: {exc}", exc=exc), file=sys.stderr)
             return 1
 
     if args.command == "audit-check":
@@ -1079,7 +1204,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             return asyncio.run(run_trash())
         except ValueError as exc:
-            print(f"Fout: {exc}", file=sys.stderr)
+            print(_("Error: {exc}", exc=exc), file=sys.stderr)
             return 1
 
     if args.command == "verify-backup":
@@ -1106,7 +1231,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             return asyncio.run(run_import())
         except (VaultXError, OSError, ValueError) as exc:
-            print(f"Fout: {getattr(exc, 'message', exc)}", file=sys.stderr)
+            print(_("Error: {value}", value=getattr(exc, "message", exc)), file=sys.stderr)
             return 1
 
     if args.command in ("item-history", "item-restore"):
@@ -1122,10 +1247,16 @@ def main(argv: list[str] | None = None) -> int:
         try:
             result = asyncio.run(run_items())
         except (VaultXError, ValueError) as exc:
-            print(f"Fout: {getattr(exc, 'message', exc)}", file=sys.stderr)
+            print(_("Error: {value}", value=getattr(exc, "message", exc)), file=sys.stderr)
             return 1
         if args.command == "item-restore":
-            print(f"OK: versie {args.version} staat terug als nieuw item {result}. Synchroniseer je apps.")
+            print(
+                _(
+                    "OK: version {version} is back as new item {result}. Sync your apps.",
+                    version=args.version,
+                    result=result,
+                )
+            )
         return 0
 
     if args.command == "delete-empty-user":
@@ -1139,9 +1270,9 @@ def main(argv: list[str] | None = None) -> int:
         try:
             label = asyncio.run(run_delete())
         except VaultXError as exc:
-            print(f"Fout: {exc.message}", file=sys.stderr)
+            print(_("Error: {message}", message=exc.message), file=sys.stderr)
             return 1
-        print(f"OK: account {label} verwijderd.")
+        print(_("OK: account {label} deleted.", label=label))
         return 0
 
     if args.command == "reset-vault-2fa":
@@ -1155,9 +1286,11 @@ def main(argv: list[str] | None = None) -> int:
         try:
             email = asyncio.run(run_reset())
         except VaultXError as exc:
-            print(f"Fout: {exc.message}", file=sys.stderr)
+            print(_("Error: {message}", message=exc.message), file=sys.stderr)
             return 1
-        print(f"OK: {email} logt in de Bitwarden-apps weer in met enkel het master password.")
+        print(
+            _("OK: {email} logs in to the Bitwarden apps with only the master password again.", email=email)
+        )
         return 0
 
     if args.command == "reset-account":
@@ -1178,7 +1311,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             res = asyncio.run(run_account_reset())
         except VaultXError as exc:
-            print(f"Fout: {exc.message}", file=sys.stderr)
+            print(_("Error: {message}", message=exc.message), file=sys.stderr)
             return 1
         _print_account_reset(res)
         return 0
@@ -1194,9 +1327,9 @@ def main(argv: list[str] | None = None) -> int:
         try:
             name = asyncio.run(run_login_reset())
         except VaultXError as exc:
-            print(f"Fout: {exc.message}", file=sys.stderr)
+            print(_("Error: {message}", message=exc.message), file=sys.stderr)
             return 1
-        print(f"OK: {name} logt weer in met enkel het wachtwoord.")
+        print(_("OK: {name} logs in with only the password again.", name=name))
         return 0
 
     async def run() -> User:
@@ -1211,9 +1344,11 @@ def main(argv: list[str] | None = None) -> int:
     try:
         user = asyncio.run(run())
     except VaultXError as exc:
-        print(f"Fout: {exc.message}", file=sys.stderr)
+        print(_("Error: {message}", message=exc.message), file=sys.stderr)
         return 1
-    print(f"OK: {user.username or user.email} ({user.id}) kan nu inloggen met een wachtwoord.")
+    print(
+        _("OK: {value} ({id}) can now log in with a password.", value=user.username or user.email, id=user.id)
+    )
     return 0
 
 

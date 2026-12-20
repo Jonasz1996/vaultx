@@ -32,6 +32,7 @@ from dataclasses import dataclass, field
 from typing import Any, Literal
 from urllib.parse import urlsplit
 
+from app.core.i18n import N_, _
 from app.services.npm_detect import (
     AUTH_REQUEST_RE,
     AUTHENTIK_OUTPOST,
@@ -40,7 +41,7 @@ from app.services.npm_detect import (
     analyze,
 )
 
-MARK_BEGIN = f"{MANAGED_MARK} (beheerd door VaultX, niet met de hand wijzigen)"
+MARK_BEGIN = f"{MANAGED_MARK} (managed by VaultX, do not change by hand)"
 MARK_END = "# <<< vaultx:authentik"
 # In een custom location "/" die VaultX zelf aanmaakte; bij weghalen verdwijnt die location weer.
 CREATED_MARK = "# vaultx:created-location"
@@ -122,11 +123,14 @@ def normalize_outpost_url(url: str) -> str:
     url = url.strip().rstrip("/")
     if not OUTPOST_URL_RE.fullmatch(url):
         raise ValueError(
-            "Outpost-URL moet de vorm http(s)://host[:poort] hebben, zonder pad, bv. http://authentik-server:9000"
+            _(
+                "Outpost URL must have the form http(s)://host[:port], without a path, e.g. "
+                "http://authentik-server:9000"
+            )
         )
     port = urlsplit(url).port
     if port is not None and not 0 < port < 65536:
-        raise ValueError("Ongeldige poort in de outpost-URL")
+        raise ValueError(_("Invalid port in the outpost URL"))
     return url
 
 
@@ -248,12 +252,14 @@ def _snapshot(host: dict[str, Any]) -> dict[str, Any]:
 
 def _common_checks(plan: Plan, host: dict[str, Any]) -> None:
     if not host.get("enabled", True):
-        plan.block("host_disabled", "De host staat uit in NPM. Zet hem eerst aan.")
+        plan.block("host_disabled", _("The host is off in NPM. Turn it on first."))
     if (host.get("meta") or {}).get("nginx_online") is False:
         plan.block(
             "nginx_offline",
-            "NPM meldt al een nginx-fout voor deze host. Los die eerst op in NPM; anders kan VaultX "
-            "niet vaststellen of zijn wijziging werkt.",
+            _(
+                "NPM already reports an nginx error for this host. Fix that in NPM first; otherwise "
+                "VaultX can't tell whether its change works."
+            ),
         )
 
 
@@ -278,10 +284,11 @@ def has_forward_auth(host: dict[str, Any]) -> bool:
     return any(AUTH_REQUEST_RE.search(cfg) for cfg in cfgs)
 
 
-SELF_MESSAGE = (
-    "Dit is VaultX zelf. Met Authentik forward-auth ervoor werken de Bitwarden-extensie, de apps en het "
-    "ontgrendelen van de webkluis niet meer (hun aanvragen worden naar Authentik omgeleid). VaultX meldt "
-    "zelf aan via Authentik (OIDC); zet geen forward-auth voor VaultX."
+SELF_MESSAGE = N_(
+    "This is VaultX itself. With Authentik forward auth in front, the Bitwarden extension, the "
+    "apps and unlocking the web vault no longer work (their requests are redirected to "
+    "Authentik). VaultX signs in through Authentik itself (OIDC); don't put forward auth in front "
+    "of VaultX."
 )
 
 
@@ -291,16 +298,16 @@ def plan_protect(host: dict[str, Any], outpost_url: str | None, own: Iterable[st
     plan.after = _snapshot(host)
     _common_checks(plan, host)
     if serves_vaultx(host, own):
-        plan.block("vaultx_self", SELF_MESSAGE)
+        plan.block("vaultx_self", _(SELF_MESSAGE))
         return plan
     if not outpost_url:
         plan.block(
             "no_outpost_url",
-            "Stel eerst de Authentik-outpost-URL in op de NPM-koppeling (hoe NPM de outpost bereikt).",
+            _("First set the Authentik outpost URL on the NPM connection (how NPM reaches the outpost)."),
         )
         return plan
     if is_managed(host):
-        plan.block("already_managed", "VaultX heeft deze host al met Authentik beschermd.")
+        plan.block("already_managed", _("VaultX has already protected this host with Authentik."))
         return plan
 
     host_cfg = host.get("advanced_config") or ""
@@ -313,70 +320,90 @@ def plan_protect(host: dict[str, Any], outpost_url: str | None, own: Iterable[st
     if any(AUTHENTIK_OUTPOST in t for t in auth_targets):
         plan.block(
             "already_protected",
-            "Deze host is al met de hand met Authentik beschermd. VaultX laat die config ongemoeid.",
+            _(
+                "This host has already been protected with Authentik by hand. VaultX leaves that "
+                "config alone."
+            ),
         )
     elif auth_targets:
         plan.block(
             "foreign_auth_request",
-            "Er staat al een auth_request naar een andere dienst. nginx staat er maar één per location toe.",
+            _("There's already an auth_request to another service. nginx only allows one per location."),
         )
     if OUTPOST_LOCATION_RE.search(host_cfg):
         plan.block(
             "outpost_location_exists",
-            "Advanced bevat al een 'location /outpost.goauthentik.io'. Haal die eerst weg in NPM.",
+            _("Advanced already contains a 'location /outpost.goauthentik.io'. Remove it in NPM first."),
         )
     if DEFAULT_LOCATION_RE.search(host_cfg):
         plan.block(
             "custom_root_location",
-            "Advanced bevat een eigen 'location /'. Daarnaast kan VaultX geen custom location '/' zetten; "
-            "verplaats die config eerst naar een custom location in NPM.",
+            _(
+                "Advanced contains its own 'location /'. VaultX can't set a custom location '/' next "
+                "to it; first move that config to a custom location in NPM."
+            ),
         )
     access_list = host.get("access_list") if isinstance(host.get("access_list"), dict) else None
     if access_list and access_list.get("satisfy_any"):
         plan.block(
             "satisfy_any",
-            f"Access list '{access_list.get('name', '')}' staat op 'Satisfy Any': een toegelaten IP-adres "
-            "zou de Authentik-controle overslaan. Zet 'Satisfy Any' uit of koppel de access list los.",
+            _(
+                (
+                    "Access list '{value}' is set to 'Satisfy Any': an allowed IP address would skip the "
+                    "Authentik check. Turn off 'Satisfy Any' or detach the access list."
+                ),
+                value=access_list.get("name", ""),
+            ),
         )
     if not all(balanced(c) for c in (host_cfg, *(loc.get("advanced_config") or "" for loc in locations))):
-        plan.block("syntax", "De bestaande config heeft onevenwichtige accolades; VaultX past ze niet aan.")
+        plan.block("syntax", _("The existing config has unbalanced braces; VaultX doesn't change it."))
     if any(not isinstance(loc.get("path"), str) for loc in locations):
-        plan.block("location_invalid", "Een custom location heeft geen pad; VaultX past deze host niet aan.")
+        plan.block("location_invalid", _("A custom location has no path; VaultX doesn't change this host."))
     if plan.blocked:
         return plan
 
     if not host.get("certificate_id"):
         plan.warn(
             "no_tls",
-            "De host heeft geen TLS-certificaat. De Authentik-sessiecookie gaat dan onversleuteld over het "
-            "netwerk, en Authentik zet ze standaard enkel over HTTPS.",
+            _(
+                "The host has no TLS certificate. The Authentik session cookie then travels "
+                "unencrypted over the network, and Authentik only sets it over HTTPS by default."
+            ),
         )
     elif not host.get("ssl_forced"):
         plan.warn(
-            "tls_not_forced", "TLS is niet afgedwongen: wie via http binnenkomt, krijgt geen sessiecookie."
+            "tls_not_forced", _("TLS is not enforced: whoever comes in over http gets no session cookie.")
         )
     if host.get("block_exploits") and not (host.get("certificate_id") and host.get("ssl_forced")):
         # block-exploits.conf van NPM weigert een query string met "=http://" (403). De aanmeldredirect
         # van Authentik draagt ?rd=http://... zodra iemand de host over http opent.
         plan.warn(
             "block_exploits_http",
-            "'Block Common Exploits' staat aan en de host is over http bereikbaar. NPM weigert dan de "
-            "aanmeldredirect van Authentik (?rd=http://…) met 403. Dwing TLS af, of zet die optie uit.",
+            _(
+                "'Block Common Exploits' is on and the host is reachable over http. NPM then refuses "
+                "Authentik's sign-in redirect (?rd=http://…) with 403. Enforce TLS, or turn that "
+                "option off."
+            ),
         )
     own_login = analyze(host).auth_method
     if own_login in {"oidc", "saml"}:
         plan.warn(
             "app_has_login",
-            f"De app meldt zelf al aan via {own_login.upper()}. Met forward auth ervoor gaat een gebruiker "
-            "eerst langs Authentik en daarna nog eens langs de app.",
+            _(
+                (
+                    "The app already signs in through {value} itself. With forward auth in front a user "
+                    "first goes through Authentik and then through the app again."
+                ),
+                value=own_login.upper(),
+            ),
         )
 
     new_host_cfg = _append(host_cfg, host_block(outpost_url, host_cfg))
     plan.after["advanced_config"] = new_host_cfg
-    plan.steps.append("Advanced van de host: outpost-location en aanmeldredirect toevoegen.")
+    plan.steps.append(_("Advanced of the host: add outpost location and sign-in redirect."))
     skipped = [n for n in SERVER_TUNING if _has_directive(host_cfg, n)]
     if skipped:
-        plan.info("tuning_kept", f"Bestaande {', '.join(skipped)} in Advanced blijven staan.")
+        plan.info("tuning_kept", _("Existing {value} in Advanced stay.", value=", ".join(skipped)))
 
     new_locations: list[dict[str, Any]] = []
     has_root = False
@@ -386,7 +413,7 @@ def plan_protect(host: dict[str, Any], outpost_url: str | None, own: Iterable[st
         # Vooraan, zodat bestaande directives van de location erna blijven gelden.
         loc["advanced_config"] = location_block() + (loc.get("advanced_config") or "")
         new_locations.append(loc)
-        plan.steps.append(f"Custom location '{loc['path']}': auth_request naar de outpost toevoegen.")
+        plan.steps.append(_("Custom location '{path}': add auth_request to the outpost.", path=loc["path"]))
     if not has_root:
         root = {
             "path": "/",
@@ -397,9 +424,16 @@ def plan_protect(host: dict[str, Any], outpost_url: str | None, own: Iterable[st
         }
         new_locations.append(root)
         plan.steps.append(
-            "Custom location '/' aanmaken naar "
-            f"{root['forward_scheme']}://{root['forward_host']}:{root['forward_port']}, met auth_request. "
-            "NPM neemt daarin zelf de access list en websocket-instellingen van de host over."
+            _(
+                (
+                    "Create custom location '/' to {forward_scheme}://{forward_host}:{forward_port}, with "
+                    "auth_request. NPM itself carries over the host's access list and websocket settings "
+                    "into it."
+                ),
+                forward_scheme=root["forward_scheme"],
+                forward_host=root["forward_host"],
+                forward_port=root["forward_port"],
+            )
         )
     plan.after["locations"] = new_locations
     _check_syntax(plan)
@@ -412,14 +446,14 @@ def plan_unprotect(host: dict[str, Any]) -> Plan:
     plan.after = _snapshot(host)
     _common_checks(plan, host)
     if not is_managed(host):
-        plan.block("not_managed", "Op deze host staat geen Authentik-config van VaultX.")
+        plan.block("not_managed", _("This host has no VaultX Authentik config."))
     if plan.blocked:
         return plan
 
     host_cfg = host.get("advanced_config") or ""
     if has_block(host_cfg):
         plan.after["advanced_config"] = strip_block(host_cfg)
-        plan.steps.append("Advanced van de host: VaultX-blok (outpost-location en redirect) weghalen.")
+        plan.steps.append(_("Advanced of the host: remove the VaultX block (outpost location and redirect)."))
     new_locations: list[dict[str, Any]] = []
     for loc in _locations(host):
         loc = sanitize_location(loc)
@@ -428,19 +462,27 @@ def plan_unprotect(host: dict[str, Any]) -> Plan:
             # Zonder Authentik bestaat $authentik_* niet meer: nginx zou de config weigeren.
             cfg = HEADER_LOGIN_RE.sub("", cfg)
             loc["advanced_config"] = cfg
-            plan.steps.append(f"Custom location '{loc.get('path')}': header-login van VaultX weghalen.")
+            plan.steps.append(
+                _("Custom location '{value}': remove VaultX header login.", value=loc.get("path"))
+            )
         if CREATED_MARK in cfg and not strip_block(cfg).strip():
-            plan.steps.append(f"Custom location '{loc.get('path')}' die VaultX aanmaakte, weghalen.")
+            plan.steps.append(
+                _("Remove custom location '{value}' that VaultX created.", value=loc.get("path"))
+            )
             continue
         if has_block(cfg):
             loc["advanced_config"] = strip_block(cfg)
-            plan.steps.append(f"Custom location '{loc.get('path')}': auth_request van VaultX weghalen.")
+            plan.steps.append(
+                _("Custom location '{value}': remove VaultX auth_request.", value=loc.get("path"))
+            )
         new_locations.append(loc)
     plan.after["locations"] = new_locations
     plan.warn(
         "unprotected_after",
-        "Na het weghalen is de host niet meer via Authentik beschermd; iedereen die hem bereikt, komt binnen "
-        "tenzij de applicatie zelf een login heeft.",
+        _(
+            "After removal the host is no longer protected by Authentik; anyone who reaches it gets in "
+            "unless the application itself has a login."
+        ),
     )
     _check_syntax(plan)
     return plan
@@ -451,7 +493,7 @@ def _check_syntax(plan: Plan) -> None:
         loc.get("advanced_config") or "" for loc in plan.after.get("locations") or []
     ]
     if not all(balanced(c) for c in configs):
-        plan.block("syntax", "De nieuwe config heeft onevenwichtige accolades; VaultX past ze niet toe.")
+        plan.block("syntax", _("The new config has unbalanced braces; VaultX doesn't apply it."))
         plan.after = copy.deepcopy(plan.before)
 
 

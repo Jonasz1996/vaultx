@@ -7,7 +7,7 @@ import { api } from "../api/client";
 import type { ProbeResult } from "../api/types";
 import { DiffView } from "../components/DiffView";
 import { Badge, ErrorBox, Loading, Modal } from "../components/ui";
-import { labels, useT } from "../i18n";
+import { labels, t as tx, useT } from "../i18n";
 import type { HubHost } from "./systemModel";
 
 interface FixPlan {
@@ -88,8 +88,8 @@ export function HubFixDialog({ host, onClose }: { host: HubHost; onClose: () => 
               />
             ) : (
               <p>
-                {t("systemStatus.hubFixDialog.websocketsSupport")}{" "}<Badge>{p.before.allow_websocket_upgrade ? "aan" : "uit"}</Badge>{" "}{t("systemStatus.hubFixDialog.becomes")}{" "}
-                <Badge tone="good">{p.after.allow_websocket_upgrade ? "aan" : "uit"}</Badge>
+                {t("systemStatus.hubFixDialog.websocketsSupport")}{" "}<Badge>{p.before.allow_websocket_upgrade ? tx("ui.systemHubFix.on") : tx("ui.systemHubFix.off")}</Badge>{" "}{t("systemStatus.hubFixDialog.becomes")}{" "}
+                <Badge tone="good">{p.after.allow_websocket_upgrade ? tx("ui.systemHubFix.on") : tx("ui.systemHubFix.off")}</Badge>
               </p>
             )}
             {p.expect && (

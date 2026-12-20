@@ -60,12 +60,12 @@ def _plan_out(plan: LdapPlan) -> LdapPlanOut:
     )
 
 
-@router.get("", response_model=LdapStateOut, summary="LDAP-outpost van Authentik: toestand")
+@router.get("", response_model=LdapStateOut, summary="Authentik LDAP outpost: state")
 async def get_state(org_id: UUID, p: CurrentPrincipal, svc: LdapDep):
     return await svc.state(p, org_id)
 
 
-@router.post("/preview", response_model=LdapPlanOut, summary="Dry-run: wat VaultX in Authentik zou doen")
+@router.post("/preview", response_model=LdapPlanOut, summary="Dry run: what VaultX would do in Authentik")
 async def preview(org_id: UUID, data: LdapIn, p: CurrentPrincipal, svc: LdapDep):
     return _plan_out(await svc.preview(p, org_id, _req(data)))
 
@@ -74,13 +74,13 @@ async def preview(org_id: UUID, data: LdapIn, p: CurrentPrincipal, svc: LdapDep)
     "",
     response_model=LdapSetupOut,
     status_code=status.HTTP_201_CREATED,
-    summary="LDAP-provider, applicatie, bind-account en outpost in Authentik aanmaken",
+    summary="Create LDAP provider, application, bind account and outpost in Authentik",
 )
 async def apply(org_id: UUID, data: LdapIn, p: CurrentPrincipal, svc: LdapDep):
     return LdapOutpostService._setup_out(await svc.apply(p, org_id, _req(data)))
 
 
-@router.patch("", response_model=LdapSetupOut, summary="Waar de outpost bereikbaar is")
+@router.patch("", response_model=LdapSetupOut, summary="Where the outpost can be reached")
 async def update(org_id: UUID, data: LdapUpdateIn, p: CurrentPrincipal, svc: LdapDep):
     return LdapOutpostService._setup_out(await svc.update(p, org_id, data.ldap_url, data.verify_tls))
 
@@ -88,7 +88,9 @@ async def update(org_id: UUID, data: LdapUpdateIn, p: CurrentPrincipal, svc: Lda
 @router.get(
     "/deployment",
     response_model=LdapDeploymentOut,
-    summary="Status van de outpost en (zelf uitrollen) het compose-fragment met token; staat in de auditlog",
+    summary=(
+        "State of the outpost and (manual rollout) the compose snippet with token; recorded in the audit log"
+    ),
 )
 async def deployment(org_id: UUID, p: CurrentPrincipal, svc: LdapDep, response: Response):
     response.headers["Cache-Control"] = "no-store"
@@ -98,21 +100,19 @@ async def deployment(org_id: UUID, p: CurrentPrincipal, svc: LdapDep, response: 
 @router.get(
     "/config",
     response_model=LdapConfigOut,
-    summary="Instellingen voor apps (bind DN en wachtwoord); staat in de auditlog",
+    summary="Settings for apps (bind DN and password); recorded in the audit log",
 )
 async def config(org_id: UUID, p: CurrentPrincipal, svc: LdapDep, response: Response):
     response.headers["Cache-Control"] = "no-store"
     return await svc.config(p, org_id)
 
 
-@router.post(
-    "/test", response_model=LdapTestOut, summary="LDAP-bind testen (bind-account, optioneel een gebruiker)"
-)
+@router.post("/test", response_model=LdapTestOut, summary="Test LDAP bind (bind account, optionally a user)")
 async def test(org_id: UUID, data: LdapTestIn, p: CurrentPrincipal, svc: LdapDep):
     return await svc.test(p, org_id, data.username, data.password)
 
 
-@router.post("/remove", response_model=LdapSetupOut | None, summary="Alles in Authentik weer weghalen")
+@router.post("/remove", response_model=LdapSetupOut | None, summary="Remove everything from Authentik again")
 async def remove(org_id: UUID, p: CurrentPrincipal, svc: LdapDep):
     out = await svc.remove(p, org_id)
     return LdapOutpostService._setup_out(out) if out else None
@@ -122,16 +122,16 @@ class LdapMfaOut(BaseModel):
     flow_pk: str | None
     flow_slug: str | None
     mode: Literal["none", "optional", "required"] = Field(
-        description="none: geen tweede factor; optional: wie een authenticator heeft; required: verplicht"
+        description="none: no second factor; optional: whoever has an authenticator; required: mandatory"
     )
     device_classes: list[str]
     mfa_support: bool
-    code: bool = Field(description="Code achter het wachtwoord (wachtwoord;123456)")
+    code: bool = Field(description="Code after the password (password;123456)")
     push: bool = Field(description="Duo-push")
-    managed: bool = Field(description="De bindflow van VaultX staat op de provider")
+    managed: bool = Field(description="The VaultX bind flow is on the provider")
     leftover: bool = Field(
         False,
-        description="VaultX maakte een flow, maar de provider staat met de hand op een andere: opruimen",
+        description="VaultX created a flow, but the provider was set by hand to another one: clean up",
     )
     messages: list[str]
     plan: list[str] = []
@@ -143,18 +143,18 @@ async def _mfa_out(svc: LdapOutpostService, p, org_id: UUID, data: dict) -> Ldap
     return LdapMfaOut(**data, plan=plan)
 
 
-@router.get("/mfa", response_model=LdapMfaOut, summary="MFA op de LDAP-outpost: hoe staat het in Authentik")
+@router.get("/mfa", response_model=LdapMfaOut, summary="MFA on the LDAP outpost: how it's set in Authentik")
 async def mfa_status(org_id: UUID, p: CurrentPrincipal, svc: LdapDep):
     return await _mfa_out(svc, p, org_id, await LdapMfaService(svc).status(p, org_id))
 
 
 @router.post(
-    "/mfa", response_model=LdapMfaOut, summary="MFA verplicht maken: eigen bindflow van VaultX op de provider"
+    "/mfa", response_model=LdapMfaOut, summary="Make MFA required: VaultX's own bind flow on the provider"
 )
 async def mfa_enforce(org_id: UUID, p: CurrentPrincipal, svc: LdapDep):
     return await _mfa_out(svc, p, org_id, await LdapMfaService(svc).enforce(p, org_id))
 
 
-@router.post("/mfa/relax", response_model=LdapMfaOut, summary="Vorige bindflow terugzetten")
+@router.post("/mfa/relax", response_model=LdapMfaOut, summary="Restore the previous bind flow")
 async def mfa_relax(org_id: UUID, p: CurrentPrincipal, svc: LdapDep):
     return await _mfa_out(svc, p, org_id, await LdapMfaService(svc).relax(p, org_id))

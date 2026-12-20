@@ -3,14 +3,15 @@
 
 import type { LinkShare, SharedLink } from "../api/types";
 import { openableUrl } from "./quickOpen";
+import { t as tx } from "../i18n";
 
 /** Zo lang kan een deellink gelden (de server kent enkel deze waarden). */
 export const SHARE_DAYS = [
-  { days: 1, label: "1 dag" },
-  { days: 7, label: "7 dagen" },
-  { days: 30, label: "30 dagen" },
-  { days: 90, label: "90 dagen" },
-  { days: 365, label: "1 jaar" },
+  { days: 1, get label() { return tx("linksUi.share.oneDay"); } },
+  { days: 7, get label() { return tx("linksUi.share.k7Days"); } },
+  { days: 30, get label() { return tx("linksUi.share.k30Days"); } },
+  { days: 90, get label() { return tx("linksUi.share.k90Days"); } },
+  { days: 365, get label() { return tx("linksUi.share.k1Year"); } },
 ] as const;
 
 const TOKEN = /^[A-Za-z0-9_-]{20,100}$/;
@@ -60,7 +61,7 @@ export function groupShared(links: SharedLink[], query = ""): SharedGroup[] {
 export function shareState(share: LinkShare, fmt: (value: string) => string): string {
   const opened =
     share.open_count === 0
-      ? "nog niet geopend"
-      : `${share.open_count} keer geopend, laatst op ${fmt(share.last_opened_at ?? share.created_at)}`;
-  return `${share.expired ? "Verlopen op" : "Geldig tot"} ${fmt(share.expires_at)} · ${opened}`;
+      ? tx("linksUi.share.notOpenedYet")
+      : tx("linksUi.share.openedOpenCountTimesLast", { open_count: share.open_count, v: fmt(share.last_opened_at ?? share.created_at) });
+  return `${share.expired ? tx("linksUi.share.expiredOn") : tx("linksUi.share.validUntil")} ${fmt(share.expires_at)} · ${opened}`;
 }

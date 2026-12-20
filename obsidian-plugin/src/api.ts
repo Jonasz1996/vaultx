@@ -16,6 +16,7 @@ import {
   openUserKey,
 } from "../../frontend/src/vault/crypto";
 import type { Doc, Remote, RemoteFile, RemoteNote, UpdateResult } from "./engine";
+import { pt } from "./texts";
 
 export interface HttpRequest {
   url: string;
@@ -136,7 +137,7 @@ export async function login(
         // Onthouden toestel verlopen: opnieuw met een code.
         return login(http, server, email, masterPassword, { ...credentials, rememberToken: undefined }, deviceName, deviceType);
       }
-      throw new NeedsTwoFactor("Geef de code van je authenticator-app");
+      throw new NeedsTwoFactor(pt("api.enterTheCodeFromYour"));
     }
     throw new VaultXError(errorText(r), r.status);
   }
@@ -144,7 +145,7 @@ export async function login(
   try {
     key = await openUserKey(masterKey, String(body.Key));
   } catch {
-    throw new VaultXError("Kon je kluis niet ontgrendelen met dit master password");
+    throw new VaultXError(pt("api.couldNotUnlockYourVault"));
   }
   return {
     key,
@@ -282,13 +283,13 @@ export class VaultXRemote implements Remote {
   private async open(e: EncryptedNote): Promise<RemoteNote> {
     const raw = JSON.parse(await decryptText(e.content, this.session.key)) as Partial<Doc> & { id?: string };
     // Het id zit versleuteld in de inhoud: de server kan twee notities niet ongemerkt omwisselen.
-    if (raw.id !== undefined && raw.id !== e.id) throw new VaultXError("Notitie hoort bij een ander id");
+    if (raw.id !== undefined && raw.id !== e.id) throw new VaultXError(pt("api.noteBelongsToAnotherId"));
     return {
       id: e.id,
       revision: e.revision,
       deleted: e.deleted_at !== null,
       doc: {
-        title: typeof raw.title === "string" ? raw.title : "Naamloos",
+        title: typeof raw.title === "string" ? raw.title : pt("api.untitled"),
         folder: typeof raw.folder === "string" ? raw.folder : "",
         body: typeof raw.body === "string" ? raw.body : "",
         pinned: raw.pinned === true,
@@ -426,7 +427,7 @@ export class VaultXRemote implements Remote {
 }
 
 export async function refreshSession(http: Http, server: string, s: Session): Promise<Session> {
-  if (!s.credentials.refreshToken) throw new VaultXError("Opnieuw ontgrendelen nodig", 401);
+  if (!s.credentials.refreshToken) throw new VaultXError(pt("api.unlockAgain"), 401);
   const r = await http({
     url: `${server.replace(/\/+$/, "")}/identity/connect/token`,
     method: "POST",
@@ -437,7 +438,7 @@ export async function refreshSession(http: Http, server: string, s: Session): Pr
   // (sleutelrotatie), "Overal afmelden" of na 30 dagen niet gebruikt. Opnieuw ontgrendelen meldt aan.
   if (r.status !== 200)
     throw new VaultXError(
-      "je bent afgemeld (nieuw master password, nieuwe sleutel voor je kluis of Overal afmelden). Ontgrendel opnieuw",
+      pt("api.youWereSignedOutNew"),
       401,
     );
   const body = json(r);

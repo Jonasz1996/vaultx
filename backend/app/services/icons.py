@@ -288,7 +288,7 @@ class IconCache:
                 extra = {"upstreams": upstreams} if upstreams else {}
                 icon = await self._fetcher(domain, allow_private, **extra)
         except Exception:  # noqa: BLE001 - een pictogram is nooit belangrijk genoeg voor een 500
-            log.debug("Pictogram voor %s ophalen faalde", domain, exc_info=True)
+            log.debug("Fetching icon for %s failed", domain, exc_info=True)
         finally:
             del self._inflight[domain]
             future.set_result(icon)

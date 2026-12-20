@@ -6,9 +6,6 @@
 import { type KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 import { type DailySettings, dailyTarget } from "./daily";
 import {
-  MONTHS,
-  WEEKDAYS,
-  WEEKDAYS_MIN,
   addMonths,
   dayKey,
   dayLabel,
@@ -16,10 +13,14 @@ import {
   dayOnly,
   daysWithNote,
   monthGrid,
+  months,
   moveDay,
   sameDay,
   sameMonth,
+  weekdays,
+  weekdaysMin,
 } from "./calendar";
+import { t } from "../i18n";
 
 export function DailyCalendar({
   id,
@@ -97,23 +98,23 @@ export function DailyCalendar({
   };
 
   return (
-    <section id={id} className="daily-cal" aria-label="Kalender met dagnotities">
+    <section id={id} className="daily-cal" aria-label={t("notesUi.dailyCalendar.calendarWithDailyNotes")}>
       <div className="daily-cal-head">
-        <button type="button" className="btn btn-ghost" aria-label="Vorige maand" onClick={() => go(addMonths(focus, -1))}>
+        <button type="button" className="btn btn-ghost" aria-label={t("notesUi.dailyCalendar.previousMonth")} onClick={() => go(addMonths(focus, -1))}>
           ‹
         </button>
         <span id={labelId} className="daily-cal-month" aria-live="polite">
-          {MONTHS[focus.getMonth()]} {focus.getFullYear()}
+          {months()[focus.getMonth()]} {focus.getFullYear()}
         </span>
-        <button type="button" className="btn btn-ghost" aria-label="Volgende maand" onClick={() => go(addMonths(focus, 1))}>
+        <button type="button" className="btn btn-ghost" aria-label={t("notesUi.dailyCalendar.nextMonth")} onClick={() => go(addMonths(focus, 1))}>
           ›
         </button>
       </div>
       <table role="grid" className="daily-cal-grid" aria-labelledby={labelId} ref={gridRef} onKeyDown={onKeyDown}>
         <thead>
           <tr>
-            {WEEKDAYS_MIN.map((d, i) => (
-              <th key={d} scope="col" abbr={WEEKDAYS[i]}>
+            {weekdaysMin().map((d, i) => (
+              <th key={d} scope="col" abbr={weekdays()[i]}>
                 {d}
               </th>
             ))}
@@ -140,7 +141,7 @@ export function DailyCalendar({
                       type="button"
                       className={cls}
                       tabIndex={sameDay(day, focus) ? 0 : -1}
-                      aria-label={dayLabel(day, has) + (key === activeKey ? ", nu open" : "")}
+                      aria-label={dayLabel(day, has) + (key === activeKey ? t("notesUi.dailyCalendar.openNow") : "")}
                       aria-current={sameDay(day, today) ? "date" : undefined}
                       onClick={() => pick(day, has)}
                     >
@@ -156,7 +157,7 @@ export function DailyCalendar({
       </table>
       {!sameMonth(focus, today) && (
         <button type="button" className="btn-link daily-cal-now" onClick={() => go(today)}>
-          Terug naar deze maand
+          {t("notesUi.dailyCalendar.backToThisMonth")}
         </button>
       )}
       {ask && (
@@ -173,14 +174,14 @@ export function DailyCalendar({
           }}
         >
           <p id={askId} className="small">
-            Nog geen dagnotitie voor {dayName(ask)}. Maken?
+            {t("notesUi.dailyCalendar.noDailyNoteYetFor")} {dayName(ask)}{t("notesUi.dailyCalendar.createIt")}
           </p>
           <div className="daily-cal-ask-actions">
             <button type="button" ref={makeRef} className="btn btn-primary small" onClick={() => answer(true)}>
-              Maken
+              {t("notesUi.dailyCalendar.create")}
             </button>
             <button type="button" className="btn small" onClick={() => answer(false)}>
-              Annuleren
+              {t("notesUi.dailyCalendar.cancel")}
             </button>
           </div>
         </div>

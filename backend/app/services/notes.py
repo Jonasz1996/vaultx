@@ -18,6 +18,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ConflictError, InvalidOperationError, NotFoundError
+from app.core.i18n import _
 from app.models import VaultAccount, VaultNote, VaultNoteFile, VaultNoteTombstone, VaultNoteVersion
 from app.repositories import (
     VaultAccountRepository,
@@ -59,19 +60,19 @@ MAX_FILE_NAME = 2048
 def check_enc_file(data: bytes) -> None:
     """Weigert alles wat geen EncArrayBuffer van type 2 is (dus ook onversleutelde bestanden)."""
     if len(data) < ENC_FILE_HEADER + 16 or data[0] != 2 or (len(data) - ENC_FILE_HEADER) % 16:
-        raise InvalidOperationError("Verwacht een versleuteld bestand (EncArrayBuffer type 2)")
+        raise InvalidOperationError(_("Expected an encrypted file (EncArrayBuffer type 2)"))
 
 
 def check_enc_name(name: str) -> None:
     if len(name) > MAX_FILE_NAME or not ENC_STRING_TYPE2.match(name):
-        raise InvalidOperationError("Verwacht een versleutelde bestandsnaam (EncString type 2)")
+        raise InvalidOperationError(_("Expected an encrypted file name (EncString type 2)"))
 
 
 class StaleNoteError(ConflictError):
     """Iemand anders (een ander tabblad of toestel) heeft de notitie intussen gewijzigd."""
 
     def __init__(self, current: VaultNote) -> None:
-        super().__init__("Deze notitie is intussen elders gewijzigd")
+        super().__init__(_("This note was changed elsewhere in the meantime"))
         self.current = current
 
 
@@ -87,13 +88,13 @@ class NotesService:
     async def _account(self, p: Principal) -> VaultAccount:
         account = await self.accounts.get(p.user.id)
         if account is None:
-            raise NotFoundError("Activeer eerst je kluis op de pagina Mijn kluis")
+            raise NotFoundError(_("Activate your vault first on the My vault page"))
         return account
 
     async def _note(self, p: Principal, note_id: UUID, *, lock: bool = False) -> VaultNote:
         note = await self.notes.owned(p.user.id, note_id, lock=lock)
         if note is None:
-            raise NotFoundError("Notitie niet gevonden")
+            raise NotFoundError(_("Note not found"))
         return note
 
     async def _record(self, p: Principal, action: str, note_id: UUID | None, **details) -> None:
@@ -112,7 +113,7 @@ class NotesService:
             await self.db.flush()
         except IntegrityError as exc:
             await self.db.rollback()
-            raise ConflictError("Er bestaat al een notitie met dat id") from exc
+            raise ConflictError(_("A note with that id already exists")) from exc
 
     async def list(self, p: Principal) -> list[VaultNote]:
         account = await self._account(p)
@@ -252,10 +253,10 @@ class NotesService:
         # Rijlock op het account: twee gelijktijdige uploads gaan samen niet over het quotum.
         account = await self.accounts.lock(p.user.id)
         if account is None:
-            raise NotFoundError("Activeer eerst je kluis op de pagina Mijn kluis")
+            raise NotFoundError(_("Activate your vault first on the My vault page"))
         if await self.files.usage(account.user_id) + len(data) > quota_bytes:
             raise InvalidOperationError(
-                "Je opslag voor bijlagen is vol; verwijder eerst ongebruikte bijlagen"
+                _("Your storage for attachments is full; delete unused attachments first")
             )
         f = self.files.add(
             VaultNoteFile(
@@ -277,14 +278,14 @@ class NotesService:
         account = await self._account(p)
         f = await self.files.owned(account.user_id, file_id, with_data=True)
         if f is None:
-            raise NotFoundError("Bijlage niet gevonden")
+            raise NotFoundError(_("Attachment not found"))
         return f
 
     async def delete_file(self, p: Principal, file_id: UUID) -> None:
         account = await self._account(p)
         f = await self.files.owned(account.user_id, file_id)
         if f is None:
-            raise NotFoundError("Bijlage niet gevonden")
+            raise NotFoundError(_("Attachment not found"))
         await self.audit.record(
             "vault.note.file.delete", p.actor, target_type="vault_note_file", target_id=f.id
         )

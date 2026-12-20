@@ -1,3 +1,4 @@
+import { t as tx } from "../i18n";
 // Excalidraw-tekeningen uit Obsidian tonen, alleen lezen (backlog 196, plugin excalidraw).
 //
 // Obsidian Excalidraw bewaart een tekening als Markdown, X.excalidraw.md: eigenschappen met
@@ -153,18 +154,18 @@ function parseScene(source: string, kind: DrawingKind): Scene | string {
   let json: string | null = source;
   if (kind === "md") {
     const found = sceneSource(source);
-    if (!found) return "geen tekening gevonden (de sectie Drawing ontbreekt)";
-    if (found.json === null) return "de gecomprimeerde tekening is beschadigd";
+    if (!found) return tx("notesUi.excalidraw.noDrawingFoundTheDrawing");
+    if (found.json === null) return tx("notesUi.excalidraw.theCompressedDrawingIsDamaged");
     json = found.json;
   }
   let data: unknown;
   try {
     data = JSON.parse(json.slice(0, json.lastIndexOf("}") + 1));
   } catch {
-    return "de tekening is geen geldige JSON";
+    return tx("notesUi.excalidraw.theDrawingIsNotValid");
   }
   if (!data || typeof data !== "object" || !Array.isArray((data as { elements?: unknown }).elements))
-    return "dit is geen Excalidraw-tekening";
+    return tx("notesUi.excalidraw.thisIsNotAnExcalidraw");
   const d = data as { elements: unknown[]; appState?: { viewBackgroundColor?: unknown }; files?: unknown };
   const files = d.files && typeof d.files === "object" && !Array.isArray(d.files) ? (d.files as Record<string, unknown>) : {};
   return { elements: d.elements, background: color(d.appState?.viewBackgroundColor, "#ffffff"), files };
@@ -533,10 +534,10 @@ function draw(scene: Scene, images: ReadonlyMap<string, string>): DrawingResult 
     if (svg) cv.parts.push(svg);
   }
   const notices: string[] = [];
-  if (live.length > MAX_ELEMENTS) notices.push(`enkel de eerste ${MAX_ELEMENTS} van ${live.length} elementen`);
-  if (cv.missingImages) notices.push(`${plural(cv.missingImages, "afbeelding", "afbeeldingen")} niet gevonden`);
-  if (cv.embeds) notices.push(`${plural(cv.embeds, "ingesloten webpagina", "ingesloten webpagina's")} niet getoond`);
-  if (cv.unknown) notices.push(`${plural(cv.unknown, "onbekend element", "onbekende elementen")} overgeslagen`);
+  if (live.length > MAX_ELEMENTS) notices.push(tx("notesUi.excalidraw.onlyTheFirstMaxElements", { MAX_ELEMENTS, liveCount: live.length }));
+  if (cv.missingImages) notices.push(tx("notesUi.excalidraw.vNotFound", { v: plural(cv.missingImages, tx("notesUi.excalidraw.image"), tx("notesUi.excalidraw.images")) }));
+  if (cv.embeds) notices.push(tx("notesUi.excalidraw.vNotShown", { v: plural(cv.embeds, tx("notesUi.excalidraw.embeddedWebPage"), tx("notesUi.excalidraw.embeddedWebPages")) }));
+  if (cv.unknown) notices.push(tx("notesUi.excalidraw.vSkipped", { v: plural(cv.unknown, tx("notesUi.excalidraw.unknownElement"), tx("notesUi.excalidraw.unknownElements")) }));
   const texts = cv.texts
     .sort((a, b) => Math.round(a.y / 10) - Math.round(b.y / 10) || a.x - b.x)
     .slice(0, MAX_TEXTS)
@@ -568,7 +569,7 @@ const CACHE_MAX_CHARS = 2 * 1024 * 1024;
  * bestands-id de data:-URL van een afbeelding uit "## Embedded Files" (enkel wat al ontsleuteld is).
  */
 export function renderDrawing(source: string, kind: DrawingKind, images: ReadonlyMap<string, string> = new Map()): DrawingResult {
-  if (source.length > MAX_SOURCE_CHARS) return { url: null, width: 0, height: 0, texts: [], notices: [], error: "de tekening is te groot om te tonen" };
+  if (source.length > MAX_SOURCE_CHARS) return { url: null, width: 0, height: 0, texts: [], notices: [], error: tx("notesUi.excalidraw.theDrawingIsTooBig") };
   const key = `${kind}\u0000${[...images.keys()].sort().join(",")}\u0000${source}`;
   const hit = cache.get(key);
   if (hit) {

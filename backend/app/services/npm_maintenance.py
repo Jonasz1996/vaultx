@@ -43,6 +43,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from app.core.i18n import N_, _
 from app.services.npm_protect import Check, serves_vaultx
 
 LABEL = "onderhoud"
@@ -50,7 +51,7 @@ BLOCK_RE = re.compile(
     rf"^[ \t]*# >>> vaultx:{LABEL}[^\n]*\n.*?^[ \t]*# <<< vaultx:{LABEL}[ \t]*\n?", re.M | re.S
 )
 # Hoe lang ongeveer (Retry-After, in seconden): de keuzes in de webinterface.
-RETRY_AFTER = {900: "15 minuten", 3600: "1 uur", 14400: "4 uur", 86400: "1 dag"}
+RETRY_AFTER = {900: N_("15 minutes"), 3600: N_("1 hour"), 14400: N_("4 hours"), 86400: N_("1 day")}
 MAX_TITLE = 120
 MAX_TEXT = 2000
 LANGS = re.compile(r"^[a-z]{2}$")
@@ -242,8 +243,8 @@ def maintenance_block(
     title: str, text: str, retry_after: int, lan_pattern: str | None = None, lang: str = "en"
 ) -> str:
     lines = [
-        f"# >>> vaultx:{LABEL} (onderhoudspagina; Retry-After {retry_after}"
-        + ("; LAN mag erdoor)" if lan_pattern else ")"),
+        f"# >>> vaultx:{LABEL} (maintenance page; Retry-After {retry_after}"
+        + ("; LAN allowed through)" if lan_pattern else ")"),
         "set $vaultx_onderhoud 1;",
         'if ($uri ~ "^/\\.well-known/acme-challenge/") {',
         "    set $vaultx_onderhoud 0;",
@@ -311,42 +312,51 @@ def plan_maintenance(
     if serves_vaultx(host, own):
         plan.block(
             "vaultx_self",
-            "Dit is VaultX zelf. Met een onderhoudspagina ervoor werken de Bitwarden-extensie, de apps en de "
-            "webkluis niet meer, en kan je ze hier ook niet meer weghalen. Onderhoud aan VaultX doe je via "
-            "ClusterForge of op de nodes.",
+            _(
+                "This is VaultX itself. With a maintenance page in front of it, the Bitwarden "
+                "extension, the apps and the web vault stop working, and you could no longer remove "
+                "the page from here. Do maintenance on VaultX through ClusterForge or on the nodes."
+            ),
         )
         return plan
     current = read_state(host)
     cfg = host.get("advanced_config") or ""
     if not enabled:
         if not current.active:
-            plan.block("not_in_maintenance", "Deze host heeft geen onderhoudspagina van VaultX.")
+            plan.block("not_in_maintenance", _("This host has no VaultX maintenance page."))
             return plan
         plan.data = {"advanced_config": _strip(cfg)}
-        plan.steps.append("NPM: de onderhoudspagina weghalen uit Advanced; bezoekers zien de app weer.")
+        plan.steps.append(_("NPM: remove the maintenance page from Advanced; visitors see the app again."))
         return plan
 
     title, text = title.strip(), text.strip()
     if not title or len(title) > MAX_TITLE:
-        plan.block("title_invalid", f"Geef een titel van hoogstens {MAX_TITLE} tekens.")
+        plan.block("title_invalid", _("Give a title of at most {MAX_TITLE} characters.", MAX_TITLE=MAX_TITLE))
     if len(text) > MAX_TEXT:
-        plan.block("text_too_long", f"De tekst mag hoogstens {MAX_TEXT} tekens hebben.")
+        plan.block("text_too_long", _("The text may have at most {MAX_TEXT} characters.", MAX_TEXT=MAX_TEXT))
     if retry_after not in RETRY_AFTER:
-        plan.block("retry_after_invalid", "Kies 15 minuten, 1 uur, 4 uur of 1 dag.")
+        plan.block("retry_after_invalid", _("Choose 15 minutes, 1 hour, 4 hours or 1 day."))
     pattern = None
     if lan:
         pattern, skipped = lan_regex(lan_networks or [])
         if pattern is None:
             plan.block(
                 "no_lan",
-                "VaultX kent geen LAN-netwerk dat nginx hier kan herkennen (VAULTX_LAN_NETWORKS). Zet "
-                "het vinkje voor je LAN uit, of vul de netwerken aan.",
+                _(
+                    "VaultX knows no LAN network nginx can recognize here (VAULTX_LAN_NETWORKS). "
+                    "Untick the box for your LAN, or add the networks."
+                ),
             )
         elif skipped:
             plan.warn(
                 "lan_skipped",
-                "Deze netwerken uit VAULTX_LAN_NETWORKS kan nginx hier niet herkennen: "
-                f"{', '.join(skipped)}. Wie van daar komt, ziet ook de onderhoudspagina.",
+                _(
+                    (
+                        "nginx can't recognize these networks from VAULTX_LAN_NETWORKS here: {value}. "
+                        "Whoever comes from there sees the maintenance page too."
+                    ),
+                    value=", ".join(skipped),
+                ),
             )
     if plan.blocked:
         return plan
@@ -354,22 +364,32 @@ def plan_maintenance(
     block = maintenance_block(title, text, retry_after, pattern, lang)
     plan.data = {"advanced_config": _append(_strip(cfg), block)}
     plan.expect_page = pattern is None
-    duration = RETRY_AFTER[retry_after]
+    duration = _(RETRY_AFTER[retry_after])
     if current.active:
-        plan.steps.append(f"NPM: de onderhoudspagina in Advanced bijwerken (Retry-After: {duration}).")
+        plan.steps.append(
+            _("NPM: update the maintenance page in Advanced (Retry-After: {duration}).", duration=duration)
+        )
     else:
         plan.steps.append(
-            f"NPM: in Advanced een onderhoudspagina zetten: elke bezoeker krijgt 503 met je titel en tekst "
-            f"(Retry-After: {duration})."
+            _(
+                (
+                    "NPM: put a maintenance page in Advanced: every visitor gets 503 with your title and "
+                    "text (Retry-After: {duration})."
+                ),
+                duration=duration,
+            )
         )
     if pattern:
         plan.steps.append(
-            "Je LAN gaat er wel door naar de app (de netwerken uit VAULTX_LAN_NETWORKS). VaultX staat zelf "
-            "op je LAN en kan de pagina dus niet van buitenaf controleren: kijk ze na met je gsm zonder wifi."
+            _(
+                "Your LAN does get through to the app (the networks from VAULTX_LAN_NETWORKS). VaultX "
+                "itself is on your LAN and so can't check the page from outside: check it with your "
+                "phone without wifi."
+            )
         )
-    plan.steps.append("Let's Encrypt kan het certificaat blijven vernieuwen (/.well-known/acme-challenge/).")
+    plan.steps.append(_("Let's Encrypt can keep renewing the certificate (/.well-known/acme-challenge/)."))
     if host.get("enabled") is False:
         plan.warn(
-            "host_disabled", "De host staat uit in NPM: de onderhoudspagina werkt pas als je hem aanzet."
+            "host_disabled", _("The host is off in NPM: the maintenance page only works once you turn it on.")
         )
     return plan

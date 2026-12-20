@@ -5,6 +5,7 @@
 // node:crypto. Getest met de vectoren van OpenBSD en van Python bcrypt.kdf (bcryptPbkdf.test.ts).
 
 import { createHash } from "node:crypto";
+import { pt } from "./texts";
 
 // De beginstand van Blowfish: de hexadecimale cijfers van pi na de komma (P: 18 woorden, dan de
 // vier S-boxen van 256 woorden). Berekend met de formule van Machin en nagekeken op de bekende
@@ -200,7 +201,7 @@ function bcryptHash(sha2pass: Uint8Array, sha2salt: Uint8Array): Uint8Array {
 /** bcrypt_pbkdf(wachtzin, salt, rounds) -> keylen bytes, zoals OpenSSH. */
 export function bcryptPbkdf(pass: Uint8Array, salt: Uint8Array, keylen: number, rounds: number): Uint8Array {
   if (rounds < 1 || !pass.length || !salt.length || keylen < 1 || keylen > 32 * 32 || salt.length > 1 << 20) {
-    throw new RangeError("bcrypt_pbkdf: ongeldige parameters");
+    throw new RangeError(pt("bcryptPbkdf.bcryptPbkdfInvalidParameters"));
   }
   const key = new Uint8Array(keylen);
   const stride = Math.ceil(keylen / 32);

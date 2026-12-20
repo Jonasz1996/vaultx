@@ -1,5 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { archiveNote } from "./archive";
+import { setLocale } from "../i18n";
+
+// These tests check the Dutch texts.
+beforeAll(() => setLocale("nl"));
+afterAll(() => setLocale("en"));
 
 describe("archiveNote (backlog 205)", () => {
   it("zegt niets zonder wachtrij of fout", () => {

@@ -21,6 +21,8 @@ from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlsplit
 
+from app.core.i18n import _
+
 log = logging.getLogger(__name__)
 
 MAX_BODY = 64 * 1024
@@ -67,7 +69,7 @@ def _blocked(value: Any) -> str:
     """Enkel schema en host van de geblokkeerde bron; een sleutelwoord blijft zoals het is."""
     raw = _short(value, 2048).strip()
     if not raw:
-        return "(leeg)"
+        return _("(empty)")
     if raw.lower() in KEYWORDS:
         return raw.lower()
     parts = urlsplit(raw)
@@ -84,7 +86,7 @@ def _document(value: Any) -> str:
     """Pad van de pagina, zonder query of fragment (daar kan een token of Send-sleutel in staan)."""
     raw = _short(value, 2048).strip()
     if not raw:
-        return "(onbekend)"
+        return _("(unknown)")
     path = urlsplit(raw).path or "/"
     return path[:160]
 
@@ -92,7 +94,7 @@ def _document(value: Any) -> str:
 def _directive(value: Any) -> str:
     raw = _short(value, 200).strip()
     # "script-src-elem 'self'" (oude browsers zetten de hele regel in violated-directive)
-    return (raw.split(" ", 1)[0] or "(onbekend)")[:60]
+    return (raw.split(" ", 1)[0] or _("(unknown)"))[:60]
 
 
 def _from_legacy(report: dict[str, Any]) -> CspViolation:

@@ -9,6 +9,7 @@ import { formatDate } from "../format";
 import { EXPIRY_FIELD, useExpiryMarksSync } from "../vault/expiry";
 import { useWebVault } from "../vault/webSession";
 import { loadWebVault, SYNC_KEY } from "./VaultItems";
+import { locale, t } from "../i18n";
 
 export interface ExpiryRow {
   key: string;
@@ -38,28 +39,27 @@ export interface ExpiryOverview {
 const KEY = ["verloop"];
 
 const STATUS: Record<ExpiryRow["status"], { label: string; tone: "bad" | "warn" | "info" | "good" | "neutral" }> = {
-  verlopen: { label: "verlopen", tone: "bad" },
-  dringend: { label: "binnen 7 dagen", tone: "warn" },
-  binnenkort: { label: "binnen 30 dagen", tone: "info" },
-  ok: { label: "in orde", tone: "good" },
-  nooit: { label: "verloopt niet", tone: "neutral" },
+  verlopen: { get label() { return t("ui.verloop.expired"); }, tone: "bad" },
+  dringend: { get label() { return t("ui.verloop.within7Days"); }, tone: "warn" },
+  binnenkort: { get label() { return t("ui.verloop.within30Days"); }, tone: "info" },
+  ok: { get label() { return t("ui.verloop.fine"); }, tone: "good" },
+  nooit: { get label() { return t("ui.verloop.doesnTExpire"); }, tone: "neutral" },
 };
 
-const dateOnly = new Intl.DateTimeFormat("nl-BE", { dateStyle: "medium" });
 
 function when(row: ExpiryRow): string {
   if (!row.expires_at || row.days_left === null) return "—";
-  const day = dateOnly.format(new Date(row.expires_at));
-  if (row.days_left <= 0) return `${day} (${row.kind === "noodtoegang" ? "open" : "verlopen"})`;
-  return `${day} (nog ${row.days_left} dag${row.days_left === 1 ? "" : "en"})`;
+  const day = new Intl.DateTimeFormat(locale() === "nl" ? "nl-BE" : locale(), { dateStyle: "medium" }).format(new Date(row.expires_at));
+  if (row.days_left <= 0) return `${day} (${row.kind === "noodtoegang" ? t("ui.verloop.open") : t("ui.verloop.expired")})`;
+  return `${day} (${t("ui.verloop.daysLeft", { count: row.days_left })})`;
 }
 
 /** Noodtoegang verloopt niet maar gaat open: andere woorden bij dezelfde kleuren. */
 function statusOf(row: ExpiryRow): { label: string; tone: "bad" | "warn" | "info" | "good" | "neutral" } {
   const st = STATUS[row.status];
   if (row.kind !== "noodtoegang") return st;
-  if (row.status === "verlopen") return { ...st, label: "open" };
-  return { ...st, label: row.status === "dringend" || row.status === "binnenkort" ? "gaat open" : "wacht" };
+  if (row.status === "verlopen") return { ...st, label: t("ui.verloop.open") };
+  return { ...st, label: row.status === "dringend" || row.status === "binnenkort" ? t("ui.verloop.opens") : t("ui.verloop.waiting") };
 }
 
 export function VerloopPage() {
@@ -82,15 +82,15 @@ export function VerloopPage() {
   return (
     <>
       <PageHeader
-        title="Verloopoverzicht"
-        subtitle="Alles wat verloopt: certificaten, het Authentik-token van VaultX, API-sleutels en kluisitems met een vervaldatum. Herinneringen gaan 30, 7 en 1 dag vooraf via ntfy, en als het vernieuwd is volgt Opgelost. Certificaten zijn infra: die meldt ClusterForge."
+        title={t("ui.verloop.expiryOverview")}
+        subtitle={t("ui.verloop.everythingThatExpiresCertificatesVaultx")}
         actions={
           <button
             className="btn"
             disabled={data.isFetching}
             onClick={() => void qc.fetchQuery({ queryKey: KEY, queryFn: () => api.get<ExpiryOverview>("/api/v1/verloop", { vernieuwen: true }) })}
           >
-            {data.isFetching ? "Controleren…" : "Opnieuw controleren"}
+            {data.isFetching ? t("ui.verloop.checking") : t("ui.verloop.checkAgain")}
           </button>
         }
       />
@@ -98,7 +98,7 @@ export function VerloopPage() {
       <ErrorBox error={data.error} />
       {d && d.errors.length > 0 && (
         <div className="warn-box small">
-          Niet alles was te lezen:
+          {t("ui.verloop.notEverythingCouldBeRead")}
           <ul>
             {d.errors.map((e) => (
               <li key={e}>{e}</li>
@@ -108,38 +108,34 @@ export function VerloopPage() {
       )}
       {d && d.is_admin && !d.reminders && (
         <div className="info-box small">
-          Herinneringen gaan via ntfy, en dat staat nog niet aan. Stel het in bij{" "}
-          <Link to="/instellingen/integraties">Integraties &gt; Meldingen (ntfy)</Link>.
+          {t("ui.verloop.remindersGoThroughNtfyAnd")}{" "}
+          <Link to="/instellingen/integraties">{t("ui.verloop.integrationsNotificationsNtfy")}</Link>.
         </div>
       )}
       {d && !d.is_admin && (
         <p className="small muted">
-          Je ziet je eigen API-sleutels en kluisitems. Herinneringen via ntfy gaan enkel naar de beheerder van deze
-          VaultX, dus over zijn eigen dingen.
+          {t("ui.verloop.youSeeYourOwnApi")}
         </p>
       )}
       {!key && (
         <div className="info-box small">
-          Kluisitems: ontgrendel je kluis op <Link to="/vault">Mijn kluis</Link> om hun namen te zien en nieuwe
-          vervaldata door te geven. Een vervaldatum zet je met het eigen veld <code>{EXPIRY_FIELD}</code> (bv.
-          2027-03-31 of 31/03/2027) of als vervaldatum van een kaart. VaultX krijgt enkel het id van het item en de
-          datum, nooit de naam of inhoud.
+          {t("ui.verloop.vaultItemsUnlockYourVault")} <Link to="/vault">{t("ui.verloop.myVault")}</Link> {t("ui.verloop.toSeeTheirNamesAnd")} <code>{EXPIRY_FIELD}</code> {t("ui.verloop.eG20270331")}
         </div>
       )}
       {d && (
-        <Card title={`Alles (${rows.length})${soon > 0 ? `, waarvan ${soon} binnen 7 dagen of verlopen` : ""}`}>
+        <Card title={t("ui.verloop.everythingRowscountWord", { rowsCount: rows.length, word: soon > 0 ? t("ui.verloop.ofWhichSoonWithin7", { soon }) : "" })}>
           {rows.length === 0 ? (
-            <Empty>Niets dat verloopt.</Empty>
+            <Empty>{t("ui.verloop.nothingThatExpires")}</Empty>
           ) : (
             <table>
               <thead>
                 <tr>
-                  <th>Verloopt</th>
-                  <th>Wat</th>
+                  <th>{t("ui.verloop.expires")}</th>
+                  <th>{t("ui.verloop.what")}</th>
                   <th>Status</th>
-                  <th>Uitleg</th>
+                  <th>{t("ui.verloop.explanation")}</th>
                   <th>
-                    <span className="sr-only">Acties</span>
+                    <span className="sr-only">{t("ui.verloop.actions")}</span>
                   </th>
                 </tr>
               </thead>
@@ -148,7 +144,7 @@ export function VerloopPage() {
                   const st = statusOf(r);
                   const name =
                     r.kind === "kluisitem"
-                      ? (r.cipher_id && names?.get(r.cipher_id)) || "(kluis vergrendeld)"
+                      ? (r.cipher_id && names?.get(r.cipher_id)) || t("ui.verloop.vaultLocked")
                       : r.name;
                   return (
                     <tr key={r.key}>
@@ -157,27 +153,27 @@ export function VerloopPage() {
                         <div>{r.label}</div>
                         {name && <div className="small">{name}</div>}
                         {r.kind === "kluisitem" && (
-                          <div className="small muted">{r.source === "kaart" ? "vervaldatum van de kaart" : EXPIRY_FIELD}</div>
+                          <div className="small muted">{r.source === "kaart" ? t("ui.verloop.expiryDateOfTheCard") : EXPIRY_FIELD}</div>
                         )}
                       </td>
                       <td>
                         <Badge tone={st.tone}>{st.label}</Badge>
                         {!r.reminders && r.expires_at && (
                           <div className="small muted">
-                            {r.reminders_by === "clusterforge" ? "meldt ClusterForge" : "geen herinneringen"}
+                            {r.reminders_by === "clusterforge" ? t("ui.verloop.reportedByClusterforge") : t("ui.verloop.noReminders")}
                           </div>
                         )}
                       </td>
-                      <td className="small">{r.kind === "kluisitem" ? "Een item in je kluis." : r.detail}</td>
+                      <td className="small">{r.kind === "kluisitem" ? t("ui.verloop.anItemInYourVault") : r.detail}</td>
                       <td>
                         {r.link !== "/verloop" && (
                           <Link className="btn btn-ghost" to={r.link}>
-                            Openen
+                            {t("ui.verloop.open")}
                           </Link>
                         )}
                         {r.kind === "kluisitem" && (
                           <Link className="btn btn-ghost" to="/vault">
-                            Mijn kluis
+                            {t("ui.verloop.myVault")}
                           </Link>
                         )}
                       </td>
@@ -190,7 +186,7 @@ export function VerloopPage() {
         </Card>
       )}
       {d?.vault_marks_updated_at && (
-        <p className="small muted">Vervaldata van je kluisitems laatst doorgegeven: {formatDate(d.vault_marks_updated_at)}.</p>
+        <p className="small muted">{t("ui.verloop.expiryDatesOfYourVault")} {formatDate(d.vault_marks_updated_at)}.</p>
       )}
     </>
   );

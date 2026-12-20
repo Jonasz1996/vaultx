@@ -222,6 +222,10 @@
       "name": "Leeslijst in Links",
       "description": "Links op Later lezen zetten, zoals Pocket en Wallabag: Leeslijst in de zijbalk van Links toont wat je nog niet las (wat je het laatst erop zette eerst), en Gelezen wat je al las. Een link is ook vanzelf gelezen als je zijn leesbare kopie tot het einde leest. Ook in Selecteren, bij Link toevoegen en in Exporteren. Alles blijft in VaultX. Uit = geen leeslijst (wat erop staat, blijft bewaard)."
     },
+    "links-bladwijzerbalk": {
+      "name": "Bladwijzerbalk in Links",
+      "description": "VaultX Invuller houdt de bladwijzerbalk van je browser gelijk met een collectie in Links, in beide richtingen: een map op de balk is een subcollectie, een bladwijzer een link, in dezelfde volgorde. Wat je op de balk toevoegt, hernoemt, verplaatst of verwijdert, staat binnen een minuut in Links, en wat je in Links aanpast, staat bij de volgende ronde op de balk van elke browser. Tags, leesbare kopieën en markeringen blijven bij een link. Per browser aan te zetten in het venster van de extensie. Anders dan het VaultX-profiel is de balk niet end-to-end versleuteld: zoals de rest van Links kan de server de adressen lezen."
+    },
     "links-samenwerken": {
       "name": "Collecties delen met mensen in Links",
       "description": "Een collectie delen met een gebruiker of een team van je organisatie, met Bekijken of Bewerken, zoals de leden van een collectie in Linkwarden. Het geldt ook voor de subcollecties. Wie een collectie gedeeld kreeg, ziet ze onder Gedeeld met mij in de zijbalk van Links; met Bewerken kan die er links toevoegen, wijzigen en verwijderen. Enkel de eigenaar wijzigt of verwijdert de collectie en deelt verder. Je leeslijst, vastgezette links en markeringen blijven van jou. Uit = wat gedeeld werd, ziet niemand nog (de leden blijven bewaard)."
@@ -260,6 +264,10 @@
     "over-updates": {
       "name": "Over & updates",
       "description": "Menu Over & updates (enkel instantiebeheerders): versie, commit en builddatum, de releases op GitHub met hun release-notes (enkel na Controleren), de documentatie en de knoppen Sponsor on GitHub en Buy me a coffee (alles instelbaar). Zonder ClusterForge ook Nu bijwerken: back-up, update, healthcheck en automatisch terug als het misgaat (deploy/debian/selfupdate.sh). Met ClusterForge: Beheerd door ClusterForge, geen knop."
+    },
+    "crashrapporten": {
+      "name": "Crashrapporten",
+      "description": "Fouten die VaultX niet opving, in de server (een 500 in de API) en in de browser, op Over & updates: hoe vaak, waar en de stack, om te exporteren of als bug op GitHub te melden. Geen request-bodies, cookies, headers of querystrings; tekst die op een e-mailadres, token of sleutel lijkt, gaat weg voor hij bewaard wordt. Hoogstens 500 rapporten. Uit: niets wordt bijgehouden."
     },
     "dashboard-api": {
       "name": "Dashboard-API",

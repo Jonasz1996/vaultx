@@ -103,7 +103,7 @@ class UserDetail(UserOut):
     password_changed_at: datetime | None = None
     locked_until: datetime | None = None
     memberships: list[MembershipBrief] = []
-    linked_identities: int = Field(0, description="Gekoppelde Authentik-identiteiten (naast de eigen)")
+    linked_identities: int = Field(0, description="Linked Authentik identities (besides your own)")
 
 
 class SessionOut(ORMModel):
@@ -146,7 +146,7 @@ class LoginKeyRemove(BaseModel):
     password: str = Field(min_length=1, max_length=1024)
     security_key: dict[str, Any] | None = None
     recovery_code: str | None = Field(default=None, max_length=64)
-    code: str | None = Field(default=None, max_length=16, description="Code uit de authenticator-app")
+    code: str | None = Field(default=None, max_length=16, description="Code from the authenticator app")
 
 
 class LoginTotpStarted(BaseModel):

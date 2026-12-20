@@ -30,35 +30,14 @@ import {
 } from "./nodefs";
 import { ask, cleanServer, deviceType, nodeHttp, readMasterPassword, say, warnPlainHttp } from "./nodecli";
 import { latestRelease, updateNotice, versionReport } from "./updatecheck";
+import { pt } from "./texts";
 
 export { cleanServer };
 
 export const VERSION = manifest.version;
 
-const HELP = `vaultx-notes ${VERSION}: een map met Markdown-notities (die Obsidian rechtstreeks opent)
-end-to-end versleuteld gelijk houden met de notities in VaultX, zonder Obsidian-plugin.
-
-Gebruik:
-  node vaultx-notes.mjs sync <map> [opties]   synchroniseren (één keer, of blijven lopen met --watch)
-  node vaultx-notes.mjs logout <map>          vergeten wat dit toestel over die map onthoudt
-
-Opties:
-  --server <url>          VaultX-server (de eerste keer; daarna onthouden per map)
-  --email <adres>         je e-mailadres in VaultX (idem)
-  --watch                 blijven lopen: na een wijziging (10 s stilte) en elke --interval minuten
-  --interval <minuten>    standaard 5
-  --config, --no-config   ook .obsidian (instellingen, thema's, plugins) synchroniseren; standaard niet
-  --passwordenv <naam>    master password uit deze omgevingsvariabele (voor een timer)
-  --passwordfile <pad>    master password uit dit bestand
-  --max-mb <n>            grootste bijlage in MB, standaard 25
-  -h, --help              deze uitleg
-  -v, --version           versie (met --server ook of je VaultX een nieuwere heeft)
-
-Wat er gebeurt: .md en .canvas worden VaultX-notities (titel = bestandsnaam, map = pad), andere
-bestanden bijlagen. Een conflict wordt een kopie "<naam> (conflict <datum>).md"; verwijderen gaat
-naar .trash/ in de map. De map zelf is niet versleuteld: gebruik schijfversleuteling. Heeft je
-VaultX een nieuwere vaultx-notes, dan zegt het dat na het synchroniseren (met de sha256).
-Uitleg: docs/obsidian.md in de repo van VaultX.`;
+/** The --help text, in the chosen language. */
+const help = () => pt("cli.help", { version: VERSION });
 
 export interface CliOptions {
   command: "sync" | "logout" | "help" | "version";
@@ -92,13 +71,13 @@ export function parseCli(argv: string[]): CliOptions {
   try {
     parsed = parseArgs({ args: argv, allowPositionals: true, options: OPTIONS });
   } catch (err) {
-    throw new VaultXError(`Fout gebruik: ${err instanceof Error ? err.message : String(err)} (zie --help)`);
+    throw new VaultXError(pt("cli.wrongUseVSeeHelp", { v: err instanceof Error ? err.message : String(err) }));
   }
   const { values, positionals } = parsed;
   const number = (raw: string | undefined, fallback: number, name: string) => {
     if (raw === undefined) return fallback;
     const n = Number(raw);
-    if (!Number.isFinite(n) || n <= 0) throw new VaultXError(`--${name} moet een getal groter dan 0 zijn`);
+    if (!Number.isFinite(n) || n <= 0) throw new VaultXError(pt("cli.nameMustBeANumber", { name }));
     return n;
   };
   const base = {
@@ -115,9 +94,9 @@ export function parseCli(argv: string[]): CliOptions {
   if (values.version) return { ...base, command: "version" };
   const [command, folder, ...rest] = positionals;
   if (!command) return { ...base, command: "help" };
-  if (command !== "sync" && command !== "logout") throw new VaultXError(`Onbekend commando: ${command} (zie --help)`);
-  if (!folder) throw new VaultXError(`Geef de map: vaultx-notes ${command} <map>`);
-  if (rest.length) throw new VaultXError(`Te veel argumenten: ${rest.join(" ")}`);
+  if (command !== "sync" && command !== "logout") throw new VaultXError(pt("cli.unknownCommandCommandSeeHelp", { command }));
+  if (!folder) throw new VaultXError(pt("cli.giveTheFolderVaultxNotes", { command }));
+  if (rest.length) throw new VaultXError(pt("cli.tooManyArgumentsV", { v: rest.join(" ") }));
   return { ...base, command, folder };
 }
 
@@ -135,10 +114,10 @@ async function unlock(cfg: FolderConfig, o: CliOptions): Promise<Session> {
     if (!(err instanceof NeedsTwoFactor)) throw err;
     if (!process.stdin.isTTY) {
       throw new VaultXError(
-        "Je kluis vraagt een code van je authenticator-app. Synchroniseer één keer in een terminal; daarna onthoudt VaultX dit toestel 30 dagen.",
+        pt("cli.yourVaultAsksForA"),
       );
     }
-    const code = (await ask("Code uit je authenticator-app: ")).trim();
+    const code = (await ask(pt("cli.codeFromYourAuthenticatorApp"))).trim();
     return login(http, cfg.server, cfg.email, password, credentials, name, deviceType(), code);
   }
 }
@@ -151,7 +130,7 @@ async function folderOf(raw: string, create: boolean): Promise<string> {
   try {
     return await realpath(abs);
   } catch {
-    throw new VaultXError(`Map bestaat niet: ${abs}`);
+    throw new VaultXError(pt("cli.folderDoesNotExistAbs", { abs }));
   }
 }
 
@@ -161,8 +140,8 @@ async function runSync(o: CliOptions): Promise<void> {
   if (o.server) cfg.server = cleanServer(o.server);
   if (o.email) cfg.email = o.email.trim();
   if (o.config !== undefined) cfg.syncConfig = o.config;
-  if (!cfg.server) cfg.server = cleanServer(await ask("VaultX-server (bv. https://vaultx.example.com): "));
-  if (!cfg.email) cfg.email = (await ask("E-mailadres in VaultX: ")).trim();
+  if (!cfg.server) cfg.server = cleanServer(await ask(pt("cli.vaultxServerEGHttps")));
+  if (!cfg.email) cfg.email = (await ask(pt("cli.emailAddressInVaultx"))).trim();
   warnPlainHttp(cfg.server);
 
   const release = await lockFolder(folder);
@@ -191,7 +170,7 @@ async function syncFolder(folder: string, cfg: FolderConfig, o: CliOptions, rele
   );
   // Backlog 126: tonen dat de sync wacht op de limiet van VaultX, in plaats van stil te staan.
   remote.onWait = (seconds, attempt) =>
-    say(`VaultX: te veel aanvragen van dit toestel, ${seconds} s wachten (poging ${attempt} van ${RATE_RETRIES})…`);
+    say(pt("cli.vaultxTooManyRequestsFrom", { seconds, attempt, RATE_RETRIES }));
   const opt: SyncOptions = {
     syncConfig: cfg.syncConfig,
     maxFileBytes: Math.round(o.maxMb * 1024 * 1024),
@@ -221,11 +200,11 @@ async function syncFolder(folder: string, cfg: FolderConfig, o: CliOptions, rele
     cfg.state = state;
     cfg.lastSync = new Date().toISOString();
     await saveConfig(cfg);
-    for (const [from, to] of moved.renamed) say(`Hernoemd: ${from} -> ${to}`);
-    for (const c of report.conflicts) say(`Conflict: jouw versie staat in "${c}"`);
-    if (report.skipped.length) say(`Te groot, niet gesynchroniseerd: ${report.skipped.join(", ")}`);
+    for (const [from, to] of moved.renamed) say(pt("cli.renamed", { from, to }));
+    for (const c of report.conflicts) say(pt("cli.conflictYourVersionIsIn", { c }));
+    if (report.skipped.length) say(pt("cli.tooLargeNotSyncedV", { v: report.skipped.join(", ") }));
     const removed = report.deletedLocal + report.deletedRemote;
-    say(`VaultX: ${report.pulled} binnen, ${report.pushed} verstuurd, ${removed} verwijderd (${folder})`);
+    say(pt("cli.vaultxPulledInPushedSent", { pulled: report.pulled, pushed: report.pushed, removed, folder }));
   };
 
   if (!o.watch) {
@@ -281,9 +260,9 @@ async function syncFolder(folder: string, cfg: FolderConfig, o: CliOptions, rele
       soon();
     });
   } catch {
-    say(`Bestanden volgen lukt niet op dit systeem: synchroniseren elke ${o.interval} minuten.`);
+    say(pt("cli.watchingFilesDoesNotWork", { interval: o.interval }));
   }
-  say(`Blijft lopen (elke ${o.interval} minuten en na een wijziging). Stoppen: Ctrl+C.`);
+  say(pt("cli.keepsRunningEveryIntervalMinutes", { interval: o.interval }));
   return true;
 }
 
@@ -292,9 +271,9 @@ async function runLogout(o: CliOptions): Promise<void> {
   const gone = await forgetConfig(folder);
   say(
     gone
-      ? `Vergeten: server, e-mailadres en syncstand van ${folder} (${configPath(folder)}). ` +
-          "Meld het toestel ook af in VaultX: Notities > ⋯ > Obsidian (VaultX Sync)… > Je toestellen."
-      : `Niets onthouden voor ${folder} (configmap: ${configHome()}).`,
+      ? pt("cli.forgottenServerEmailAddressAnd", { folder, configPath: configPath(folder) }) +
+          pt("cli.alsoSignTheDeviceOut")
+      : pt("cli.nothingRememberedForFolderConfig", { folder, configHome: configHome() }),
   );
 }
 
@@ -307,7 +286,7 @@ export async function main(argv: string[]): Promise<number> {
     return 2;
   }
   if (o.command === "help") {
-    say(HELP);
+    say(help());
     return 0;
   }
   if (o.command === "version") {

@@ -24,17 +24,17 @@ class MaintenanceDuration(BaseModel):
 
 
 class MaintenanceState(BaseModel):
-    active: bool = Field(description="De host toont nu de onderhoudspagina van VaultX")
+    active: bool = Field(description="The host now shows the VaultX maintenance page")
     title: str | None = None
     text: str | None = None
-    retry_after: int | None = Field(None, description="Retry-After in seconden")
-    lan: bool = Field(description="Je LAN gaat erdoor naar de app")
+    retry_after: int | None = Field(None, description="Retry-After in seconds")
+    lan: bool = Field(description="Your LAN gets through to the app")
     lang: str | None = None
-    vaultx_self: bool = Field(description="Dit is VaultX zelf: geen onderhoudspagina mogelijk")
+    vaultx_self: bool = Field(description="This is VaultX itself: no maintenance page possible")
     durations: list[MaintenanceDuration]
     lan_networks: list[str] = Field(description="VAULTX_LAN_NETWORKS")
-    lan_possible: bool = Field(description="nginx kan minstens één van die netwerken herkennen")
-    lan_skipped: list[str] = Field(description="Netwerken die nginx op serverniveau niet kan herkennen")
+    lan_possible: bool = Field(description="nginx can recognize at least one of those networks")
+    lan_skipped: list[str] = Field(description="Networks nginx can't recognize at server level")
     max_title: int
     max_text: int
 
@@ -51,12 +51,12 @@ class MaintenanceApply(MaintenanceRequest):
     verify: bool = True
 
 
-@router.get("", response_model=MaintenanceState, summary="Staat de onderhoudspagina op deze host?")
+@router.get("", response_model=MaintenanceState, summary="Is the maintenance page on this host?")
 async def state(org_id: UUID, conn_id: UUID, npm_id: int, p: CurrentPrincipal, svc: ManageDep):
     return await MaintenanceService(svc).state(p, org_id, conn_id, npm_id)
 
 
-@router.post("/preview", response_model=ManagePlanOut, summary="Voorbeeld (schrijft niets)")
+@router.post("/preview", response_model=ManagePlanOut, summary="Preview (writes nothing)")
 async def preview(
     org_id: UUID, conn_id: UUID, npm_id: int, req: MaintenanceRequest, p: CurrentPrincipal, svc: ManageDep
 ):
@@ -64,7 +64,7 @@ async def preview(
     return plan_out(view)
 
 
-@router.post("/apply", response_model=ManageChangeOut, summary="Uitvoeren met controle en rollback")
+@router.post("/apply", response_model=ManageChangeOut, summary="Run with a check and rollback")
 async def apply(
     org_id: UUID, conn_id: UUID, npm_id: int, req: MaintenanceApply, p: CurrentPrincipal, svc: ManageDep
 ):

@@ -29,7 +29,7 @@ router = APIRouter(prefix="/users", tags=["users"])
     "",
     response_model=Page[UserListItem],
     response_model_exclude_none=True,
-    summary="Gebruikers zoeken (beheerders: volledig, organisatiebeheerders: samenvatting)",
+    summary="Search users (administrators: full, organization administrators: summary)",
 )
 async def list_users(
     p: CurrentPrincipal,
@@ -62,7 +62,7 @@ async def _detail(svc: UserService, user) -> UserDetail:
     )
 
 
-@router.post("", response_model=UserDetail, status_code=201, summary="Gewoon account aanmaken")
+@router.post("", response_model=UserDetail, status_code=201, summary="Create a regular account")
 async def create_user(
     data: UserCreate, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
 ) -> UserDetail:
@@ -77,7 +77,7 @@ async def get_user(user_id: UUID, p: CurrentPrincipal, db: DbSession, settings: 
 
 
 @router.patch(
-    "/{user_id}", response_model=UserDetail, summary="Account (de)activeren, beheerdersrechten, profiel"
+    "/{user_id}", response_model=UserDetail, summary="(De)activate account, administrator rights, profile"
 )
 async def update_user(
     user_id: UUID, data: UserUpdate, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
@@ -86,7 +86,7 @@ async def update_user(
     return await _detail(svc, await svc.update(p, user_id, data))
 
 
-@router.put("/{user_id}/password", response_model=UserDetail, summary="VaultX-wachtwoord instellen")
+@router.put("/{user_id}/password", response_model=UserDetail, summary="Set VaultX password")
 async def set_user_password(
     user_id: UUID, data: PasswordSet, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
 ) -> UserDetail:
@@ -94,7 +94,7 @@ async def set_user_password(
     return await _detail(svc, await svc.set_password(p, user_id, data.password))
 
 
-@router.delete("/{user_id}/password", response_model=UserDetail, summary="Wachtwoordlogin weghalen")
+@router.delete("/{user_id}/password", response_model=UserDetail, summary="Remove password sign-in")
 async def remove_user_password(
     user_id: UUID, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
 ) -> UserDetail:
@@ -113,7 +113,7 @@ async def user_sessions(user_id: UUID, p: CurrentPrincipal, db: DbSession, setti
 @router.post(
     "/{user_id}/authentik-logout",
     response_model=VaultxUserLoggedOut,
-    summary="Overal afmelden in Authentik (eigen en gekoppelde identiteiten, nooit akadmin)",
+    summary="Sign out everywhere in Authentik (own and linked identities, never akadmin)",
 )
 async def authentik_logout(
     user_id: UUID, request: Request, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
@@ -124,7 +124,7 @@ async def authentik_logout(
 
 @router.post(
     "/{user_id}/sessions/revoke",
-    summary="Alle sessies van een gebruiker intrekken (keep_current: je eigen huidige sessie blijft)",
+    summary="Revoke all sessions of a user (keep_current: your own current session stays)",
 )
 async def revoke_user_sessions(
     user_id: UUID, p: CurrentPrincipal, db: DbSession, settings: SettingsDep, keep_current: bool = False
@@ -132,7 +132,7 @@ async def revoke_user_sessions(
     return {"revoked": await UserService(db, settings).revoke_sessions(p, user_id, keep_current=keep_current)}
 
 
-@router.delete("/{user_id}/sessions/{session_id}", summary="Eén sessie afmelden")
+@router.delete("/{user_id}/sessions/{session_id}", summary="Sign out one session")
 async def revoke_user_session(
     user_id: UUID, session_id: UUID, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
 ) -> dict:
@@ -142,7 +142,7 @@ async def revoke_user_session(
 @router.delete(
     "/{user_id}/vault-2fa",
     status_code=204,
-    summary="Tweestapsverificatie van iemands kluis uitzetten (telefoon en herstelcode kwijt)",
+    summary="Turn off two-step login of someone's vault (phone and recovery code lost)",
 )
 async def reset_vault_two_factor(
     user_id: UUID, p: CurrentPrincipal, db: DbSession, settings: SettingsDep

@@ -17,7 +17,7 @@ async def health(request: Request) -> dict:
     return {"status": "ok", "service": "vaultx", "version": __version__, "proto": request.url.scheme}
 
 
-@router.get("/health/ready", summary="Readiness: database bereikbaar en schema bij")
+@router.get("/health/ready", summary="Readiness: database reachable and schema up to date")
 async def ready(db: DbSession) -> JSONResponse:
     """503 als de database onbereikbaar is of nog niet op de migratie van deze code staat. Een
     database die al nieuwer is (andere node al bijgewerkt, rollende update) blijft 200: deze node

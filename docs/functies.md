@@ -27,7 +27,8 @@ Alle handleidingen: [README.md](README.md). Nieuw? Begin met
 
 - Meldingen naar je gsm via ntfy (plugin `ntfy`): wat VaultX zelf ziet, zoals een lokale login van buitenaf, een volledige export of een eenmalige link die geopend werd. Elke melding heeft een vaste probleem-ID en sluit af met *Opgelost*; de infrastructuur meldt ClusterForge. Nooit geheimen of inhoud in een melding ([ntfy.md](ntfy.md))
 - *Verloopoverzicht*: alles wat verloopt (certificaten, tokens, API-sleutels, kluisitems) op één pagina, met herinneringen ([verloopoverzicht.md](verloopoverzicht.md))
-- *Wachtwoordgezondheid*: zwakke, dubbele en gelekte wachtwoorden. De controle op lekken gebeurt met k-anonimiteit, dus VaultX en Have I Been Pwned zien nooit een wachtwoord; VaultX weigert ook nooit een wachtwoord ([bitwarden.md](bitwarden.md#wachtwoordgezondheid))
+- *Wachtwoordgezondheid*: zwakke, dubbele en gelekte wachtwoorden. De controle op lekken gebeurt met k-anonimiteit, dus VaultX en Have I Been Pwned zien nooit een wachtwoord; VaultX weigert ook nooit een wachtwoord. Per item een knop *Wachtwoord wijzigen* (de wijzigpagina van de site) en dubbele items samenvoegen ([bitwarden.md](bitwarden.md#wachtwoordgezondheid))
+- Herstelsleutel om af te drukken: een nieuw master password instellen als je het vergeet, zonder dat VaultX je kluis kan openen ([bitwarden.md](bitwarden.md#master-password-vergeten))
 - Eenmalige links: een Send of een kluisitem delen via een link die één keer werkt, daarna wist VaultX de inhoud ([bitwarden.md](bitwarden.md#eenmalige-link-en-een-kluisitem-delen))
 
 **Beheer en beveiliging**
@@ -37,11 +38,13 @@ Alle handleidingen: [README.md](README.md). Nieuw? Begin met
 - De beveiligingsmeldingen van Vaultwarden in 2026, per melding nagekeken tegen VaultX: geen enkele treft VaultX rechtstreeks ([vaultwarden-meldingen-2026.md](vaultwarden-meldingen-2026.md))
 - Runbook voor als de server overgenomen is: waaraan je het merkt, wat je clients dan nog beschermt en wat je in welke volgorde doet, van afsluiten tot terugzetten uit een dump ([runbook-server-overgenomen.md](runbook-server-overgenomen.md))
 - Updates via ClusterForge met een preflight vooraf (welke migraties, wat je moet doen en wat goed is om te weten) ([clusterforge.md](clusterforge.md))
+- *Over & updates* (Beheer): de versie die hier draait en de nieuwste, de release-notes per versie, de zelfupdate met de **uitvoer live** terwijl hij loopt, uitleg voor wie ClusterForge gebruikt (zodat je het cluster niet beschadigt) en de knoppen om VaultX te steunen ([over-updates.md](over-updates.md))
+- *Crashrapporten* (plugin `crashrapporten`, standaard uit): fouten van de server en van de webinterface verzamelen, zonder wachtwoorden, tokens of kluisinhoud; exporteren als JSON en per fout een ingevuld bugrapport op GitHub openen ([crashrapporten.md](crashrapporten.md))
 
 **Obsidian en sync met media**
 
 - Obsidian-plugin *VaultX Sync*: je Obsidian-kluis end-to-end versleuteld gesynchroniseerd met je VaultX-notities, zodat al je Obsidian-plugins werken; downloaden via *Notities* > ⋯ ([obsidian.md](obsidian.md))
-- In VaultX zelf: blokverwijzingen `^id`, inline voetnoten, takenstatussen, ```` ```dataview ````-blokken (Dataview-lite) Bases (```` ```base ```` en `![[X.base]]`, als tabel) en Kanban-borden (verslepen en afvinken, dezelfde Markdown als de Kanban-plugin) en Excalidraw-tekeningen (alleen lezen, de export uit Obsidian of een eenvoudige eigen weergave) zoals in Obsidian ([notes.md](notes.md))
+- In VaultX zelf: blokverwijzingen `^id`, inline voetnoten, takenstatussen, ```` ```dataview ````-blokken (Dataview-lite) Bases (```` ```base ```` en `![[X.base]]`, als tabel) en Kanban-borden (verslepen en afvinken, kolommen toevoegen, hernoemen, verplaatsen en verwijderen, dezelfde Markdown als de Kanban-plugin) en Excalidraw-tekeningen (alleen lezen, de export uit Obsidian of een eenvoudige eigen weergave) zoals in Obsidian ([notes.md](notes.md))
 - Sync met media: af en toe een versleutelde, alleen-lezen snapshot van kluizen en notities naar je media-server, met een viewer in de browser, bewaking (dashboard, ntfy, `doctor`, metrics) en terugzetten in een lege VaultX vanuit de webinterface ([media-sync.md](media-sync.md))
 - Noodkit: een versleutelde Bitwarden-export, optioneel met je notities, plus een blad om af te drukken ([bitwarden.md](bitwarden.md#noodkit))
 - Exporteren als `.zip` met bijlagen (zoals Bitwarden) of als `.json`, met of zonder wachtwoord, en zo'n export (ook van Bitwarden) weer importeren in de webkluis, bijlagen inbegrepen (plugin `kluis-export`, [bitwarden.md](bitwarden.md#exporteren-en-importeren-met-bijlagen))
@@ -79,7 +82,8 @@ Alle handleidingen: [README.md](README.md). Nieuw? Begin met
 **VaultX Invuller (browserextensie, `extension/`)**
 
 - Eigen extensie voor Chrome, Edge en Firefox: vult gebruikersnaam, wachtwoord en de TOTP-code in en drukt op Enter, ook bij logins in twee stappen en apps zonder formulier. Meerdere passende logins: een keuzemenu. Per item uit te zetten met `vx:enter = nee` of `vx:invullen = nee`
-- De hele kluis in het popupvenster, zoals de Bitwarden-extensie (Nederlands en Engels), aanmelden met een passkey uit de kluis (plugin `passkeys`) en na een login *Opslaan in VaultX?* in de pagina zelf. Downloaden via het menu *Browserextensies*
+- De hele kluis in het popupvenster, zoals de Bitwarden-extensie (Nederlands en Engels), aanmelden met en aanmaken van passkeys in de kluis (plugin `passkeys`) en na een login *Opslaan in VaultX?* in de pagina zelf. Downloaden via het menu *Browserextensies*
+- Ontgrendelen met vingerafdruk, Windows Hello of Touch ID; een melding na het invullen van een zwak, hergebruikt of gelekt wachtwoord; een generator die de regels van de site volgt; en een waarschuwing als je een kluiswachtwoord op een andere site typt (phishing)
 - Strikt: enkel op exact dezelfde host en poort (of een host die je zelf als equivalent domein opgaf), geen https-item op http, nooit in een vreemd iframe, één poging per 30 seconden en een melding bij een fout wachtwoord. Niets in NPM of de apps
 - Getest in Chromium met de echte extensie tegen de backend (ook in CI). Zie [invuller.md](invuller.md)
 
@@ -125,7 +129,7 @@ Alle handleidingen: [README.md](README.md). Nieuw? Begin met
 
 **Notities (zoals Obsidian)**
 
-- "Notities" in het menu: Markdown-notities met [[wikilinks]], backlinks, niet-gelinkte vermeldingen, #tags (ook genest), eigenschappen (frontmatter), callouts, taken, voetnoten, wiskunde, Mermaid-diagrammen, code-kleuren, ingesloten notities, canvassen (JSON Canvas zoals Obsidian), een grafiek, dagnotities, sjablonen, bladwijzers, snelkiezer (Ctrl+O) en zoeken
+- "Notities" in het menu: Markdown-notities met [[wikilinks]], backlinks, niet-gelinkte vermeldingen, #tags (ook genest), eigenschappen (frontmatter), callouts, taken, voetnoten, wiskunde, Mermaid-diagrammen, code-kleuren, ingesloten notities, canvassen (JSON Canvas zoals Obsidian), een grafiek, dagnotities, sjablonen, bladwijzers, snelkiezer (Ctrl+O), commandopalet (Ctrl+P), zoeken en vervangen in een notitie (Ctrl+F, Ctrl+H, ook met reguliere uitdrukkingen), selectie naar nieuwe notitie, willekeurige notitie en zoeken
 - End-to-end versleuteld met de sleutel van je kluis: de browser ontgrendelt met je master password, de server ziet enkel versleutelde tekst; automatisch vergrendelen na 15 minuten
 - Voor deze kluis: [[app:Naam]] linkt naar een app uit de catalogus, ||geheim|| blijft wazig tot je klikt, versiegeschiedenis, prullenbak, import van een Obsidian-kluis en export als zip
 - Bijlagen: plak of sleep een afbeelding of bestand in een notitie (`![[foto.png]]`); inhoud en naam worden in de browser versleuteld (max. 25 MB per bestand, 1 GB per gebruiker)

@@ -1,20 +1,31 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { taskLines } from "./model";
 import {
   addCard,
+  addLane,
   archiveCard,
   boardIndent,
   cardMarkdown,
   editCard,
   formatDate,
   isKanban,
+  laneTitleOk,
   moveCard,
+  moveLane,
   parseKanban,
   removeCard,
+  removeLane,
+  renameLane,
+  setLaneComplete,
   toggleCard,
   toggleTaskLine,
   type KanbanBoard,
 } from "./kanban";
+import { setLocale } from "../i18n";
+
+// These tests check the Dutch texts.
+beforeAll(() => setLocale("nl"));
+afterAll(() => setLocale("en"));
 
 // Precies zoals de Kanban-plugin (boardToMd) een bord schrijft, met een tab als inspringing.
 const BOARD = [
@@ -341,5 +352,117 @@ describe("hulpjes", () => {
   it("cardMarkdown toont datums en tijden van de plugin", () => {
     expect(cardMarkdown("Vergadering @{2026-12-24} @@{09:30}")).toBe("Vergadering 📅 2026-12-24 🕓 09:30");
     expect(cardMarkdown("mail@{x}")).toBe("mail@{x}");
+  });
+});
+
+describe("kolommen", () => {
+  it("adds a lane after the last one, before the archive, in the format of the plugin", () => {
+    const b = parseKanban(BOARD);
+    const next = addLane(BOARD, b, "Wachten", 2);
+    expect(titles(next).map((t) => t[0])).toEqual(["Te doen", "Bezig", "Klaar", "Leeg", "Wachten"]);
+    expect(lane(parseKanban(next), "Wachten").max).toBe(2);
+    expect(next).toContain("## Leeg\n\n\n\n## Wachten (2)\n\n\n\n***\n\n## Archive");
+    // Het archief en de instellingen blijven byte voor byte gelijk.
+    // Het archief blijft gelijk; de instellingen krijgen een vijfde (open) kolom in list-collapse.
+    expect(next.slice(next.indexOf("***"), next.indexOf("%%"))).toBe(BOARD.slice(BOARD.indexOf("***"), BOARD.indexOf("%%")));
+    expect(parseKanban(next).settings["list-collapse"]).toEqual([false, false, false, false, false]);
+    expect(parseKanban(next).archive?.cards.map((c) => c.text)).toEqual(["Oud item"]);
+  });
+
+  it("adds a lane to a board without lanes and at the end of a note", () => {
+    const empty = "---\n\nkanban-plugin: board\n\n---\n\n";
+    const one = addLane(empty, parseKanban(empty), "Te doen");
+    expect(titles(one)).toEqual([["Te doen", []]]);
+    expect(one).toBe("---\n\nkanban-plugin: board\n\n---\n\n## Te doen\n");
+    const two = addLane(one, parseKanban(one), "Klaar");
+    expect(titles(two).map((t) => t[0])).toEqual(["Te doen", "Klaar"]);
+    const card = addCard(two, lane(parseKanban(two), "Klaar"), "Eerste");
+    expect(titles(card)).toEqual([["Te doen", []], ["Klaar", ["Eerste"]]]);
+  });
+
+  it("refuses an empty name or the name of the archive", () => {
+    const b = parseKanban(BOARD);
+    expect(laneTitleOk("  ")).toBe(false);
+    expect(laneTitleOk("Archive")).toBe(false);
+    expect(addLane(BOARD, b, " ")).toBe(BOARD);
+    expect(renameLane(BOARD, lane(b, "Klaar"), "Archive")).toBe(BOARD);
+  });
+
+  it("renames only the heading line and keeps the level and the maximum", () => {
+    const b = parseKanban(BOARD);
+    const next = renameLane(BOARD, lane(b, "Bezig"), "Onderhanden");
+    expect(changedLines(BOARD, next)).toEqual([14]);
+    expect(next.split("\n")[14]).toBe("## Onderhanden (2)");
+    const nomax = renameLane(BOARD, lane(b, "Bezig"), "Bezig", 0);
+    expect(nomax.split("\n")[14]).toBe("## Bezig");
+    expect(renameLane(BOARD, lane(b, "Bezig"), "Bezig")).toBe(BOARD);
+    const level3 = BOARD.replace("## Te doen", "### Te doen");
+    expect(renameLane(level3, lane(parseKanban(level3), "Te doen"), "Nu").split("\n")[6]).toBe("### Nu");
+  });
+
+  it("turns Complete on and off", () => {
+    const b = parseKanban(BOARD);
+    const on = setLaneComplete(BOARD, lane(b, "Bezig"), true);
+    expect(lane(parseKanban(on), "Bezig").complete).toBe(true);
+    expect(lane(parseKanban(on), "Bezig").cards.map((c) => c.text)).toEqual(["Proxmox updaten"]);
+    const off = setLaneComplete(on, lane(parseKanban(on), "Bezig"), false);
+    expect(off).toBe(BOARD);
+    const klaarOff = setLaneComplete(BOARD, lane(b, "Klaar"), false);
+    expect(lane(parseKanban(klaarOff), "Klaar").complete).toBe(false);
+    expect(lane(parseKanban(klaarOff), "Klaar").cards.map((c) => c.text)).toEqual(["NPM opgeruimd @{2026-12-01}"]);
+  });
+
+  it("removes a lane with its cards, the rest stays", () => {
+    const b = parseKanban(BOARD);
+    const next = removeLane(BOARD, b, lane(b, "Bezig"));
+    expect(titles(next)).toEqual(titles(BOARD).filter((t) => t[0] !== "Bezig"));
+    expect(next).toContain("met een tweede regel\n\n\n\n## Klaar");
+    const last = removeLane(BOARD, b, lane(b, "Leeg"));
+    expect(titles(last).map((t) => t[0])).toEqual(["Te doen", "Bezig", "Klaar"]);
+    expect(last).toContain("NPM opgeruimd @{2026-12-01}\n\n\n\n***");
+    expect(parseKanban(last).archive?.cards).toHaveLength(1);
+  });
+
+  it("moves a lane left and right, the cards come along unchanged", () => {
+    const b = parseKanban(BOARD);
+    const right = moveLane(BOARD, b, lane(b, "Te doen"), 1);
+    expect(titles(right).map((t) => t[0])).toEqual(["Bezig", "Te doen", "Klaar", "Leeg"]);
+    expect(titles(right)).toEqual([titles(BOARD)[1], titles(BOARD)[0], ...titles(BOARD).slice(2)]);
+    expect(right.split("\n")).toHaveLength(BOARD.split("\n").length);
+    // Terug naar links geeft weer precies het bord van voordien.
+    expect(parseKanban(right).settings["list-collapse"]).toEqual([false, false, false, false]);
+    const rb = parseKanban(right);
+    expect(moveLane(right, rb, lane(rb, "Te doen"), -1)).toBe(BOARD);
+    // De laatste kolom vóór het archief.
+    const left = moveLane(BOARD, b, lane(b, "Leeg"), -1);
+    expect(titles(left).map((t) => t[0])).toEqual(["Te doen", "Bezig", "Leeg", "Klaar"]);
+    expect(lane(parseKanban(left), "Klaar").complete).toBe(true);
+    expect(parseKanban(left).archive?.cards).toHaveLength(1);
+    expect(moveLane(BOARD, b, lane(b, "Te doen"), -1)).toBe(BOARD);
+  });
+
+  it("moves the last lane of a note without blank lines at the end", () => {
+    const body = "---\nkanban-plugin: board\n---\n## A\n- [ ] a\n## B\n- [ ] b";
+    const b = parseKanban(body);
+    const next = moveLane(body, b, b.lanes[1], -1);
+    expect(titles(next)).toEqual([["B", ["b"]], ["A", ["a"]]]);
+    expect(next).toBe("---\nkanban-plugin: board\n---\n## B\n- [ ] b\n\n## A\n- [ ] a");
+  });
+});
+
+describe("kolommen en list-collapse", () => {
+  const collapsed = BOARD.replace('"list-collapse":[false,false,false,false]', '"list-collapse":[true,false,false,true]');
+  it("keeps the collapsed state with its lane when moving, removing and adding", () => {
+    const b = parseKanban(collapsed);
+    const moved = moveLane(collapsed, b, lane(b, "Te doen"), 1);
+    expect(parseKanban(moved).settings["list-collapse"]).toEqual([false, true, false, true]);
+    expect(parseKanban(moved).settings["new-card-insertion-method"]).toBe("append");
+    const removed = removeLane(collapsed, b, lane(b, "Bezig"));
+    expect(parseKanban(removed).settings["list-collapse"]).toEqual([true, false, true]);
+    const added = addLane(collapsed, b, "Nieuw");
+    expect(parseKanban(added).settings["list-collapse"]).toEqual([true, false, false, true, false]);
+    // Terugzetten geeft weer precies hetzelfde bestand (de plugin schrijft compacte JSON).
+    const mb = parseKanban(moved);
+    expect(moveLane(moved, mb, lane(mb, "Te doen"), -1)).toBe(collapsed);
   });
 });

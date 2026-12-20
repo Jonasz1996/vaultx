@@ -231,7 +231,8 @@ async def test_ntfy_fields_topic_and_minimum_priority(admin):
     settings = get_settings()
     r = await admin.get("/api/v1/integrations")
     group = next(g for g in r.json()["groups"] if g["id"] == "ntfy")
-    assert group["label"] == "Meldingen (ntfy)"
+    # Het label komt Engels van de server; de webinterface vertaalt het (integrations.groups.ntfy).
+    assert group["label"] == "Notifications (ntfy)"
     keys = [f["key"] for f in group["fields"]]
     assert keys == ["ntfy_url", "ntfy_token", "ntfy_topic", "ntfy_min_priority", "ntfy_exports", "ntfy_infra"]
     url, token, topic, prio, exports, infra = group["fields"]
@@ -270,7 +271,7 @@ async def test_ntfy_group_and_test_button_follow_the_plugin(admin):
 
 def test_integration_texts_are_translated_for_the_web_interface():
     """Instellingen > Integraties toont groepen, labels, uitleg en keuzes in de taal van de gebruiker
-    (frontend/src/i18n/locales/<taal>/integrations.json: ``groups`` en ``fields``). Het Nederlands is de
+    (frontend/src/i18n/locales/<taal>/integrations.json: ``groups`` en ``fields``). Het Engels is de
     tekst van GROUPS en FIELDS zelf; elke taal heeft elke groep en elk veld."""
     import json
     from pathlib import Path
@@ -287,9 +288,9 @@ def test_integration_texts_are_translated_for_the_web_interface():
             assert entry["label"].strip(), (code, f.key)
             assert ("help" in entry) == bool(f.help), (code, f.key)
             assert set(entry.get("options", {})) == {str(v) for v, _ in f.options}, (code, f.key)
-    nl = json.loads((locales / "nl" / "integrations.json").read_text(encoding="utf-8"))
-    assert nl["groups"] == GROUPS
+    en = json.loads((locales / "en" / "integrations.json").read_text(encoding="utf-8"))
+    assert en["groups"] == GROUPS
     for f in FIELDS:
-        entry = nl["fields"][f.key]
+        entry = en["fields"][f.key]
         assert entry["label"] == f.label and entry.get("help", "") == f.help, f.key
         assert entry.get("options", {}) == {str(v): label for v, label in f.options}, f.key

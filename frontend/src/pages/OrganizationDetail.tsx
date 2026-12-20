@@ -10,6 +10,7 @@ import { Members } from "../components/Members";
 import { Badge, Card, Empty, ErrorBox, Loading, Modal, PageHeader } from "../components/ui";
 import { AuthentikGroupCard } from "../components/authentikGroup";
 import { InviteCard } from "../components/authentikInvites";
+import { t as tx } from "../i18n";
 
 export function OrganizationDetailPage() {
   const { orgId = "" } = useParams();
@@ -74,17 +75,17 @@ export function OrganizationDetailPage() {
           <>
             {manage && (
               <button className="btn" onClick={() => setEditing(true)}>
-                Bewerken
+                {tx("ui.organizationDetail.edit")}
               </button>
             )}
             {owner && (
               <button
                 className="btn btn-danger"
                 onClick={() => {
-                  if (confirm(`Organisatie '${o.name}' en al haar teams verwijderen?`)) remove.mutate();
+                  if (confirm(tx("ui.organizationDetail.deleteOrganizationNameAndAll", { name: o.name }))) remove.mutate();
                 }}
               >
-                Verwijderen
+                {tx("ui.organizationDetail.delete")}
               </button>
             )}
           </>
@@ -98,19 +99,19 @@ export function OrganizationDetailPage() {
           actions={
             manage && (
               <button className="btn btn-primary" onClick={() => setCreatingTeam(true)}>
-                Nieuw team
+                {tx("ui.organizationDetail.newTeam")}
               </button>
             )
           }
         >
           {!teams.data?.length ? (
-            <Empty>Nog geen teams.</Empty>
+            <Empty>{tx("ui.organizationDetail.noTeamsYet")}</Empty>
           ) : (
             <ul className="plain-list">
               {teams.data.map((t) => (
                 <li key={t.id}>
                   <Link to={`/organizations/${orgId}/teams/${t.id}`}>{t.name}</Link>
-                  <span className="muted"> · {t.member_count} leden</span>
+                  <span className="muted"> · {t.member_count} {tx("ui.organizationDetail.members")}</span>
                 </li>
               ))}
             </ul>
@@ -121,28 +122,28 @@ export function OrganizationDetailPage() {
       {manage && invitesOn && <InviteCard orgId={orgId} />}
       {manage && (
         <Card
-          title="Auditlog van deze organisatie"
+          title={tx("ui.organizationDetail.auditLogOfThisOrganization")}
           actions={
             <div className="row">
               {verify.data &&
                 (verify.data.valid ? (
-                  <Badge tone="good">keten intact ({verify.data.entries_checked})</Badge>
+                  <Badge tone="good">{tx("ui.organizationDetail.chainIntact")}{verify.data.entries_checked})</Badge>
                 ) : (
                   <Badge tone="bad">
-                    keten gebroken bij #{verify.data.broken_at_id}: {verify.data.reason}
+                    {tx("ui.organizationDetail.chainBrokenAt")}{verify.data.broken_at_id}: {verify.data.reason}
                   </Badge>
                 ))}
               <button className="btn" onClick={() => verify.mutate()} disabled={verify.isPending}>
-                Keten controleren
+                {tx("ui.organizationDetail.verifyChain")}
               </button>
-              <Link to={`/audit?organization_id=${orgId}`}>Alles</Link>
+              <Link to={`/audit?organization_id=${orgId}`}>{tx("ui.organizationDetail.all")}</Link>
             </div>
           }
         >
-          {audit.data?.items.length ? <AuditTable items={audit.data.items} /> : <Empty>Geen gebeurtenissen.</Empty>}
+          {audit.data?.items.length ? <AuditTable items={audit.data.items} /> : <Empty>{tx("ui.organizationDetail.noEvents")}</Empty>}
         </Card>
       )}
-      <Modal title="Organisatie bewerken" open={editing} onClose={() => setEditing(false)}>
+      <Modal title={tx("ui.organizationDetail.editOrganization")} open={editing} onClose={() => setEditing(false)}>
         <EntityForm
           editing
           initial={{ name: o.name, slug: o.slug, description: o.description ?? "" }}
@@ -151,12 +152,12 @@ export function OrganizationDetailPage() {
           pending={update.isPending}
         />
       </Modal>
-      <Modal title="Nieuw team" open={creatingTeam} onClose={() => setCreatingTeam(false)}>
+      <Modal title={tx("ui.organizationDetail.newTeam")} open={creatingTeam} onClose={() => setCreatingTeam(false)}>
         <EntityForm
           onSubmit={(v) => createTeam.mutate(v)}
           error={createTeam.error}
           pending={createTeam.isPending}
-          slugHelp={`Authentik-groep 'vaultx:${o.slug}/<slug>' maakt gebruikers automatisch lid.`}
+          slugHelp={tx("ui.organizationDetail.authentikGroupVaultxSlugSlug", { slug: o.slug })}
         />
       </Modal>
     </>

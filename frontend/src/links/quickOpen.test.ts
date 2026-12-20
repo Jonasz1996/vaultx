@@ -1,6 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { QuickLink } from "../api/types";
 import { linkHint, linkHost, linkLabel, linkPickerItems, linkScore, openableUrl } from "./quickOpen";
+import { setLocale } from "../i18n";
+
+// These tests check the Dutch texts.
+beforeAll(() => setLocale("nl"));
+afterAll(() => setLocale("en"));
 
 const link = (id: string, name: string, url: string, tags: string[] = [], pinned = false): QuickLink => ({
   id,

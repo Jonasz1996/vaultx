@@ -7,13 +7,16 @@
 // (origin en host van de browser, niet van dit script) en krijgt de pagina enkel het antwoord op
 // haar eigen vraag, zoals van de browser. Geen geheimen in deze wereld.
 //
-// Niet opgevangen: aanmaken (navigator.credentials.create), "conditional" (de passkey-keuze in het
-// invulveld van de browser) en vragen zonder publicKey (wachtwoorden, federatie).
+// Sinds de grote update van 18/12 ook navigator.credentials.create: een nieuwe passkey bewaren in
+// de kluis. Niet opgevangen: "conditional" (de passkey-keuze in het invulveld van de browser, en
+// het stille aanmaken na een wachtwoordlogin) en vragen zonder publicKey (wachtwoorden, federatie).
 (() => {
   "use strict";
   if (window.top !== window || !window.isSecureContext) return;
   const creds = navigator.credentials;
   if (!creds || typeof creds.get !== "function" || typeof PublicKeyCredential === "undefined") return;
+  const nativeCreate = typeof creds.create === "function" ? creds.create : null;
+  const callNativeCreate = (options) => nativeCreate.call(creds, options);
   const origin = location.origin;
   if (!origin || origin === "null") return;
 
@@ -76,11 +79,42 @@
     done(m.answer && typeof m.answer === "object" ? m.answer : { fallback: true });
   });
 
-  function ask(request, signal) {
+  /** Een vraag om een passkey te maken, als tekst voor de achtergrond (die kijkt alles na). */
+  function serializeCreate(pk) {
+    const challenge = bytes(pk.challenge);
+    const userId = pk.user && bytes(pk.user.id);
+    if (!challenge || !userId) return null;
+    const exclude = [];
+    for (const c of pk.excludeCredentials || []) {
+      if (c && c.type && c.type !== "public-key") continue;
+      const id = c && bytes(c.id);
+      if (!id) return null;
+      exclude.push(b64u(id));
+    }
+    const sel = pk.authenticatorSelection || {};
+    return {
+      challenge: b64u(challenge),
+      rp: { id: pk.rp && typeof pk.rp.id === "string" ? pk.rp.id : null, name: pk.rp && typeof pk.rp.name === "string" ? pk.rp.name : "" },
+      user: {
+        id: b64u(userId),
+        name: typeof pk.user.name === "string" ? pk.user.name : "",
+        displayName: typeof pk.user.displayName === "string" ? pk.user.displayName : "",
+      },
+      algs: (pk.pubKeyCredParams || []).filter((p) => p && (!p.type || p.type === "public-key")).map((p) => p.alg),
+      exclude,
+      attachment: typeof sel.authenticatorAttachment === "string" ? sel.authenticatorAttachment : null,
+      residentKey: typeof sel.residentKey === "string" ? sel.residentKey : null,
+      requireResidentKey: sel.requireResidentKey === true,
+      userVerification: typeof sel.userVerification === "string" ? sel.userVerification : "preferred",
+      timeout: typeof pk.timeout === "number" ? pk.timeout : null,
+    };
+  }
+
+  function ask(request, signal, kind = "get") {
     return new Promise((resolve) => {
       const id = crypto.randomUUID();
       pending.set(id, resolve);
-      post(stringify({ "vaultx-passkey": "get", id, request }), origin);
+      post(stringify({ "vaultx-passkey": kind, id, request }), origin);
       if (signal) {
         signal.addEventListener(
           "abort",
@@ -136,6 +170,71 @@
     return cred;
   }
 
+  /** Een nieuwe passkey zoals de browser hem geeft (AuthenticatorAttestationResponse). */
+  function created(c) {
+    const r = c.response;
+    const response = own(Object.create(AuthenticatorAttestationResponse.prototype), {
+      clientDataJSON: buffer(r.clientDataJSON),
+      attestationObject: buffer(r.attestationObject),
+    });
+    const transports = [...r.transports];
+    for (const [name, value] of [
+      ["getTransports", () => [...transports]],
+      ["getAuthenticatorData", () => buffer(r.authenticatorData)],
+      ["getPublicKey", () => buffer(r.publicKey)],
+      ["getPublicKeyAlgorithm", () => r.publicKeyAlgorithm],
+    ]) Object.defineProperty(response, name, { value });
+    const ext = c.clientExtensionResults || {};
+    const cred = own(Object.create(PublicKeyCredential.prototype), {
+      id: c.id,
+      rawId: buffer(c.rawId),
+      type: "public-key",
+      authenticatorAttachment: c.authenticatorAttachment || "platform",
+      response,
+    });
+    Object.defineProperty(cred, "getClientExtensionResults", { value: () => parse(stringify(ext)) });
+    Object.defineProperty(cred, "toJSON", {
+      value: () => ({
+        id: c.id,
+        rawId: c.rawId,
+        type: "public-key",
+        authenticatorAttachment: c.authenticatorAttachment || "platform",
+        response: {
+          clientDataJSON: r.clientDataJSON,
+          attestationObject: r.attestationObject,
+          authenticatorData: r.authenticatorData,
+          publicKey: r.publicKey,
+          publicKeyAlgorithm: r.publicKeyAlgorithm,
+          transports: [...transports],
+        },
+        clientExtensionResults: parse(stringify(ext)),
+      }),
+    });
+    return cred;
+  }
+
+  async function create(options) {
+    const pk = options && options.publicKey;
+    if (!pk || (options.mediation && options.mediation !== "optional" && options.mediation !== "required")) return callNativeCreate(options);
+    const signal = options.signal;
+    if (signal && signal.aborted) return callNativeCreate(options);
+    let request;
+    try {
+      request = serializeCreate(pk);
+    } catch {
+      request = null;
+    }
+    if (!request) return callNativeCreate(options);
+    const answer = await ask(request, signal, "create");
+    if (answer.aborted) throw signal.reason ?? new DOMException("The operation was aborted.", "AbortError");
+    if (answer.fallback) return callNativeCreate(options);
+    if (answer.credential) return created(answer.credential);
+    if (answer.error === "AbortError") throw new DOMException("The operation was aborted.", "AbortError");
+    if (answer.error === "InvalidStateError")
+      throw new DOMException("The user attempted to register an authenticator that contains one of the credentials already registered with the relying party.", "InvalidStateError");
+    throw new DOMException(NOT_ALLOWED, "NotAllowedError");
+  }
+
   async function get(options) {
     const pk = options && options.publicKey;
     if (!pk || (options.mediation && options.mediation !== "optional" && options.mediation !== "required")) return callNative(options);
@@ -166,5 +265,17 @@
     Object.defineProperty(creds, "get", { value: wrapped, configurable: true, writable: true, enumerable: false });
   } catch {
     /* de browser laat het niet toe: dan blijft alles zoals het was */
+  }
+  if (nativeCreate && typeof AuthenticatorAttestationResponse !== "undefined") {
+    const wrappedCreate = {
+      create(options) {
+        return create(options);
+      },
+    }.create;
+    try {
+      Object.defineProperty(creds, "create", { value: wrappedCreate, configurable: true, writable: true, enumerable: false });
+    } catch {
+      /* zie hierboven */
+    }
   }
 })();

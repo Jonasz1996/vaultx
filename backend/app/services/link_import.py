@@ -25,6 +25,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import InvalidOperationError
+from app.core.i18n import _
 from app.models import Link, LinkArchive, LinkCollection, LinkHighlight, LinkTag
 from app.repositories import LinkCollectionRepository, LinkRepository
 from app.schemas.link_highlights import CONTEXT, MAX_NOTE, MAX_TEXT
@@ -162,12 +163,16 @@ def parse_linkwarden_json(raw: str) -> ImportData:
     try:
         data = json.loads(raw)
     except json.JSONDecodeError as exc:
-        raise InvalidOperationError(f"Geen geldige JSON: {exc.msg} (regel {exc.lineno})") from exc
+        raise InvalidOperationError(
+            _("Not valid JSON: {msg} (line {lineno})", msg=exc.msg, lineno=exc.lineno)
+        ) from exc
     if isinstance(data, dict) and data.get("format") == "vaultx-links":
         return parse_vaultx_json(data)
     cols = data.get("collections") if isinstance(data, dict) else data
     if not isinstance(cols, list):
-        raise InvalidOperationError("Dit lijkt geen Linkwarden-export: er ontbreekt een lijst 'collections'")
+        raise InvalidOperationError(
+            _("This doesn't look like a Linkwarden export: a list 'collections' is missing")
+        )
     out = ImportData(source="linkwarden")
     ids = {str(c["id"]) for c in cols if isinstance(c, dict) and c.get("id") is not None}
     pinned_ids: set[str] = set()
@@ -187,7 +192,7 @@ def parse_linkwarden_json(raw: str) -> ImportData:
         out.collections.append(
             ImportCollection(
                 key=key,
-                name=(c.get("name") or "Naamloos").strip()[:255] or "Naamloos",
+                name=(c.get("name") or _("Untitled")).strip()[:255] or _("Untitled"),
                 parent=parent if parent in ids else None,
                 description=c.get("description") or "",
                 color=_color(c.get("color")),
@@ -201,8 +206,13 @@ def parse_linkwarden_json(raw: str) -> ImportData:
             if not url:
                 out.skipped += 1
                 out.warnings.append(
-                    f"Overgeslagen: '{link.get('name') or '?'}' is een opgeladen bestand; dat zit niet in "
-                    "een export van Linkwarden (de import uit de Linkwarden-database neemt het wel mee)"
+                    _(
+                        (
+                            "Skipped: '{value}' is an uploaded file; that isn't in a Linkwarden export "
+                            "(the import from the Linkwarden database does bring it along)"
+                        ),
+                        value=link.get("name") or "?",
+                    )
                 )
                 continue
             out.links.append(
@@ -226,7 +236,7 @@ def parse_vaultx_json(data: dict[str, Any]) -> ImportData:
         out.collections.append(
             ImportCollection(
                 key=str(c["id"]),
-                name=(str(c.get("name") or "").strip()[:255]) or "Naamloos",
+                name=(str(c.get("name") or "").strip()[:255]) or _("Untitled"),
                 parent=c.get("parent_id"),
                 description=c.get("description") or "",
                 color=_color(c.get("color")),
@@ -238,8 +248,10 @@ def parse_vaultx_json(data: dict[str, Any]) -> ImportData:
             # Een bewaard bestand (backlog 253): het bestand zelf zit niet in een export.
             out.skipped += 1
             out.warnings.append(
-                f"Overgeslagen: '{link.get('name') or '?'}' is een bestand; dat zit niet in een export "
-                "van VaultX"
+                _(
+                    "Skipped: '{value}' is a file; that isn't in a VaultX export",
+                    value=link.get("name") or "?",
+                )
             )
             continue
         marks = [
@@ -321,7 +333,7 @@ class _BookmarkParser(HTMLParser):
 
     def handle_endtag(self, tag: str) -> None:
         if tag == "h3" and self.capture == "folder" and self.pending_folder is not None:
-            self.pending_folder.name = " ".join("".join(self.text).split())[:255] or "Naamloos"
+            self.pending_folder.name = " ".join("".join(self.text).split())[:255] or _("Untitled")
             self.out.collections.append(self.pending_folder)
             self.capture = None
         elif tag == "a" and self.capture == "link" and self.current is not None:
@@ -354,7 +366,7 @@ def parse_bookmarks_html(raw: str) -> ImportData:
     parser.feed(raw)
     parser.close()
     if not out.links:
-        raise InvalidOperationError("Geen bladwijzers gevonden; verwacht een HTML-export van je browser")
+        raise InvalidOperationError(_("No bookmarks found; expected an HTML export from your browser"))
     # Alles komt onder één collectie, de mappen van de browser worden subcollecties.
     out.collections.insert(0, ImportCollection(key="root", name=BOOKMARKS_ROOT))
     return out
@@ -376,16 +388,20 @@ def _csv_rows(raw: str) -> tuple[list[str], list[tuple[int, dict[str, str]]]]:
     try:
         header = next(reader, None)
         if not header:
-            raise InvalidOperationError("Het bestand is leeg")
+            raise InvalidOperationError(_("The file is empty"))
         names = [h.strip().lower() for h in header]
         for values in reader:
             if not any(v.strip() for v in values):
                 continue
             if len(rows) == MAX_CSV_ROWS:
-                raise InvalidOperationError(f"Te veel regels: hoogstens {MAX_CSV_ROWS} links per bestand")
+                raise InvalidOperationError(
+                    _("Too many lines: at most {MAX_CSV_ROWS} links per file", MAX_CSV_ROWS=MAX_CSV_ROWS)
+                )
             rows.append((reader.line_num, dict(zip(names, values, strict=False))))
     except csv.Error as exc:
-        raise InvalidOperationError(f"Geen geldige CSV (regel {reader.line_num}): {exc}") from exc
+        raise InvalidOperationError(
+            _("Not a valid CSV (line {line_num}): {exc}", line_num=reader.line_num, exc=exc)
+        ) from exc
     return names, rows
 
 
@@ -418,7 +434,7 @@ def _parse_raindrop(rows: list[tuple[int, dict[str, str]]]) -> ImportData:
         url = _field(row, "url")
         if not url:
             out.skipped += 1
-            out.warnings.append(f"Overgeslagen: regel {line} heeft geen adres")
+            out.warnings.append(_("Skipped: line {line} has no address", line=line))
             continue
         folders = [part[:255] for part in _split(_field(row, "folder"), "/")]
         if folders and folders[0].lower() == "trash":
@@ -436,7 +452,9 @@ def _parse_raindrop(rows: list[tuple[int, dict[str, str]]]) -> ImportData:
         description = _field(row, "note") or _field(row, "excerpt")
         marks = _field(row, "highlights")
         if marks:
-            description = f"{description}\n\nMarkeringen uit Raindrop.io:\n{marks}".strip()
+            description = _(
+                "{description}\n\nHighlights from Raindrop.io:\n{marks}", description=description, marks=marks
+            ).strip()
         out.links.append(
             ImportLink(
                 url=url,
@@ -450,7 +468,7 @@ def _parse_raindrop(rows: list[tuple[int, dict[str, str]]]) -> ImportData:
         )
     if trash:
         out.skipped += trash
-        out.warnings.append(f"{trash} links uit de prullenbak van Raindrop.io overgeslagen")
+        out.warnings.append(_("{trash} links from the Raindrop.io trash skipped", trash=trash))
     return out
 
 
@@ -465,7 +483,7 @@ def _parse_pocket(rows: list[tuple[int, dict[str, str]]]) -> ImportData:
         url = _field(row, "url")
         if not url:
             out.skipped += 1
-            out.warnings.append(f"Overgeslagen: regel {line} heeft geen adres")
+            out.warnings.append(_("Skipped: line {line} has no address", line=line))
             continue
         added = parse_datetime(_field(row, "time_added"))
         link = ImportLink(
@@ -491,15 +509,20 @@ def parse_links_csv(raw: str, chosen: str) -> ImportData:
     names, rows = _csv_rows(raw)
     if "url" not in names:
         raise InvalidOperationError(
-            "Geen kolom 'url' gevonden; verwacht een CSV-export van Raindrop.io of Pocket"
+            _("No column 'url' found; expected a CSV export from Raindrop.io or Pocket")
         )
     kind = "pocket" if "time_added" in names else "raindrop"
     out = _parse_pocket(rows) if kind == "pocket" else _parse_raindrop(rows)
     if not out.links:
-        raise InvalidOperationError("Geen links gevonden in dit bestand")
+        raise InvalidOperationError(_("No links found in this file"))
     if kind != chosen and chosen in CSV_SOURCES:
         out.warnings.insert(
-            0, f"Dit is een export van {CSV_SOURCES[kind]}, niet van {CSV_SOURCES[chosen]}; zo is het gelezen"
+            0,
+            _(
+                "This is an export from {value}, not from {value2}; it was read as such",
+                value=CSV_SOURCES[kind],
+                value2=CSV_SOURCES[chosen],
+            ),
         )
     return out
 
@@ -597,13 +620,13 @@ class LinkImporter:
                 if not self._load_file(item, res):
                     res.skipped += 1
                     continue
-                url, name = "", name or "Bestand"
+                url, name = "", name or _("File")
             else:
                 try:
                     url = _check_url(item.url)
                 except ValueError:
                     res.skipped += 1
-                    res.warnings.append(f"Overgeslagen: ongeldig adres {item.url[:100]!r}")
+                    res.warnings.append(_("Skipped: invalid address {value}", value=f"{item.url[:100]!r}"))
                     continue
             collection_id = resolved.get(item.collection) if item.collection else None
             if not reading_on and (item.read_later_at or item.read_at):
@@ -682,18 +705,34 @@ class LinkImporter:
 
         if files_off:
             res.warnings.append(
-                f"{files_off} opgeladen bestanden niet geïmporteerd: de plugin Bestanden bewaren in Links "
-                "staat uit (Instellingen > Plugins). Zet ze aan en importeer opnieuw."
+                _(
+                    (
+                        "{files_off} uploaded files not imported: the plugin Keep files in Links is off "
+                        "(Settings > Plugins). Turn it on and import again."
+                    ),
+                    files_off=files_off,
+                )
             )
         if reading_off:
             res.warnings.append(
-                f"{reading_off} links zonder hun leesstand (leeslijst of gelezen) geïmporteerd: de plugin "
-                "Leeslijst in Links staat uit (Instellingen > Plugins). Zet ze aan en importeer opnieuw."
+                _(
+                    (
+                        "{reading_off} links imported without their reading state (reading list or read): "
+                        "the plugin Reading list in Links is off (Settings > Plugins). Turn it on and "
+                        "import again."
+                    ),
+                    reading_off=reading_off,
+                )
             )
         if marks_off:
             res.warnings.append(
-                f"{marks_off} markeringen niet geïmporteerd: de plugin Markeringen in Links staat uit "
-                "(Instellingen > Plugins). Zet ze aan en importeer opnieuw."
+                _(
+                    (
+                        "{marks_off} highlights not imported: the plugin Highlights in Links is off "
+                        "(Settings > Plugins). Turn it on and import again."
+                    ),
+                    marks_off=marks_off,
+                )
             )
         await AuditService(self.db).record(
             "links.import",
@@ -712,7 +751,10 @@ class LinkImporter:
         )
         await self.db.commit()
         if len(res.warnings) > 50:
-            res.warnings = [*res.warnings[:50], f"... en nog {len(res.warnings) - 50} meldingen"]
+            res.warnings = [
+                *res.warnings[:50],
+                _("... and {value} more notices", value=len(res.warnings) - 50),
+            ]
         return res
 
     async def _highlights(
@@ -736,8 +778,11 @@ class LinkImporter:
                 continue
             if room <= 0:
                 res.warnings.append(
-                    f"Niet alle markeringen van {link.url[:100]} geïmporteerd: hoogstens "
-                    f"{link_highlights.MAX_PER_LINK} per link"
+                    _(
+                        "Not all highlights of {value} imported: at most {MAX_PER_LINK} per link",
+                        value=link.url[:100],
+                        MAX_PER_LINK=link_highlights.MAX_PER_LINK,
+                    )
                 )
                 break
             self.db.add(
@@ -769,13 +814,18 @@ class LinkImporter:
             if not blob:
                 continue
             if len(blob) > MAX_ARCHIVE_BYTES:
-                res.warnings.append(f"Bestand te groot, overgeslagen: '{label}'")
+                res.warnings.append(_("File too big, skipped: '{label}'", label=label))
                 return False
             item.archives[i] = ImportArchive(a.kind, a.media_type, load=lambda blob=blob: blob)
             return True
         res.warnings.append(
-            f"Overgeslagen: '{label}' is een opgeladen bestand, maar het bestand zelf ontbreekt "
-            "(--files: de map met de bestanden van Linkwarden)"
+            _(
+                (
+                    "Skipped: '{label}' is an uploaded file, but the file itself is missing (--files: the "
+                    "folder with the Linkwarden files)"
+                ),
+                label=label,
+            )
         )
         return False
 
@@ -788,7 +838,9 @@ class LinkImporter:
             if not blob:
                 continue
             if len(blob) > MAX_ARCHIVE_BYTES:
-                res.warnings.append(f"Archief te groot, overgeslagen: {a.kind} van {link.url[:100]}")
+                res.warnings.append(
+                    _("Archive too big, skipped: {kind} of {value}", kind=a.kind, value=link.url[:100])
+                )
                 continue
             if a.kind == "readable" and not link.text_content:
                 try:
@@ -825,5 +877,5 @@ def parse_upload(fmt: str, raw: str) -> ImportData:
     except (KeyError, TypeError, AttributeError, ValueError) as exc:
         # Een bestand met een onverwachte vorm is een fout in de invoer, geen serverfout.
         raise InvalidOperationError(
-            "Dit bestand heeft niet de verwachte vorm en kan niet geïmporteerd worden"
+            _("This file doesn't have the expected shape and can't be imported")
         ) from exc

@@ -1,9 +1,14 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { parseQuery, runDataview } from "./dataview";
 import { renderBody } from "./markdown";
 import { buildIndex } from "./model";
 import { lineKey, locateTask, parseTaskRef } from "./tasks";
+import { setLocale } from "../i18n";
+
+// These tests check the Dutch texts.
+beforeAll(() => setLocale("nl"));
+afterAll(() => setLocale("en"));
 
 const note = (title: string, folder: string, body: string, updated = "2026-12-01T10:00:00Z") => ({
   v: 1 as const,

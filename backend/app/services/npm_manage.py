@@ -33,6 +33,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.errors import ConflictError, InvalidOperationError, NotFoundError, UpstreamError
+from app.core.i18n import N_, _
 from app.models import DiscoveredHost, NpmChange, NpmChangeStatus, NpmConnection
 from app.repositories import AuthentikProtectionRepository, DiscoveredHostRepository, NpmChangeRepository
 from app.services.npm import ClientFactory, NpmService
@@ -152,9 +153,7 @@ class NpmManageService:
         try:
             secret = self.npm._open(conn)
         except Exception as exc:  # InvalidTag, ValueError
-            raise UpstreamError(
-                "Het opgeslagen NPM-wachtwoord kan niet ontsleuteld worden. Vul het opnieuw in."
-            ) from exc
+            raise UpstreamError(_("The stored NPM password can't be decrypted. Fill it in again.")) from exc
         client = self.npm.client_factory(conn)
         try:
             await client.login(conn.identity, secret)
@@ -280,7 +279,7 @@ class NpmManageService:
         if plan.expect and target is None and plan.kind in HOST_KINDS and not plan.blocked:
             plan.warn(
                 "no_probe",
-                "De host heeft enkel wildcard-domeinen; VaultX kan het resultaat niet zelf controleren.",
+                _("The host only has wildcard domains; VaultX can't check the result itself."),
             )
         return PreviewView(plan=plan, probe=target, certificate_check=cert_check)
 
@@ -289,8 +288,10 @@ class NpmManageService:
         if not conn.write_enabled:
             plan.block(
                 "write_disabled",
-                "Schrijven naar deze NPM staat uit. Zet 'VaultX mag wijzigen' aan op de koppeling; het "
-                "NPM-account heeft dan 'Manage' nodig op hosts, streams, access lists en certificaten.",
+                _(
+                    "Writing to this NPM is off. Turn on 'VaultX may change' on the connection; the "
+                    "NPM account then needs 'Manage' on hosts, streams, access lists and certificates."
+                ),
             )
 
     @staticmethod
@@ -300,7 +301,10 @@ class NpmManageService:
         try:
             result = await client.validate_certificate(data["certificate"], data["certificate_key"])
         except NPMError as exc:
-            plan.block("certificate_invalid", f"NPM aanvaardt dit certificaat niet: {exc.message}")
+            plan.block(
+                "certificate_invalid",
+                _("NPM doesn't accept this certificate: {message}", message=exc.message),
+            )
             return None
         info = result.get("certificate") if isinstance(result.get("certificate"), dict) else {}
         dates = info.get("dates") or {}
@@ -311,11 +315,14 @@ class NpmManageService:
             "valid_to": _ts(dates.get("to")),
         }
         if result.get("certificate_key") is not True:
-            plan.block("key_mismatch", "De private key hoort niet bij dit certificaat.")
+            plan.block("key_mismatch", _("The private key doesn't belong to this certificate."))
         to = dates.get("to")
         if isinstance(to, int | float) and to < datetime.now(UTC).timestamp():
-            plan.block("certificate_expired", "Dit certificaat is al vervallen.")
-        plan.info("certificate_read", f"Certificaat voor {check['cn']}, geldig tot {check['valid_to']}.")
+            plan.block("certificate_expired", _("This certificate has already expired."))
+        plan.info(
+            "certificate_read",
+            _("Certificate for {cn}, valid until {valid_to}.", cn=check["cn"], valid_to=check["valid_to"]),
+        )
         return check
 
     def _target(self, conn: NpmConnection, plan: ManagePlan) -> ProbeTarget | None:
@@ -342,7 +349,7 @@ class NpmManageService:
     ) -> NpmChange:
         conn = await self._conn(p, org_id, conn_id, action)
         if not conn.write_enabled:
-            raise InvalidOperationError("Schrijven naar deze NPM staat uit op de koppeling")
+            raise InvalidOperationError(_("Writing to this NPM is switched off on the connection"))
         actor = p.actor
         published, protected = await self._vaultx_sets(conn.id)
         journal_id = npm_id if action != "create" else 0
@@ -355,7 +362,7 @@ class NpmManageService:
         for stale in await self.changes.stale_running(conn.id, journal_id or 0, now - STALE_AFTER, kind):
             stale.status = NpmChangeStatus.interrupted.value
             stale.finished_at = now
-            stale.message = "Onderbroken (herstartte VaultX tijdens de wijziging?). Controleer NPM."
+            stale.message = _("Interrupted (did VaultX restart during the change?). Check NPM.")
         change = self.changes.add(
             NpmChange(
                 organization_id=org_id,
@@ -363,7 +370,7 @@ class NpmManageService:
                 host_id=host_row.id if host_row else None,
                 object_type=kind,
                 npm_id=journal_id or 0,
-                domain=KINDS[kind].label,
+                domain=_(KINDS[kind].label),
                 action=action,
                 status=NpmChangeStatus.running.value,
                 verified=verify,
@@ -378,9 +385,9 @@ class NpmManageService:
         except IntegrityError as exc:
             await self.db.rollback()
             raise ConflictError(
-                "Er loopt al een wijziging op dit object"
+                _("A change on this object is already running")
                 if action != "create"
-                else "Er wordt al iets aangemaakt"
+                else _("Something is already being created")
             ) from exc
         change_id = change.id
 
@@ -397,7 +404,7 @@ class NpmManageService:
                     expect_maintenance(plan, maintenance)
                 outcome.label = plan.label
                 if expected_modified_on and plan.modified_on != expected_modified_on:
-                    raise _Abort("Het object werd in NPM gewijzigd sinds het voorbeeld. Bekijk het opnieuw.")
+                    raise _Abort(_("The object was changed in NPM since the preview. Review it again."))
                 if plan.blocked:
                     raise _Abort(" ".join(c.message for c in plan.checks if c.level == "block"))
                 await self._run(client, conn, plan, data, verify, outcome)
@@ -409,9 +416,9 @@ class NpmManageService:
             outcome.status = NpmChangeStatus.refused.value
             outcome.message = f"NPM: {exc.message}"
         except Exception:
-            log.exception("NPM-beheer: wijziging %s liep onverwacht mis", change_id)
+            log.exception("Manage NPM: change %s went unexpectedly wrong", change_id)
             outcome.status = NpmChangeStatus.interrupted.value
-            outcome.message = "Onverwachte fout tijdens de wijziging. Controleer het object in NPM."
+            outcome.message = _("Unexpected error during the change. Check the object in NPM.")
             raise
         finally:
             await self._finish(change_id, conn, plan, outcome, actor)
@@ -444,14 +451,20 @@ class NpmManageService:
             assert plan.npm_id is not None
             await client.delete_object(path, plan.npm_id)
             out.status = NpmChangeStatus.applied.value
-            out.message = f"{KINDS[kind].label.capitalize()} {plan.label} is verwijderd uit NPM."
+            out.message = _(
+                "{value} {label} was removed from NPM.",
+                value=_(KINDS[kind].label).capitalize(),
+                label=plan.label,
+            )
             return
 
         if action == "disable":
             assert plan.npm_id is not None
             await client.set_enabled(path, plan.npm_id, False)
             out.status = NpmChangeStatus.applied.value
-            out.message = f"{KINDS[kind].label.capitalize()} {plan.label} staat uit."
+            out.message = _(
+                "{value} {label} is off.", value=_(KINDS[kind].label).capitalize(), label=plan.label
+            )
             return
 
         # Vanaf hier verandert NPM. Elke fout leidt tot terugzetten.
@@ -461,22 +474,22 @@ class NpmManageService:
 
             async def undo() -> str:
                 await self._retry(lambda: client.delete_object(path, int(out.npm_id or 0)))
-                return "Het nieuwe object is weer verwijderd; NPM is zoals ervoor."
+                return _("The new object was removed again; NPM is as it was before.")
 
         elif action == "update":
             assert plan.npm_id is not None
             try:
                 await client.update_object(path, plan.npm_id, plan.body)
             except NPMError as exc:
-                raise _Abort(f"NPM weigerde de wijziging: {exc.message}") from exc
+                raise _Abort(_("NPM refused the change: {message}", message=exc.message)) from exc
 
             async def undo() -> str:
                 restored = await self._retry(
                     lambda: client.update_object(path, int(plan.npm_id or 0), plan.before)
                 )
                 if (restored.get("meta") or {}).get("nginx_online") is False:
-                    raise NPMError("nginx weigert ook de vorige config")
-                return "De vorige config is teruggezet."
+                    raise NPMError(_("nginx refuses the previous config too"))
+                return _("The previous config was restored.")
 
         else:  # enable
             assert plan.npm_id is not None
@@ -484,16 +497,20 @@ class NpmManageService:
 
             async def undo() -> str:
                 await self._retry(lambda: client.set_enabled(path, int(plan.npm_id or 0), False))
-                return "Het object staat weer uit."
+                return _("The object is off again.")
 
         assert out.npm_id is not None
         reason = await self._check_after(client, conn, plan, out, verify, before_probe)
         if reason is None:
             out.status = NpmChangeStatus.applied.value
-            done = {"create": "aangemaakt", "update": "bijgewerkt", "enable": "aangezet"}[action]
-            out.message = f"{KINDS[kind].label.capitalize()} {plan.label} is {done}."
+            done = {
+                "create": N_("{kind} {label} was created."),
+                "update": N_("{kind} {label} was updated."),
+                "enable": N_("{kind} {label} was turned on."),
+            }[action]
+            out.message = _(done, kind=_(KINDS[kind].label).capitalize(), label=plan.label)
             if not verify and plan.expect:
-                out.message += " Niet gecontroleerd: VaultX sprak het resultaat achteraf niet aan."
+                out.message += _(" Not checked: VaultX didn't reach the result afterwards.")
             if out.warnings:
                 out.message += " " + " ".join(out.warnings)
             return
@@ -501,9 +518,13 @@ class NpmManageService:
             undone = await undo()
         except NPMError as exc:
             out.status = NpmChangeStatus.rollback_failed.value
-            out.message = (
-                f"{reason} Terugzetten is NIET gelukt ({exc.message}). Kijk het object na in NPM; 'Voor' in "
-                "het journaal toont de vorige config."
+            out.message = _(
+                (
+                    "{reason} Restoring did NOT succeed ({message}). Check the object in NPM; 'Before' "
+                    "in the journal shows the previous config."
+                ),
+                reason=reason,
+                message=exc.message,
             )
             return
         out.status = NpmChangeStatus.rolled_back.value
@@ -525,7 +546,7 @@ class NpmManageService:
         meta = current.get("meta") or {}
         if kind != "access_list" and meta.get("nginx_online") is False:
             out.nginx_error = str(meta.get("nginx_err") or "")[:MAX_NGINX_ERROR]
-            return "nginx in NPM weigerde de nieuwe config."
+            return _("nginx in NPM refused the new config.")
         if kind == "access_list":
             for host in await client.list_objects("proxy-hosts"):
                 if (
@@ -533,7 +554,10 @@ class NpmManageService:
                     and (host.get("meta") or {}).get("nginx_online") is False
                 ):
                     out.nginx_error = str((host.get("meta") or {}).get("nginx_err") or "")[:MAX_NGINX_ERROR]
-                    return f"Host {label_of('proxy_host', host)} ging offline door de nieuwe access list."
+                    return _(
+                        "Host {value} went offline because of the new access list.",
+                        value=label_of("proxy_host", host),
+                    )
         if not verify or not plan.expect:
             return None
         target = probe_target(conn, current)
@@ -542,7 +566,7 @@ class NpmManageService:
         if self.settle:
             await asyncio.sleep(self.settle)
         after = await self.prober(target)
-        for _ in range(PROBE_ATTEMPTS - 1):
+        for _unused in range(PROBE_ATTEMPTS - 1):
             if _judge(plan, before_probe, after, current)[0] is None:
                 break
             await asyncio.sleep(PROBE_DELAY_SECONDS)
@@ -565,9 +589,11 @@ class NpmManageService:
             created = await client.create_object("certificates", plan.body, wait=CERTIFICATE_WAIT_SECONDS)
             out.npm_id = int(created["id"])
             out.status = NpmChangeStatus.applied.value
-            out.message = f"Let's Encrypt-certificaat voor {plan.label} is aangevraagd en staat in NPM."
+            out.message = _(
+                "Let's Encrypt certificate for {label} was requested and is in NPM.", label=plan.label
+            )
             if created.get("expires_on"):
-                out.message += f" Geldig tot {created['expires_on']}."
+                out.message += _(" Valid until {expires_on}.", expires_on=created["expires_on"])
         elif action == "create":
             created = await client.create_object("certificates", plan.body)
             out.npm_id = int(created["id"])
@@ -583,16 +609,23 @@ class NpmManageService:
                     await self._retry(lambda: client.delete_object("certificates", int(out.npm_id or 0)))
                 except NPMError as exc2:
                     out.status = NpmChangeStatus.rollback_failed.value
-                    out.message = (
-                        f"Opladen mislukte ({exc.message}) en het lege certificaat #{out.npm_id} kon niet "
-                        f"verwijderd worden ({exc2.message}). Verwijder het in NPM."
+                    out.message = _(
+                        (
+                            "Upload failed ({message}) and the empty certificate #{npm_id} could not "
+                            "be deleted ({message2}). Delete it in NPM."
+                        ),
+                        message=exc.message,
+                        npm_id=out.npm_id,
+                        message2=exc2.message,
                     )
                     return
                 out.status = NpmChangeStatus.rolled_back.value
-                out.message = f"Opladen mislukte ({exc.message}); het lege certificaat is weer verwijderd."
+                out.message = _(
+                    "Upload failed ({message}); the empty certificate was removed again.", message=exc.message
+                )
                 return
             out.status = NpmChangeStatus.applied.value
-            out.message = f"Eigen certificaat '{plan.label}' staat in NPM."
+            out.message = _("Own certificate '{label}' is in NPM.", label=plan.label)
         elif action == "upload":
             assert plan.npm_id is not None
             await client.upload_certificate(
@@ -602,19 +635,19 @@ class NpmManageService:
                 data.get("intermediate_certificate"),
             )
             out.status = NpmChangeStatus.applied.value
-            out.message = f"Nieuw certificaatbestand opgeladen voor '{plan.label}'."
+            out.message = _("New certificate file uploaded for '{label}'.", label=plan.label)
         elif action == "renew":
             assert plan.npm_id is not None
             renewed = await client.renew_certificate(plan.npm_id, wait=CERTIFICATE_WAIT_SECONDS)
             out.status = NpmChangeStatus.applied.value
-            out.message = f"Certificaat {plan.label} is vernieuwd."
+            out.message = _("Certificate {label} was renewed.", label=plan.label)
             if renewed.get("expires_on"):
-                out.message += f" Geldig tot {renewed['expires_on']}."
+                out.message += _(" Valid until {expires_on}.", expires_on=renewed["expires_on"])
         elif action == "delete":
             assert plan.npm_id is not None
             await client.delete_object("certificates", plan.npm_id)
             out.status = NpmChangeStatus.applied.value
-            out.message = f"Certificaat {plan.label} is verwijderd uit NPM."
+            out.message = _("Certificate {label} was removed from NPM.", label=plan.label)
 
     @staticmethod
     async def _retry(fn):  # type: ignore[no-untyped-def]
@@ -678,13 +711,13 @@ class NpmManageService:
         try:
             await self.npm.sync(conn_id, actor)
         except Exception:  # noqa: BLE001 - de wijziging zelf is gelukt
-            log.warning("Sync na NPM-beheer mislukte", exc_info=True)
+            log.warning("Sync after Manage NPM failed", exc_info=True)
             await self.db.rollback()
 
     async def _get_change(self, change_id: UUID) -> NpmChange:
         change = await self.changes.get(change_id)
         if change is None:
-            raise NotFoundError("Wijziging niet gevonden")
+            raise NotFoundError(_("Change not found"))
         await self.db.refresh(change)
         return change
 
@@ -705,32 +738,43 @@ def _judge(
     """(reden om terug te zetten, waarschuwing) voor wat een bezoeker na de wijziging ziet."""
     kind = plan.kind
     if after.error:
-        return f"Na de wijziging is de host niet bereikbaar: {after.error}.", None
+        return _("After the change the host is not reachable: {error}.", error=after.error), None
     if kind == "proxy_host":
         m = plan.maintenance
         if m is not None:
             if after.maintenance_page and after.retry_after == str(m.retry_after):
                 return None, None
             if m.strict:
-                return f"Verwacht: {plan.expect}. Gekregen: {after.summary()}.", None
+                return _("Expected: {expect}. Got: {value}.", expect=plan.expect, value=after.summary()), None
             # Je LAN gaat erdoor: VaultX ziet dan de app zelf, met het gewone oordeel.
         if after.server_error and not (before and before.server_error):
             if plan.action == "create":
                 return None, (
-                    f"Let op: de host geeft {after.status}; nginx bereikt de app achter de host (nog) niet. "
-                    "Controleer doelhost en poort."
+                    _(
+                        (
+                            "Note: the host returns {status}; nginx doesn't reach the app behind the host "
+                            "(yet). Check target host and port."
+                        ),
+                        status=after.status,
+                    )
                 )
             earlier = before.summary() if before else "?"
-            return f"De host geeft {after.status} na de wijziging (ervoor: {earlier}).", None
+            return _(
+                "The host returns {status} after the change (before: {earlier}).",
+                status=after.status,
+                earlier=earlier,
+            ), None
         return None, None
     if kind == "redirection_host":
         code = int(current.get("forward_http_code") or 301)
         target = str(current.get("forward_domain_name") or "")
         if after.status == code and target in (after.location or ""):
             return None, None
-        return f"Verwacht: {code} naar {target}. Gekregen: {after.summary()}.", None
+        return _(
+            "Expected: {code} to {target}. Got: {value}.", code=code, target=target, value=after.summary()
+        ), None
     if kind == "dead_host":
         if after.status == 404:
             return None, None
-        return f"Verwacht: 404. Gekregen: {after.summary()}.", None
+        return _("Expected: 404. Got: {value}.", value=after.summary()), None
     return None, None

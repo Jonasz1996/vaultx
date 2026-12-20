@@ -39,6 +39,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import plugins
 from app.core.config import Settings
+from app.core.i18n import N_, _, _n
 from app.models import ApiKey, DiscoveredHost, ExpiryReminder, User, VaultCipher, VaultExpiryMark
 from app.services import job_runs, ntfy
 from app.services.authentik_client import AuthentikClient, AuthentikError
@@ -55,19 +56,19 @@ MAX_MARKS = 5000
 SOURCES = ("veld", "kaart")
 
 LABELS = {
-    "npm-certificaat": "Certificaat (NPM)",
-    "authentik-certificaat": "Certificaat in Authentik",
-    "authentik-token": "Authentik-token van VaultX",
-    "api-sleutel": "API-sleutel",
-    "kluisitem": "Kluisitem",
-    "noodtoegang": "Noodtoegang",
+    "npm-certificaat": N_("Certificate (NPM)"),
+    "authentik-certificaat": N_("Certificate in Authentik"),
+    "authentik-token": N_("VaultX's Authentik token"),
+    "api-sleutel": N_("API key"),
+    "kluisitem": N_("Vault item"),
+    "noodtoegang": N_("Emergency access"),
 }
 # Wat er gebeurt als het verloopt; noodtoegang "gaat open" in plaats van te verlopen.
-WORDING = {"noodtoegang": ("gaat open", "is open", "Gaat open op", "Open sinds")}
-DEFAULT_WORDING = ("verloopt", "verlopen", "Verloopt op", "Verlopen op")
+WORDING = {"noodtoegang": (N_("opens"), N_("is open"), N_("Opens on"), N_("Open since"))}
+DEFAULT_WORDING = (N_("expires"), N_("expired"), N_("Expires on"), N_("Expired on"))
 # Uitleg bij Opgelost als iets niet meer in de lijst staat.
-GONE = {"noodtoegang": "De aanvraag is afgehandeld (goedgekeurd, geweigerd of ingetrokken)."}
-GONE_DEFAULT = "Staat niet meer in de lijst (verwijderd, ingetrokken of niet meer in gebruik)."
+GONE = {"noodtoegang": N_("The request has been handled (approved, denied or revoked).")}
+GONE_DEFAULT = N_("No longer in the list (deleted, revoked or no longer in use).")
 
 AuthentikFactory = Callable[[], AuthentikClient]
 
@@ -97,7 +98,7 @@ class Expiring:
         return {
             "key": self.key,
             "kind": self.kind,
-            "label": LABELS[self.kind],
+            "label": _(LABELS[self.kind]),
             "name": self.name,
             "detail": self.detail,
             "expires_at": self.expires_at,
@@ -128,7 +129,7 @@ def days_left(expires_at: datetime, now: datetime) -> int:
 
 def status(days: int | None) -> str:
     if days is None:
-        return "nooit"
+        return _("never")
     if days <= 0:
         return "verlopen"
     if days <= 7:
@@ -166,8 +167,8 @@ def _when(at: datetime) -> str:
 
 def message(item: Expiring, stage: int, now: datetime) -> tuple[str, str]:
     assert item.expires_at is not None
-    label = LABELS[item.kind]
-    soon, done, soon_on, done_on = WORDING.get(item.kind, DEFAULT_WORDING)
+    label = _(LABELS[item.kind])
+    soon, done, soon_on, done_on = (_(w) for w in WORDING.get(item.kind, DEFAULT_WORDING))
     suffix = f": {item.name}" if item.name else ""
     if stage == 0:
         title = f"{label} {done}{suffix}"
@@ -175,7 +176,13 @@ def message(item: Expiring, stage: int, now: datetime) -> tuple[str, str]:
     else:
         days = max(1, days_left(item.expires_at, now))
         title = f"{label} {soon}{suffix}"
-        state = f"{soon_on} {_when(item.expires_at)} (nog {days} dag{'en' if days != 1 else ''})."
+        state = _n(
+            "{on} {when} ({count} day left).",
+            "{on} {when} ({count} days left).",
+            days,
+            on=soon_on,
+            when=_when(item.expires_at),
+        )
     return title, state + (f"\n{item.detail}" if item.detail else "")
 
 
@@ -217,13 +224,12 @@ async def _npm_certificates(db: AsyncSession, settings: Settings, out: Collected
         h = hosts[0]
         le = h.cert_provider == "letsencrypt"
         domains = ", ".join(x.primary_domain for x in hosts[:3]) + (
-            f" en {len(hosts) - 3} andere" if len(hosts) > 3 else ""
+            _(" and {value} others", value=len(hosts) - 3) if len(hosts) > 3 else ""
         )
         how = (
-            "Let's Encrypt: NPM vernieuwt het zelf; staat het hier nog, kijk dan na of poort 80 "
-            "bereikbaar is."
+            _("Let's Encrypt: NPM renews it itself; if it's still here, check that port 80 is reachable.")
             if le
-            else "Zelf opgeladen: laad een nieuw certificaat op via NPM beheren."
+            else _("Uploaded yourself: upload a new certificate through Manage NPM.")
         )
         ref = cert if isinstance(cert, int) else ntfy.hashed(cert)
         out.items.append(
@@ -231,7 +237,7 @@ async def _npm_certificates(db: AsyncSession, settings: Settings, out: Collected
                 key=f"npm-cert:{connection_id}:{ref}",
                 kind="npm-certificaat",
                 name=h.cert_name or h.primary_domain,
-                detail=f"Gebruikt door {domains}. {how}",
+                detail=_("Used by {domains}. {how}", domains=domains, how=how),
                 expires_at=h.cert_expires_at,
                 link=f"/npm/{h.organization_id}/{connection_id}/beheer?tab=certificate",
                 stages=LE_STAGES if le else STAGES,
@@ -300,7 +306,7 @@ async def _authentik_read(client: AuthentikClient, own_token: str) -> tuple[list
         try:
             providers = await client.providers_of(kind)
         except AuthentikError as exc:
-            notes.append(f"Providers ({kind}) niet te lezen: {exc.message}")
+            notes.append(_("Providers ({kind}) can't be read: {message}", kind=kind, message=exc.message))
             continue
         for p in providers:
             for f in fields:
@@ -316,17 +322,22 @@ async def _authentik_read(client: AuthentikClient, own_token: str) -> tuple[list
         if expires is None:
             continue
         users = used.get(str(kp.get("pk")), [])
-        names = ", ".join(sorted(set(users))[:4]) + (" en meer" if len(set(users)) > 4 else "")
+        names = ", ".join(sorted(set(users))[:4]) + (_(" and more") if len(set(users)) > 4 else "")
         items.append(
             Expiring(
                 key=f"authentik-cert:{kp.get('pk')}",
                 kind="authentik-certificaat",
                 name=str(kp.get("name") or kp.get("pk")),
                 detail=(
-                    f"Gebruikt door {names}. Vernieuw het in Authentik (System > Certificates) en kies het "
-                    "nieuwe bij die providers."
+                    _(
+                        (
+                            "Used by {names}. Renew it in Authentik (System > Certificates) and choose the "
+                            "new one on those providers."
+                        ),
+                        names=names,
+                    )
                     if users
-                    else "Geen provider gebruikt dit certificaat: geen herinneringen."
+                    else _("No provider uses this certificate: no reminders.")
                 ),
                 expires_at=expires,
                 link="/verloop",
@@ -346,20 +357,23 @@ async def _authentik_read(client: AuthentikClient, own_token: str) -> tuple[list
         me = await client.me()
         found = await _own_token(client, str(me.get("username") or ""), own_token)
         if found is None:
-            token_item.detail = (
-                "Vervaldatum niet gevonden (geen API-token van dit account): kijk het na in Authentik."
+            token_item.detail = _(
+                "Expiry date not found (no API token of this account): check it in Authentik."
             )
             token_item.remind = False
         elif found.get("expiring") and _parse(found.get("expires")):
             token_item.expires_at = _parse(found.get("expires"))
-            token_item.detail = (
-                f"Token '{found.get('identifier')}'. Maak tijdig een nieuw en zet het in Integraties > "
-                "Authentik-API (of VAULTX_AUTHENTIK_API_TOKEN)."
+            token_item.detail = _(
+                (
+                    "Token '{value}'. Create a new one in time and put it in Integrations > Authentik "
+                    "API (or VAULTX_AUTHENTIK_API_TOKEN)."
+                ),
+                value=found.get("identifier"),
             )
         else:
-            token_item.detail = f"Token '{found.get('identifier')}' verloopt niet."
+            token_item.detail = _("Token '{value}' doesn't expire.", value=found.get("identifier"))
     except AuthentikError as exc:
-        token_item.detail = f"Vervaldatum niet op te vragen: {exc.message}"
+        token_item.detail = _("Expiry date can't be fetched: {message}", message=exc.message)
         token_item.remind = False
     items.append(token_item)
     return items, notes
@@ -397,13 +411,19 @@ async def _api_keys(db: AsyncSession, settings: Settings, user_ids: list[UUID], 
             .order_by(ApiKey.expires_at)
         )
         for k in rows.all():
-            used = f"laatst gebruikt op {_when(k.last_used_at)}" if k.last_used_at else "nog nooit gebruikt"
+            used = (
+                _("last used on {value}", value=_when(k.last_used_at))
+                if k.last_used_at
+                else _("never used yet")
+            )
             out.items.append(
                 Expiring(
                     key=f"api-key:{k.id}",
                     kind="api-sleutel",
                     name=f"{k.name} ({k.prefix}…)",
-                    detail=f"Persoonlijke API-sleutel, {used}. Maak tijdig een nieuwe op je account.",
+                    detail=_(
+                        "Personal API key, {used}. Create a new one on your account in time.", used=used
+                    ),
                     expires_at=k.expires_at,
                     link=f"/users/{k.user_id}",
                 )
@@ -420,15 +440,20 @@ async def _vault_marks(db: AsyncSession, user_ids: list[UUID], out: Collected) -
             .order_by(VaultExpiryMark.expires_on)
         )
         for (m,) in rows.all():
-            what = "de vervaldatum van een kaart" if m.source == "kaart" else "het veld vx:verloopt"
+            what = _("the expiry date of a card") if m.source == "kaart" else _("the field vx:verloopt")
             out.items.append(
                 Expiring(
                     key=f"kluis:{m.user_id}:{m.cipher_id}",
                     kind="kluisitem",
                     name="",
                     detail=(
-                        f"Een item in je kluis ({what}). Open het verloopoverzicht met de kluis ontgrendeld "
-                        "om te zien welk."
+                        _(
+                            (
+                                "An item in your vault ({what}). Open the expiry overview with the vault "
+                                "unlocked to see which."
+                            ),
+                            what=what,
+                        )
                     ),
                     expires_at=_end_of_day(m.expires_on),
                     link="/verloop",
@@ -460,17 +485,22 @@ async def _emergency(db: AsyncSession, settings: Settings, grantor_ids: list[UUI
         for r in rows.all():
             assert r.requested_at is not None
             takeover = r.access_type == "takeover"
-            what = (
-                "je kluis overnemen (een nieuw master password zetten)" if takeover else "je kluis bekijken"
-            )
+            what = _("take over your vault (set a new master password)") if takeover else _("view your vault")
             out.items.append(
                 Expiring(
                     key=f"noodtoegang-wacht:{r.id}:{int(r.requested_at.timestamp())}",
                     kind="noodtoegang",
                     name="",
                     detail=(
-                        f"Je vertrouwde persoon vroeg noodtoegang op {_when(r.requested_at)}. Zonder "
-                        f"weigeren kan die dan {what}. Weigeren kan in de webkluis (Noodtoegang)."
+                        _(
+                            (
+                                "Your trusted person requested emergency access on {value}. Without a "
+                                "denial they can then {what}. You can deny in the web vault (Emergency "
+                                "access)."
+                            ),
+                            value=_when(r.requested_at),
+                            what=what,
+                        )
                     ),
                     expires_at=r.requested_at + timedelta(days=r.wait_days),
                     link="/vault",
@@ -622,7 +652,7 @@ async def reminder_round(
                 # Certificaten zijn infra: die meldt ClusterForge (rolverdeling 8/12). De pagina toont
                 # ze wel. Stond er nog een herinnering open, dan één keer sluiten.
                 if row is not None and row.stage is not None:
-                    if await ntfy.resolved(settings, key, ntfy.HANDOVER, click=item.link):
+                    if await ntfy.resolved(settings, key, _(ntfy.HANDOVER), click=item.link):
                         closed += 1
                     row.stage, row.updated_at = None, now
                 continue
@@ -635,7 +665,10 @@ async def reminder_round(
                 if row.stage is not None and (renewed or stage is None):
                     # Vernieuwd: Opgelost, en de stap waar het nu in valt niet opnieuw melden.
                     if await ntfy.resolved(
-                        settings, key, f"Vernieuwd: verloopt nu op {_when(item.expires_at)}.", click=item.link
+                        settings,
+                        key,
+                        _("Renewed: now expires on {value}.", value=_when(item.expires_at)),
+                        click=item.link,
                     ):
                         closed += 1
                     row.expires_at, row.stage, row.updated_at = item.expires_at, stage, now
@@ -662,7 +695,7 @@ async def reminder_round(
         for key, row in rows.items():
             if key in items or kind_of_key(key) not in out.read:
                 continue  # nog in de lijst, of de bron kon niet gelezen worden (dan niets besluiten)
-            gone = GONE.get(kind_of_key(key) or "", GONE_DEFAULT)
+            gone = _(GONE.get(kind_of_key(key) or "", _(GONE_DEFAULT)))
             if row.stage is not None and await ntfy.resolved(settings, key, gone):
                 closed += 1
             await db.delete(row)
@@ -680,7 +713,7 @@ async def run_scheduler(settings: Settings, authentik_factory: AuthentikFactory 
                 async with job_runs.track("verloop"):
                     await reminder_round(settings, authentik_factory=authentik_factory)
         except Exception as exc:  # noqa: BLE001
-            log.warning("Verloopronde mislukt: %s", type(exc).__name__)
+            log.warning("Expiry round failed: %s", type(exc).__name__)
         await asyncio.sleep(300)
 
 

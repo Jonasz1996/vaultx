@@ -10,7 +10,7 @@ import { usePluginOn } from "../api/hooks";
 import type { DetectedPlugin, SsoBeheer } from "./ssoBeheerModel";
 import { Badge, Card, Empty, ErrorBox, Loading, Modal, PageHeader } from "../components/ui";
 import { formatDate } from "../format";
-import { labels, useT } from "../i18n";
+import { labels, t as tx, useT } from "../i18n";
 
 interface PluginDef {
   key: string;
@@ -551,7 +551,7 @@ function TargetForm({
           <input
             value={f.web_url}
             onChange={set("web_url")}
-            placeholder={extern ? "https://app.voorbeeld" : `https://${f.host || "192.168.1.1"}`}
+            placeholder={extern ? tx("ui.ssoPlugins.httpsAppExample") : `https://${f.host || "192.168.1.1"}`}
             required={extern}
           />
           <small className="muted">
@@ -586,11 +586,11 @@ function TargetForm({
           <>
             <label className="field">
               {t("ssoPlugins.targetForm.issuerEmptyAuthentikFrom")}
-              <input value={f.issuer} onChange={set("issuer")} placeholder="https://authentik.voorbeeld/application/o/opnsense-fw/" />
+              <input value={f.issuer} onChange={set("issuer")} placeholder={tx("ui.ssoPlugins.httpsAuthentikExampleApplicationO")} />
             </label>
             <label className="field">
               {t("ssoPlugins.targetForm.fixedAddressesOptional")}
-              <input value={f.resolve} onChange={set("resolve")} placeholder="authentik.voorbeeld:443:192.0.2.10" />
+              <input value={f.resolve} onChange={set("resolve")} placeholder={tx("ui.ssoPlugins.authentikExample4431920")} />
               <small className="muted">{t("ssoPlugins.targetForm.onlyIfTheDevices")}</small>
             </label>
           </>

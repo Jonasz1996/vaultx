@@ -118,6 +118,68 @@
     );
   }
 
+  // ---------------------------------------------------------------- bladwijzerbalk in Links
+
+  /** Plugin links-bladwijzerbalk: de balk van deze browser = een collectie in Links (bg/bar.js). */
+  async function barBox() {
+    let b;
+    try {
+      b = await call("vx-bar");
+    } catch {
+      return null;
+    }
+    if (!b.available || (!b.pluginOn && !b.on)) return null;
+    const err = errorBox();
+    const run = (opts) => async (e) => {
+      e.target.disabled = true;
+      showError(err, null);
+      try {
+        await call("vx-bar-sync", opts);
+        await VXP.show({ view: "settings" });
+      } catch (ex) {
+        showError(err, ex);
+        e.target.disabled = false;
+      }
+    };
+    const info = b.syncedAt ? t("gesynchroniseerd {when}", { when: ago(b.syncedAt) }) : t("nog niet gesynchroniseerd");
+    return card(
+      t("Bladwijzerbalk in Links"),
+      h(
+        "label",
+        { class: "check small" },
+        h("input", {
+          type: "checkbox",
+          checked: b.on,
+          disabled: b.locked,
+          title: b.locked ? t("Ingesteld door je beheerder") : null,
+          onchange: (e) => {
+            const on = e.target.checked;
+            // Vragen in de klik zelf, vóór elke await (Firefox).
+            (on && !b.bookmarksAllowed ? ext.permissions.request({ permissions: ["bookmarks"] }).catch(() => false) : Promise.resolve(true))
+              .then((ok) => (ok ? setSettings({ barSync: on }) : null))
+              .then(() => VXP.show({ view: "settings" }))
+              .catch((ex) => showError(err, ex));
+          },
+        }),
+        ` ${t("Bladwijzerbalk syncen met een collectie in Links")}`,
+      ),
+      b.on
+        ? h("p", { class: "muted small" }, `${tn(b.bookmarks, "{n} bladwijzer", "{n} bladwijzers")}${b.name ? ` · ${t("collectie {name}", { name: b.name })}` : ""} · ${info}`)
+        : h("p", { class: "muted small" }, t("Je balk staat dan ook in Links: bewerken kan op beide plaatsen. Niet end-to-end versleuteld, zoals de rest van Links.")),
+      b.on && b.localOnly ? h("p", { class: "muted small" }, t("{n} onderdeel/onderdelen (bookmarklets, scheidingslijnen) blijven enkel in deze browser.", { n: b.localOnly })) : null,
+      b.on && b.hold
+        ? h("div", { class: "warn small", role: "alert" },
+            t("Deze browser zou {removed} van de {total} bladwijzers in Links weghalen. Klopt dat?", { removed: b.hold.removed, total: b.hold.total }),
+            h("div", { class: "row" },
+              h("button", { type: "button", onclick: run({ confirm: true }) }, t("Toch doorvoeren")),
+              h("button", { type: "button", onclick: run({ fromVaultX: true }) }, t("Terughalen uit Links"))))
+        : null,
+      b.on && b.error ? h("div", { class: "warn small", role: "alert" }, b.error) : null,
+      b.on ? h("div", { class: "row" }, h("button", { type: "button", onclick: run({}) }, t("Balk nu syncen"))) : null,
+      err,
+    );
+  }
+
   VXP.views.profileVersions = async () => {
     const err = errorBox();
     let list = [];
@@ -248,6 +310,29 @@
       },
       { label: t("Ontgrendelen met pincode") },
     );
+  }
+
+  /** Ontgrendelen met vingerafdruk, Windows Hello of Touch ID (bg/biometrie.js). */
+  function bioBox(status, err) {
+    const bio = status.bio || {};
+    if (!bio.set) {
+      return h("div", {},
+        h("button", { type: "button", onclick: () => call("vx-bio-open", { mode: "setup" }).catch((ex) => showError(err, ex)) }, t("Ontgrendelen met vingerafdruk instellen")),
+        h("p", { class: "muted small" }, t("Windows Hello, Touch ID, je telefoon of een beveiligingssleutel. Werkt ook na het opnieuw starten van de browser.")));
+    }
+    return h("div", {},
+      h("p", { class: "small" }, icon("check", 14), " ", bio.usable
+        ? t("Ontgrendelen met vingerafdruk staat aan op deze browser.")
+        : t("Je master password of sleutel veranderde: ontgrendelen met vingerafdruk is uitgezet. Ontgrendel met je master password en stel het opnieuw in.")),
+      h("button", { type: "button", onclick: async () => {
+        try {
+          await call("vx-bio-remove");
+          VXP.toast(t("Ontgrendelen met vingerafdruk uitgezet"));
+          await VXP.show({ view: "settings" });
+        } catch (ex) {
+          showError(err, ex);
+        }
+      } }, t("Uitzetten")));
   }
 
   function pinBox(status, err) {
@@ -438,7 +523,8 @@
       choose("lockAction", t("Na de time-out"), tr([["lock", nl("Vergrendelen")], ["logout", nl("Afmelden")]]), false),
       choose("clearClipboard", t("Klembord leegmaken"), tr(CLIPBOARD)),
       h("p", { class: "muted small" }, t("Na een tijd zonder activiteit (dit venster of invullen). Ontgrendelen met Authentik opent de kluis daarna vanzelf weer, behalve als je zelf vergrendelde.")),
-      pinBox(status, err));
+      pinBox(status, err),
+      bioBox(status, err));
 
     const autofill = card(t("Invullen"),
       toggle("autofill", t("Op nieuwe sites automatisch invullen")),
@@ -450,6 +536,8 @@
       toggle("askUpdate", t("Vragen om gewijzigde wachtwoorden bij te werken")),
       toggle("askInPage", t("Die vragen ook in de pagina zelf tonen")),
       toggle("contextMenu", t("VaultX in het contextmenu (rechtermuisknop)")),
+      toggle("healthWarnings", t("Melden als een ingevuld wachtwoord gelekt, zwak of hergebruikt is")),
+      toggle("phishWarnings", t("Waarschuwen als je een kluiswachtwoord intypt op een andere site")),
       toggle("passkeys", t("Aanmelden met een passkey uit de kluis")),
       h("p", { class: "muted small" }, t("Gebruikt de Bitwarden-extensie in deze browser ook passkeys? Zet het dan in één van beide uit.")),
       h("button", { type: "button", class: "nav-line", onclick: () => VXP.go({ view: "neverDomains" }) }, icon("x", 16), h("span", {}, t("Nooit vragen om op te slaan")), icon("chevron", 14)));
@@ -471,6 +559,6 @@
     // Een nieuwere versie staat bovenaan elk scherm (popup.js, updateBanner).
     const about = card(t("Over"), h("p", { class: "small" }, t("VaultX Invuller {version}", { version: status.version })));
 
-    return { node: h("div", { class: "settings-view" }, account, security, autofill, look, vault, await profileBox(), await shortcutsBox(), about, err) };
+    return { node: h("div", { class: "settings-view" }, account, security, autofill, look, vault, await profileBox(), await barBox(), await shortcutsBox(), about, err) };
   };
 })();

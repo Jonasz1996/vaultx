@@ -1,6 +1,7 @@
 // TOTP-codes (RFC 6238) en wachtwoorden genereren, volledig in de browser.
 
 import { EFF_WORD_COUNT, loadEffWords } from "./wordList";
+import { t } from "../i18n/core";
 
 export interface TotpParams {
   secret: Uint8Array<ArrayBuffer>;
@@ -18,7 +19,7 @@ function base32(input: string): Uint8Array<ArrayBuffer> {
   let value = 0;
   for (const ch of clean) {
     const idx = alphabet.indexOf(ch);
-    if (idx < 0) throw new Error("Ongeldige TOTP-sleutel");
+    if (idx < 0) throw new Error(t("ui.generate.invalidTotp"));
     value = (value << 5) | idx;
     bits += 5;
     if (bits >= 8) {

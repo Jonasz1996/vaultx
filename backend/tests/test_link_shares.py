@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 from sqlalchemy import select, update
 
 from app.core.db import get_sessionmaker
+from app.core.i18n import translate
 from app.models import LinkShare, User
 from app.services import link_shares
 from tests.conftest import PUBLIC_URL
@@ -170,7 +171,7 @@ async def test_expired_revoked_and_unknown_links(make_client, admin):
     for wrong in ("a" * 43, "kort", "met spatie " * 4, token + "x" * 60):
         r = await _open(anon, wrong)
         assert r.status_code in (404, 422), (wrong, r.text)
-    assert (await _open(anon, "a" * 43)).json()["detail"] == link_shares.UNKNOWN
+    assert (await _open(anon, "a" * 43)).json()["detail"] == translate("nl", link_shares.UNKNOWN)
 
     await _set_share(created["share"]["id"], expires_at=datetime.now(UTC) - timedelta(minutes=1))
     r = await _open(anon, token)

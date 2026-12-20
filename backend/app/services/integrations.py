@@ -28,6 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings, env_names
 from app.core.errors import InvalidOperationError
+from app.core.i18n import N_, _
 from app.core.security import open_secret, seal_secret
 from app.models import IntegrationSetting
 from app.services.audit import AuditService
@@ -51,195 +52,226 @@ class FieldDef:
 
 
 GROUPS: dict[str, str] = {
-    "authentik": "Authentik-API",
-    "login": "Inloggen via Authentik",
-    "ntfy": "Meldingen (ntfy)",
-    "hibp": "Have I Been Pwned",
-    "push": "Pushmeldingen op gsm (Bitwarden-relay)",
-    "media": "Sync met media",
-    "over": "Over & updates",
-    "taal": "Taal",
+    "authentik": N_("Authentik API"),
+    "login": N_("Logging in through Authentik"),
+    "ntfy": N_("Notifications (ntfy)"),
+    "hibp": N_("Have I Been Pwned"),
+    "push": N_("Push notifications on phones (Bitwarden relay)"),
+    "media": N_("Sync with media"),
+    "over": N_("About & updates"),
+    "taal": N_("Language"),
 }
 
 FIELDS: tuple[FieldDef, ...] = (
     FieldDef(
         "authentik_api_url",
         "authentik",
-        "URL van Authentik",
+        N_("Authentik URL"),
         "url",
-        "Bv. https://authentik.example.com. Leeg = scheme en host van de OIDC-issuer.",
+        N_("E.g. https://authentik.example.com. Empty = scheme and host of the OIDC issuer."),
     ),
     FieldDef(
         "authentik_api_token",
         "authentik",
-        "API-token",
+        N_("API token"),
         "secret",
-        "Token van een serviceaccount (Directory > Tokens and App passwords, intent API). "
-        "Nodig voor de SSO-migratie, Beschermen met Authentik en de LDAP-outpost.",
+        N_(
+            "Token of a service account (Directory > Tokens and App passwords, intent API). Needed for "
+            "the SSO migration, Protect with Authentik and the LDAP outpost."
+        ),
     ),
     FieldDef(
         "authentik_public_url",
         "authentik",
-        "Publieke URL",
+        N_("Public URL"),
         "url",
-        "Zoals browsers en apps Authentik bereiken. Leeg = zoals de URL hierboven.",
+        N_("How browsers and apps reach Authentik. Empty = like the URL above."),
     ),
-    FieldDef("authentik_verify_tls", "authentik", "TLS-certificaat controleren", "bool"),
+    FieldDef("authentik_verify_tls", "authentik", N_("Verify the TLS certificate"), "bool"),
     FieldDef(
         "oidc_new_accounts",
         "login",
-        "Nieuwe accounts via Authentik toestaan",
+        N_("Allow new accounts through Authentik"),
         "bool",
-        "Uit (aanbevolen): een onbekend Authentik-account kan enkel koppelen aan een bestaand account; "
-        "nieuwe accounts maakt een beheerder aan. Aan: het keuzescherm biedt ook 'Nieuw VaultX-account'.",
+        N_(
+            "Off (recommended): an unknown Authentik account can only link to an existing account; an "
+            "administrator creates new accounts. On: the choice screen also offers 'New VaultX "
+            "account'."
+        ),
     ),
     FieldDef(
         "ntfy_url",
         "ntfy",
-        "Server",
+        N_("Server"),
         "url",
-        "Bv. http://ntfy.lan of https://ntfy.example.com (ClusterForge zet NTFY_URL). Leeg = melden "
-        "staat uit. Een volledige topic-URL "
-        "zoals https://ntfy.sh/mijn-geheim-topic kan ook (dan zonder topic hieronder).",
+        N_(
+            "E.g. http://ntfy.lan or https://ntfy.example.com (ClusterForge sets NTFY_URL). Empty = "
+            "notifications are off. A full topic URL such as https://ntfy.sh/my-secret-topic works too "
+            "(then without a topic below)."
+        ),
         placeholder="https://ntfy.example.com",
     ),
     FieldDef(
         "ntfy_token",
         "ntfy",
-        "Access token",
+        N_("Access token"),
         "secret",
-        "Schrijf-token van het app-account (app-vaultx). Zonder token staat melden uit.",
+        N_("Write token of the app account (app-vaultx). Without a token, notifications are off."),
     ),
     FieldDef(
         "ntfy_topic",
         "ntfy",
-        "Topic",
+        N_("Topic"),
         "text",
-        "Leeg = vaultx. Het token mag enkel schrijven op vaultx en vaultx-*.",
+        N_("Empty = vaultx. The token may only write to vaultx and vaultx-*."),
         pattern=r"^[A-Za-z0-9_-]{1,64}$",
         placeholder="vaultx",
     ),
     FieldDef(
         "ntfy_min_priority",
         "ntfy",
-        "Minimale prioriteit",
+        N_("Minimum priority"),
         "choice",
-        "Meldingen met een lagere prioriteit gaan niet weg. Vaste tabel voor alle apps: 5 dienst plat of "
-        "dataverlies, 4 degraded of back-up mislukt, 3 waarschuwing, 2 info, 1 gelukt/ruis.",
+        N_(
+            "Notifications with a lower priority are not sent. Fixed table for all apps: 5 service "
+            "down or data loss, 4 degraded or backup failed, 3 warning, 2 info, 1 success/noise."
+        ),
         options=(
-            (1, "1 gelukt/ruis"),
-            (2, "2 info"),
-            (3, "3 waarschuwing"),
-            (4, "4 degraded/back-up mislukt"),
-            (5, "5 dienst plat/dataverlies"),
+            (1, N_("1 success/noise")),
+            (2, N_("2 info")),
+            (3, N_("3 warning")),
+            (4, N_("4 degraded/backup failed")),
+            (5, N_("5 service down/data loss")),
         ),
     ),
     FieldDef(
         "ntfy_exports",
         "ntfy",
-        "Melding bij een volledige export",
+        N_("Notify on a full export"),
         "bool",
-        "Aan (aanbevolen): prioriteit 3 als iemand de hele Configs-kluis, alle notities of een noodkit "
-        "exporteert, zonder naam of inhoud. Was jij het niet, dan gebruikt iemand anders je sessie.",
+        N_(
+            "On (recommended): priority 3 when someone exports the whole Configs vault, all notes or "
+            "an emergency kit, without name or content. If it wasn't you, someone else is using your "
+            "session."
+        ),
     ),
     FieldDef(
         "ntfy_infra",
         "ntfy",
-        "Ook infra melden (zonder ClusterForge)",
+        N_("Also report infrastructure (without ClusterForge)"),
         "bool",
-        "Uit (aanbevolen): dienst plat, back-ups, certificaten van hosts en de LDAP-outpost meldt "
-        "ClusterForge. Enkel aanzetten als VaultX zonder ClusterForge draait.",
+        N_(
+            "Off (recommended): ClusterForge reports service down, backups, host certificates and the "
+            "LDAP outpost. Only switch this on when VaultX runs without ClusterForge."
+        ),
     ),
     FieldDef(
         "hibp_enabled",
         "hibp",
-        "Gelekte wachtwoorden opzoeken",
+        N_("Look up leaked passwords"),
         "bool",
-        "Wachtwoordgezondheid vraagt api.pwnedpasswords.com (enkel 5 tekens van de hash).",
+        N_("Password health asks api.pwnedpasswords.com (only 5 characters of the hash)."),
     ),
     FieldDef(
         "push_region",
         "push",
-        "Regio",
+        N_("Region"),
         "choice",
-        "De Data Region die je op bitwarden.com/host koos: bitwarden.com (VS) of bitwarden.eu (EU).",
-        options=((1, "VS (bitwarden.com)"), (2, "EU (bitwarden.eu)")),
+        N_("The Data Region you chose on bitwarden.com/host: bitwarden.com (US) or bitwarden.eu (EU)."),
+        options=((1, N_("US (bitwarden.com)")), (2, N_("EU (bitwarden.eu)"))),
     ),
     FieldDef(
         "push_installation_id",
         "push",
-        "Installatie-id",
+        N_("Installation id"),
         "text",
-        "Gratis aan te vragen op bitwarden.com/host, met een e-mailadres van jou.",
+        N_("Free to request on bitwarden.com/host, with an e-mail address of yours."),
         pattern=r"^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$",
         placeholder="00000000-0000-0000-0000-000000000000",
     ),
     FieldDef(
         "push_installation_key",
         "push",
-        "Installatiesleutel",
+        N_("Installation key"),
         "secret",
-        "Hoort bij die installatie-id. Zonder id en sleutel gaat er niets naar Bitwarden.",
+        N_("Belongs to that installation id. Without id and key nothing goes to Bitwarden."),
     ),
     FieldDef(
         "media_sync_url",
         "media",
-        "URL van media",
+        N_("Media URL"),
         "url",
-        "Bv. https://media.example.com. VaultX zet daar af en toe een versleutelde, alleen-lezen "
-        "snapshot van je kluizen en notities (docs/media-sync.md).",
+        N_(
+            "E.g. https://media.example.com. Now and then VaultX puts an encrypted, read-only snapshot "
+            "of your vaults and notes there (docs/media-sync.md)."
+        ),
     ),
-    FieldDef("media_sync_token", "media", "Token van media", "secret", "Aangemaakt in media voor VaultX."),
+    FieldDef("media_sync_token", "media", N_("Media token"), "secret", N_("Created in media for VaultX.")),
     FieldDef(
         "media_sync_passphrase",
         "media",
-        "Wachtzin voor de snapshot",
+        N_("Snapshot passphrase"),
         "secret",
-        "Versleutelt de hele snapshot (bovenop de kluisversleuteling). Bewaar ze ook buiten VaultX "
-        "(bv. in je noodkit): zonder kan niemand de snapshot openen, ook jij niet.",
+        N_(
+            "Encrypts the whole snapshot (on top of the vault encryption). Keep it outside VaultX as "
+            "well (for example in your emergency kit): without it nobody can open the snapshot, not "
+            "even you."
+        ),
     ),
     FieldDef(
         "default_locale",
         "taal",
-        "Standaardtaal",
+        N_("Default language"),
         "text",
-        "Taal van de webinterface voor wie zelf niets koos (elke gebruiker kiest zelf onder zijn naam). "
-        "en = English, nl = Nederlands. Leeg = VAULTX_DEFAULT_LOCALE (standaard en).",
+        N_(
+            "Language of the web interface for anyone who didn't choose one (every user chooses under "
+            "their own name). en = English, nl = Nederlands. Empty = VAULTX_DEFAULT_LOCALE (default "
+            "en)."
+        ),
         pattern=r"^[a-z]{2}(-[A-Z]{2})?$",
         placeholder="en",
     ),
     FieldDef(
         "releases_url",
         "over",
-        "Releases op GitHub",
+        N_("Releases on GitHub"),
         "url",
-        "De repo waar de releases van VaultX staan, bv. https://github.com/<organisatie>/vaultx. "
-        "Over & updates vraagt er enkel naar als een beheerder op Controleren klikt. Leeg = "
-        "VAULTX_UPDATES_REPO.",
+        N_(
+            "The repository with the VaultX releases, e.g. https://github.com/<organization>/vaultx. "
+            "About & updates only asks it when an administrator clicks Check. Empty = "
+            "VAULTX_UPDATES_REPO."
+        ),
         placeholder="https://github.com/<organisatie>/vaultx",
     ),
     FieldDef(
         "docs_url",
         "over",
-        "Documentatie",
+        N_("Documentation"),
         "url",
-        "Link naar de documentatie (bv. de GitHub Pages-site). Leeg = de map docs/ van de repo hierboven.",
+        N_(
+            "Link to the documentation (e.g. the GitHub Pages site). Empty = the docs/ folder of the "
+            "repository above."
+        ),
     ),
     FieldDef(
         "sponsor_url",
         "over",
-        "GitHub Sponsors",
+        N_("GitHub Sponsors"),
         "url",
-        "Knop *Sponsor on GitHub* onderaan Over & updates, zonder pop-ups. Leeg = VAULTX_SPONSOR_URL "
-        "(standaard de sponsorpagina van het project).",
+        N_(
+            "Button *Sponsor on GitHub* at the bottom of About & updates, without pop-ups. Empty = "
+            "VAULTX_SPONSOR_URL (by default the project's sponsor page)."
+        ),
     ),
     FieldDef(
         "coffee_url",
         "over",
-        "Buy me a coffee",
+        N_("Buy me a coffee"),
         "url",
-        "Knop *Buy me a coffee* onderaan Over & updates, zonder pop-ups. Leeg = VAULTX_COFFEE_URL "
-        "(standaard de pagina van het project).",
+        N_(
+            "Button *Buy me a coffee* at the bottom of About & updates, without pop-ups. Empty = "
+            "VAULTX_COFFEE_URL (by default the project's page)."
+        ),
     ),
 )
 BY_KEY = {f.key: f for f in FIELDS}
@@ -297,7 +329,7 @@ async def load(db: AsyncSession, settings: Settings) -> None:
         try:
             raw = json.loads(open_secret(master, row.value_ciphertext, _context(row.key)))
         except Exception:  # noqa: BLE001 - SealedSecretError: andere VAULTX_SECRET_KEY
-            log.warning("Integratie-instelling %s niet te ontsleutelen (andere VAULTX_SECRET_KEY?)", row.key)
+            log.warning("Integration setting %s can't be decrypted (different VAULTX_SECRET_KEY?)", row.key)
             unreadable.add(row.key)
             continue
         values[row.key] = _decode(fd, raw)
@@ -314,33 +346,39 @@ def due(settings: Settings) -> bool:
 def _clean(fd: FieldDef, value: Any) -> Any:
     if fd.kind == "bool":
         if not isinstance(value, bool):
-            raise InvalidOperationError(f"{fd.label}: aan of uit")
+            raise InvalidOperationError(_("{label}: on or off", label=fd.label))
         return value
     if fd.kind == "choice":
-        allowed = [v for v, _ in fd.options]
+        allowed = [v for v, _unused in fd.options]
         if isinstance(value, str) and value.strip().isdigit():
             value = int(value.strip())
         if isinstance(value, bool) or value not in allowed:
-            raise InvalidOperationError(f"{fd.label}: kies uit {', '.join(map(str, allowed))}")
+            raise InvalidOperationError(
+                _("{label}: choose from {value}", label=fd.label, value=", ".join(map(str, allowed)))
+            )
         return value
     if not isinstance(value, str):
-        raise InvalidOperationError(f"{fd.label}: tekst verwacht")
+        raise InvalidOperationError(_("{label}: text expected", label=fd.label))
     value = value.strip()
     if fd.kind == "text" and value and fd.pattern and not re.match(fd.pattern, value):
         if fd.key == "default_locale":
-            raise InvalidOperationError(f"{fd.label}: een taalcode zoals en of nl")
+            raise InvalidOperationError(_("{label}: a language code such as en or nl", label=fd.label))
         if fd.key == "push_installation_id":
-            raise InvalidOperationError(f"{fd.label}: een id zoals 00000000-0000-0000-0000-000000000000")
-        raise InvalidOperationError(f"{fd.label}: enkel letters, cijfers, - en _")
+            raise InvalidOperationError(
+                _("{label}: an id like 00000000-0000-0000-0000-000000000000", label=fd.label)
+            )
+        raise InvalidOperationError(_("{label}: only letters, digits, - and _", label=fd.label))
     if fd.kind == "url":
         value = value.rstrip("/")
         parts = urlsplit(value)
         if parts.scheme not in ("http", "https") or not parts.netloc:
-            raise InvalidOperationError(f"{fd.label}: geef een adres dat met http:// of https:// begint")
+            raise InvalidOperationError(
+                _("{label}: give an address that starts with http:// or https://", label=fd.label)
+            )
     if not value:
-        raise InvalidOperationError(f"{fd.label}: leeg; gebruik 'wissen' om de env-variabele te gebruiken")
+        raise InvalidOperationError(_("{label}: empty; use 'clear' to use the env variable", label=fd.label))
     if len(value) > 4096:
-        raise InvalidOperationError(f"{fd.label}: te lang")
+        raise InvalidOperationError(_("{label}: too long", label=fd.label))
     return value
 
 
@@ -399,7 +437,7 @@ class IntegrationService:
         changed: list[str] = []
         for key in clear:
             if key not in BY_KEY:
-                raise InvalidOperationError(f"Onbekende instelling: {key}")
+                raise InvalidOperationError(_("Unknown setting: {key}", key=key))
             row = await self.db.get(IntegrationSetting, key)
             if row is not None:
                 await self.db.delete(row)
@@ -407,7 +445,7 @@ class IntegrationService:
         for key, value in values.items():
             fd = BY_KEY.get(key)
             if fd is None:
-                raise InvalidOperationError(f"Onbekende instelling: {key}")
+                raise InvalidOperationError(_("Unknown setting: {key}", key=key))
             if key in clear:
                 continue
             sealed = seal_secret(master, json.dumps(_clean(fd, value)), _context(key))
@@ -455,7 +493,7 @@ async def refresh(settings: Settings) -> None:
             async with get_sessionmaker()() as db:
                 await load(db, settings)
         except Exception as exc:  # noqa: BLE001
-            log.warning("Integratie-instellingen niet geladen: %s", type(exc).__name__)
+            log.warning("Integration settings not loaded: %s", type(exc).__name__)
             _loaded_at = time.monotonic()
 
 

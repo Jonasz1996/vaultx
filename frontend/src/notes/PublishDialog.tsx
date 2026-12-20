@@ -9,7 +9,7 @@ import { api } from "../api/client";
 import type { NotePublication, NotePublicationCreated } from "../api/types";
 import { ErrorBox, Loading, Modal } from "../components/ui";
 import { formatDate, formatSize } from "../format";
-import { useT } from "../i18n";
+import { t as tx, useT } from "../i18n";
 import { MAX_BYTES, preparePublish, PUBLISH_DAYS, type Prepared } from "./publish";
 
 const PUBS = "/api/v1/me/notes/publications";
@@ -128,7 +128,7 @@ export default function PublishDialog({
   }, [html, labelKey]);
 
   const refresh = () => void qc.invalidateQueries({ queryKey: KEY });
-  const body = () => ({ title: title.trim() || noteTitle || "Notitie", html: prepared?.html ?? "", days });
+  const body = () => ({ title: title.trim() || noteTitle || tx("notesUi.publishDialog.note"), html: prepared?.html ?? "", days });
   const done = (message: string) => {
     setNotice(message);
     refresh();

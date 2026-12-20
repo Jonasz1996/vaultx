@@ -16,6 +16,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ConflictError, NotFoundError
+from app.core.i18n import _
 from app.models import VaultAccount, VaultConfigFile, VaultConfigVersion
 from app.repositories import VaultAccountRepository
 from app.repositories.configs import VaultConfigFileRepository, VaultConfigVersionRepository
@@ -30,7 +31,7 @@ class StaleConfigError(ConflictError):
     """Een ander tabblad of toestel heeft het bestand intussen gewijzigd."""
 
     def __init__(self, current: VaultConfigFile) -> None:
-        super().__init__("Dit bestand is intussen elders gewijzigd")
+        super().__init__(_("This file was changed elsewhere in the meantime"))
         self.current = current
 
 
@@ -45,13 +46,13 @@ class ConfigsService:
     async def _account(self, p: Principal) -> VaultAccount:
         account = await self.accounts.get(p.user.id)
         if account is None:
-            raise NotFoundError("Activeer eerst je kluis op de pagina Mijn kluis")
+            raise NotFoundError(_("Activate your vault first on the My vault page"))
         return account
 
     async def _file(self, p: Principal, file_id: UUID, *, lock: bool = False) -> VaultConfigFile:
         f = await self.files.owned(p.user.id, file_id, lock=lock)
         if f is None:
-            raise NotFoundError("Bestand niet gevonden")
+            raise NotFoundError(_("File not found"))
         return f
 
     async def _record(self, p: Principal, action: str, file_id: UUID | None, **details) -> None:
@@ -76,7 +77,7 @@ class ConfigsService:
             await self.db.flush()
         except IntegrityError as exc:
             await self.db.rollback()
-            raise ConflictError("Er bestaat al een bestand met dat id") from exc
+            raise ConflictError(_("A file with that id already exists")) from exc
 
     async def list(self, p: Principal) -> list[VaultConfigFile]:
         account = await self._account(p)

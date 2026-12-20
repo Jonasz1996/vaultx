@@ -70,13 +70,13 @@ def app_out(a: Application) -> ApplicationOut:
 @router.get(
     "/catalog",
     response_model=list[ApplicationOut],
-    summary="Applicatiecatalogus over alle zichtbare organisaties",
+    summary="Application catalog across all visible organizations",
 )
 async def catalog(
     p: CurrentPrincipal,
     db: DbSession,
     organization_id: UUID | None = None,
-    q: Annotated[str | None, Query(max_length=100, description="Zoekt in naam, URL en type")] = None,
+    q: Annotated[str | None, Query(max_length=100, description="Searches in name, URL and type")] = None,
     status_: Annotated[AppStatusLiteral | None, Query(alias="status")] = None,
 ):
     apps = await CatalogService(db).list(p, organization_id=organization_id, q=q, status=status_)

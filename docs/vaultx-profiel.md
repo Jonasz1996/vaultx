@@ -34,6 +34,10 @@ Chrome kan sinds 2025 twee bladwijzerbalken hebben: in je Google-account en enke
 De extensie synct de map waar Chrome nieuwe bladwijzers in zet (die van je account als je
 aangemeld bent) en laat de andere staan.
 
+Wil je de bladwijzerbalk ook in **Links** zien en bewerken, zet dan per browser *Bladwijzerbalk in Links*
+aan (plugin `links-bladwijzerbalk`, zie [links.md](links.md#bladwijzerbalk-in-links-plugin-links-bladwijzerbalk-experimenteel)).
+Het profiel synct de balk dan niet meer; de rest blijft versleuteld in het profiel.
+
 ## Versleuteling
 
 De extensie maakt van je bladwijzers JSON, comprimeert die (gzip) en versleutelt het met de

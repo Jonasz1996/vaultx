@@ -50,16 +50,27 @@ async def count_failure(
 def _notify(table: str, pk: Any, max_failed: int, lockout_minutes: int) -> None:
     """ntfy-melding (plugin ntfy) op de achtergrond: zonder wie, enkel wat er gebeurde."""
     from app.core.config import get_settings
+    from app.core.i18n import _
     from app.services import ntfy
 
     vault = table == "vault_accounts"
     ntfy.later(
         get_settings(),
         f"vergrendeld:{table}:{pk}",
-        "Kluis vergrendeld" if vault else "Account vergrendeld",
-        f"Na {max_failed} foute pogingen na elkaar is "
-        + ("een kluis" if vault else "een VaultX-account")
-        + f" {lockout_minutes} minuten vergrendeld. Was jij het niet? Kijk in de auditlog vanwaar het kwam.",
+        _("Vault locked") if vault else _("Account locked"),
+        _(
+            "After {failed} failed attempts in a row a vault is locked for {minutes} minutes. Wasn't that "
+            "you? Check in the audit log where it came from.",
+            failed=max_failed,
+            minutes=lockout_minutes,
+        )
+        if vault
+        else _(
+            "After {failed} failed attempts in a row a VaultX account is locked for {minutes} minutes. "
+            "Wasn't that you? Check in the audit log where it came from.",
+            failed=max_failed,
+            minutes=lockout_minutes,
+        ),
         priority=ntfy.WAARSCHUWING,
         tags=("lock",),
         click="/audit?outcome=failure",

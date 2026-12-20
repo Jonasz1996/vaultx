@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 // NPM beheren > Beveiliging (backlog 199): welke beveiligingsinstellingen van NPM een proxy host mist
 // en wat VaultX dan aanzet. De backend zegt per host wat ontbreekt (npm_detect.hardening).
 
@@ -14,28 +15,30 @@ export interface HardeningInfo {
 export const SETTINGS: { key: Setting; label: string; why: string; byDefault: boolean }[] = [
   {
     key: "ssl_forced",
-    label: "TLS afdwingen",
-    why: "NPM stuurt http door naar https, zodat niets onversleuteld over het net gaat.",
+    get label() {
+      return t("npmUi.npmHardeningModel.forceTls");
+    },
+    get why() { return t("npmUi.npmHardeningModel.npmRedirectsHttpToHttps"); },
     byDefault: true,
   },
   {
     key: "http2_support",
     label: "HTTP/2",
-    why: "Sneller over https. Aan de app verandert niets.",
+    get why() { return t("npmUi.npmHardeningModel.fasterOverHttpsNothingChanges"); },
     byDefault: true,
   },
   {
     key: "hsts_enabled",
     label: "HSTS",
-    why:
-      "De browser gebruikt daarna lange tijd enkel nog https voor deze naam, ook als je HSTS later weer uitzet. " +
-      "Open je de app thuis ook via http met dezelfde naam, laat het dan uit. Daarom staat het niet vooraf aangevinkt.",
+    get why() {
+      return t("npmUi.npmHardeningModel.hstsWhy");
+    },
     byDefault: false,
   },
   {
     key: "block_exploits",
     label: "Block Common Exploits",
-    why: "NPM weigert bekende aanvalspatronen in de URL (SQL-injectie, bestandspaden).",
+    get why() { return t("npmUi.npmHardeningModel.npmRefusesKnownAttackPatterns"); },
     byDefault: true,
   },
 ];

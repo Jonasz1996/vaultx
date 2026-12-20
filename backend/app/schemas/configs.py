@@ -6,6 +6,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
 
+from app.core.i18n import _
 from app.schemas.common import ORMModel
 from app.schemas.vault import ENC_STRING_TYPE2
 
@@ -16,25 +17,25 @@ MAX_CONFIG_CONTENT = 1_000_000
 
 class ConfigContent(BaseModel):
     content: str = Field(
-        max_length=MAX_CONFIG_CONTENT, description="EncString (type 2) met pad, taal en inhoud"
+        max_length=MAX_CONFIG_CONTENT, description="EncString (type 2) with path, language and content"
     )
 
     @field_validator("content")
     @classmethod
     def _enc_string(cls, v: str) -> str:
         if not ENC_STRING_TYPE2.match(v):
-            raise ValueError("verwacht een EncString van type 2 (AES-256-CBC-HMAC)")
+            raise ValueError(_("expected an EncString of type 2 (AES-256-CBC-HMAC)"))
         return v
 
 
 class ConfigCreate(ConfigContent):
     # De browser kiest het id en versleutelt het mee: zo kan de server twee bestanden niet
     # ongemerkt omwisselen.
-    id: UUID = Field(description="Door de client gekozen id (UUID v4)")
+    id: UUID = Field(description="Id chosen by the client (UUID v4)")
 
 
 class ConfigUpdate(ConfigContent):
-    base_revision: int = Field(ge=1, description="Revisie waarop de wijziging gebaseerd is")
+    base_revision: int = Field(ge=1, description="Revision the change is based on")
 
 
 class ConfigImport(BaseModel):
@@ -53,11 +54,11 @@ class ConfigTransferReport(BaseModel):
     Bitwarden's "kluis geëxporteerd")."""
 
     event: Literal["export", "import"]
-    files: int = Field(ge=0, le=MAX_REPORTED, description="Export: bestanden in de zip. Import: nieuw")
-    whole: bool = Field(default=False, description="Export: de hele Configs-kluis, niet één map")
-    updated: int = Field(default=0, ge=0, le=MAX_REPORTED, description="Import: bijgewerkt")
-    unchanged: int = Field(default=0, ge=0, le=MAX_REPORTED, description="Import: al gelijk")
-    skipped: int = Field(default=0, ge=0, le=MAX_REPORTED, description="Import: niet meegekomen")
+    files: int = Field(ge=0, le=MAX_REPORTED, description="Export: files in the zip. Import: new")
+    whole: bool = Field(default=False, description="Export: the whole Configs vault, not one folder")
+    updated: int = Field(default=0, ge=0, le=MAX_REPORTED, description="Import: updated")
+    unchanged: int = Field(default=0, ge=0, le=MAX_REPORTED, description="Import: already equal")
+    skipped: int = Field(default=0, ge=0, le=MAX_REPORTED, description="Import: not carried over")
 
 
 class ConfigOut(ORMModel):

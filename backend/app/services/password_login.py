@@ -29,6 +29,7 @@ from app.core.errors import (
     PermissionDeniedError,
     TooManyAttemptsError,
 )
+from app.core.i18n import N_, _
 from app.core.security import (
     SealedSecretError,
     dummy_password_hash,
@@ -49,9 +50,9 @@ from app.services.webauthn import SCOPE_LOGIN, WebAuthnError, WebAuthnService
 
 log = logging.getLogger(__name__)
 
-WRONG_CREDENTIALS = "Gebruikersnaam of wachtwoord is onjuist"
-TEMPORARY_EXPIRED = (
-    "Je tijdelijke wachtwoord is verlopen. Vraag je systeembeheerder om je account opnieuw te resetten."
+WRONG_CREDENTIALS = N_("Username or password is incorrect")
+TEMPORARY_EXPIRED = N_(
+    "Your temporary password has expired. Ask your system administrator to reset your account again."
 )
 MAX_PASSWORD_LENGTH = 1024
 # Zo lang heb je na een juist wachtwoord om je sleutel aan te raken.
@@ -64,9 +65,10 @@ TEMPORARY_PASSWORD_MINUTES = 60
 _TEMP_ALPHABET = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 
-MFA_REQUIRED_OUTSIDE = (
-    "Van buitenaf vraagt VaultX na je wachtwoord altijd een tweede stap. Stel op je accountpagina een "
-    "authenticator-app of beveiligingssleutel in (thuis, of na een login via Authentik)."
+MFA_REQUIRED_OUTSIDE = N_(
+    "From outside VaultX always asks for a second step after your password. Set up an "
+    "authenticator app or security key on your account page (at home, or after a login through "
+    "Authentik)."
 )
 
 
@@ -93,10 +95,10 @@ def open_login_totp(settings: Settings, user_id: UUID, sealed: bytes) -> str:
 
 
 # Het geheim van de authenticator-app gaat niet open met deze VAULTX_SECRET_KEY (docs/backup.md).
-LOGIN_TOTP_UNREADABLE = (
-    "De code van je authenticator-app is op deze server niet na te kijken: VAULTX_SECRET_KEY is veranderd "
-    "sinds je de app koppelde. Gebruik je herstelcode of een beveiligingssleutel, of vraag een beheerder "
-    "om je tweede stap uit te zetten (python -m app.cli reset-login-2fa)."
+LOGIN_TOTP_UNREADABLE = N_(
+    "The code of your authenticator app can't be checked on this server: VAULTX_SECRET_KEY "
+    "changed since you linked the app. Use your recovery code or a security key, or ask an "
+    "administrator to turn off your second step (python -m app.cli reset-login-2fa)."
 )
 
 
@@ -132,15 +134,20 @@ class PasswordChangeRequired:
 
 def new_temporary_password() -> str:
     """Vier groepen van vijf tekens (ruim 110 bits), makkelijk over te typen."""
-    return "-".join("".join(secrets.choice(_TEMP_ALPHABET) for _ in range(5)) for _ in range(4))
+    return "-".join("".join(secrets.choice(_TEMP_ALPHABET) for _unused in range(5)) for _unused in range(4))
 
 
 def check_password_policy(settings: Settings, password: str, user: User | None = None) -> None:
     """Geen eisen aan het wachtwoord, behalve dat het niet leeg mag zijn."""
     if not password:
-        raise InvalidOperationError("Vul een wachtwoord in")
+        raise InvalidOperationError(_("Fill in a password"))
     if len(password) > MAX_PASSWORD_LENGTH:
-        raise InvalidOperationError(f"Het wachtwoord mag hoogstens {MAX_PASSWORD_LENGTH} tekens lang zijn")
+        raise InvalidOperationError(
+            _(
+                "The password may be at most {MAX_PASSWORD_LENGTH} characters long",
+                MAX_PASSWORD_LENGTH=MAX_PASSWORD_LENGTH,
+            )
+        )
 
 
 def set_password(user: User, password: str) -> None:
@@ -202,7 +209,7 @@ class PasswordLoginService:
                 outcome="denied",
                 target_type="user",
                 target_id=user.id,
-                details={"method": "password", "reason": "tijdelijk wachtwoord: eerst een eigen kiezen"},
+                details={"method": "password", "reason": _("temporary password: choose your own first")},
             )
             await self.db.commit()
             ticket = self._change_tickets().dumps({"u": str(user.id), "p": self._password_mark(user)})
@@ -213,9 +220,9 @@ class PasswordLoginService:
             if external and self.settings.external_login_require_mfa:
                 # Van buitenaf nooit met enkel een wachtwoord (Jonas, 1/12).
                 await self._deny(
-                    user, Actor.for_user(user, meta), "denied", "van buitenaf: tweede stap verplicht"
+                    user, Actor.for_user(user, meta), "denied", _("from outside: second step required")
                 )
-                raise PermissionDeniedError(MFA_REQUIRED_OUTSIDE)
+                raise PermissionDeniedError(_(MFA_REQUIRED_OUTSIDE))
             await self._finish(user, Actor.for_user(user, meta), password, external=external)
             return user
         await self.db.commit()
@@ -240,7 +247,7 @@ class PasswordLoginService:
         """Tweede stap na het wachtwoord: een gekoppelde sleutel, een code uit de authenticator-app
         of de herstelcode. Een fout
         telt mee voor dezelfde vergrendeling als een fout wachtwoord."""
-        expired = AuthenticationError("De login is verlopen. Vul je wachtwoord opnieuw in.")
+        expired = AuthenticationError(_("The login has expired. Fill in your password again."))
         try:
             data = self._tickets().loads(ticket, max_age=SECOND_STEP_SECONDS)
             user_id = UUID(str(data["u"]))
@@ -252,20 +259,22 @@ class PasswordLoginService:
         now = datetime.now(UTC)
         actor = Actor.for_user(user, meta)
         if user.locked_until is not None and user.locked_until > now:
-            await self._deny(user, actor, "denied", "tijdelijk vergrendeld na te veel foute pogingen")
+            await self._deny(user, actor, "denied", _("temporarily locked after too many failed attempts"))
             raise TooManyAttemptsError(
-                "Te veel foute pogingen. Wachtwoordlogin voor dit account is tijdelijk vergrendeld; "
-                "probeer het later opnieuw."
+                _(
+                    "Too many failed attempts. Password login for this account is temporarily locked; "
+                    "try again later."
+                )
             )
         if not user.is_active:
-            await self._deny(user, actor, "denied", "account gedeactiveerd in VaultX")
-            raise AuthenticationError("Dit account is gedeactiveerd in VaultX")
+            await self._deny(user, actor, "denied", _("account deactivated in VaultX"))
+            raise AuthenticationError(_("This account is deactivated in VaultX"))
         webauthn = WebAuthnService(self.db, self.settings)
         via: str | None = None
         if security_key:
             try:
                 cred = await webauthn.verify(user.id, SCOPE_LOGIN, security_key)
-                via = f"beveiligingssleutel ({cred.name})"
+                via = _("security key ({name})", name=cred.name)
             except WebAuthnError:
                 via = None
         elif code:
@@ -274,8 +283,8 @@ class PasswordLoginService:
                     via = "authenticator-app"
             except SealedSecretError:
                 # Geen fout van de gebruiker: telt niet mee voor de vergrendeling.
-                await self._deny(user, actor, "failure", "tweede stap niet te openen (VAULTX_SECRET_KEY)")
-                raise AuthenticationError(LOGIN_TOTP_UNREADABLE) from None
+                await self._deny(user, actor, "failure", _("second step can't be opened (VAULTX_SECRET_KEY)"))
+                raise AuthenticationError(_(LOGIN_TOTP_UNREADABLE)) from None
         elif recovery_code and user.login_recovery_code_hash:
             given = hash_token(totp.normalize_recovery_code(recovery_code))
             if hmac.compare_digest(given, user.login_recovery_code_hash):
@@ -293,20 +302,20 @@ class PasswordLoginService:
                 via = "herstelcode"
         if via is None:
             locked = await self._count_failure(user, now)
-            await self._deny(user, actor, "failure", "tweede stap klopt niet", locked=locked)
+            await self._deny(user, actor, "failure", _("second step is wrong"), locked=locked)
             raise AuthenticationError(
-                "De beveiligingssleutel werd niet aanvaard"
+                _("The security key was not accepted")
                 if security_key
-                else "De code klopt niet"
+                else _("The code is wrong")
                 if code
-                else "De herstelcode klopt niet"
+                else _("The recovery code is wrong")
             )
         await self._finish(user, actor, None, second_step=via, external=external)
         return user
 
     async def change_temporary(self, ticket: str, new_password: str, meta: RequestMeta) -> User:
         """Eigen wachtwoord kiezen na het tijdelijke; daarna is de gebruiker ingelogd."""
-        expired = AuthenticationError("Het tijdelijke wachtwoord moet opnieuw ingevuld worden.")
+        expired = AuthenticationError(_("The temporary password must be filled in again."))
         try:
             data = self._change_tickets().loads(ticket, max_age=TEMPORARY_CHANGE_SECONDS)
             user_id = UUID(str(data["u"]))
@@ -322,14 +331,14 @@ class PasswordLoginService:
             raise expired
         actor = Actor.for_user(user, meta)
         if user.password_temporary_until <= datetime.now(UTC):
-            await self._deny(user, actor, "denied", "tijdelijk wachtwoord verlopen")
-            raise AuthenticationError(TEMPORARY_EXPIRED)
+            await self._deny(user, actor, "denied", _("temporary password expired"))
+            raise AuthenticationError(_(TEMPORARY_EXPIRED))
         if not user.is_active:
-            await self._deny(user, actor, "denied", "account gedeactiveerd in VaultX")
-            raise AuthenticationError("Dit account is gedeactiveerd in VaultX")
+            await self._deny(user, actor, "denied", _("account deactivated in VaultX"))
+            raise AuthenticationError(_("This account is deactivated in VaultX"))
         check_password_policy(self.settings, new_password, user)
         if await run_in_threadpool(verify_password, new_password, user.password_hash):
-            raise InvalidOperationError("Kies een ander wachtwoord dan het tijdelijke")
+            raise InvalidOperationError(_("Choose a password other than the temporary one"))
         user.password_hash = await run_in_threadpool(hash_password, new_password)
         user.password_changed_at = datetime.now(UTC)
         user.password_temporary_until = None
@@ -338,7 +347,7 @@ class PasswordLoginService:
             actor,
             target_type="user",
             target_id=user.id,
-            details={"via": "tijdelijk wachtwoord (accountherstel)"},
+            details={"via": _("temporary password (account recovery)")},
         )
         await self._finish(user, actor, None, second_step=None)
         return user
@@ -354,31 +363,33 @@ class PasswordLoginService:
             # account die (append-only) log volschrijven.
             # Argon2 in een thread: anders staat de hele server stil zolang hij rekent.
             await run_in_threadpool(verify_password, password, dummy_password_hash())
-            log.info("Wachtwoordlogin voor onbekende naam geweigerd")
-            raise AuthenticationError(WRONG_CREDENTIALS)
+            log.info("Password login for unknown name refused")
+            raise AuthenticationError(_(WRONG_CREDENTIALS))
 
         now = datetime.now(UTC)
         actor = Actor.for_user(user, meta)
         if user.locked_until is not None and user.locked_until > now:
-            await self._deny(user, actor, "denied", "tijdelijk vergrendeld na te veel foute wachtwoorden")
+            await self._deny(user, actor, "denied", _("temporarily locked after too many wrong passwords"))
             raise TooManyAttemptsError(
-                "Te veel foute pogingen. Wachtwoordlogin voor dit account is tijdelijk vergrendeld; "
-                "probeer het later opnieuw."
+                _(
+                    "Too many failed attempts. Password login for this account is temporarily locked; "
+                    "try again later."
+                )
             )
         if not await run_in_threadpool(verify_password, password, user.password_hash):
             locked = await self._count_failure(user, now)
-            await self._deny(user, actor, "failure", "fout wachtwoord", locked=locked)
-            raise AuthenticationError(WRONG_CREDENTIALS)
+            await self._deny(user, actor, "failure", _("wrong password"), locked=locked)
+            raise AuthenticationError(_(WRONG_CREDENTIALS))
         if not user.is_active:
-            await self._deny(user, actor, "denied", "account gedeactiveerd in VaultX")
-            raise AuthenticationError("Dit account is gedeactiveerd in VaultX")
+            await self._deny(user, actor, "denied", _("account deactivated in VaultX"))
+            raise AuthenticationError(_("This account is deactivated in VaultX"))
         if user.password_temporary_until is not None and user.password_temporary_until <= now:
             # Wie dit ziet, kende het tijdelijke wachtwoord al: geen lek.
-            await self._deny(user, actor, "denied", "tijdelijk wachtwoord verlopen")
-            raise AuthenticationError(TEMPORARY_EXPIRED)
+            await self._deny(user, actor, "denied", _("temporary password expired"))
+            raise AuthenticationError(_(TEMPORARY_EXPIRED))
         if user.password_temporary_until is not None and finish:
             # Elders (bv. wachtwoord bevestigen) telt een tijdelijk wachtwoord niet als login.
-            raise AuthenticationError(WRONG_CREDENTIALS)
+            raise AuthenticationError(_(WRONG_CREDENTIALS))
 
         if finish:
             await self._finish(user, actor, password)
@@ -434,12 +445,14 @@ class LoginSecurityKeyService:
         assert user is not None
         if user.password_hash is None:
             raise InvalidOperationError(
-                "Je account heeft geen VaultX-wachtwoord. Wie via Authentik inlogt, stelt zijn "
-                "beveiligingssleutel in Authentik in."
+                _(
+                    "Your account has no VaultX password. Whoever logs in through Authentik sets up "
+                    "their security key in Authentik."
+                )
             )
         now = datetime.now(UTC)
         if user.locked_until is not None and user.locked_until > now:
-            raise TooManyAttemptsError("Te veel foute pogingen. Probeer het over enkele minuten opnieuw.")
+            raise TooManyAttemptsError(_("Too many wrong attempts. Try again in a few minutes."))
         if not await run_in_threadpool(verify_password, password, user.password_hash):
             # Zelfde teller als bij inloggen: met een gestolen sessie raad je het wachtwoord niet.
             await self._count_failure(user, now)
@@ -449,10 +462,10 @@ class LoginSecurityKeyService:
                 outcome="failure",
                 target_type="user",
                 target_id=user.id,
-                details={"reason": "wachtwoord onjuist"},
+                details={"reason": _("password incorrect")},
             )
             await self.db.commit()
-            raise InvalidOperationError("Je wachtwoord is onjuist")
+            raise InvalidOperationError(_("Your password is incorrect"))
         return user
 
     async def _count_failure(self, user: User, now: datetime) -> bool:
@@ -478,7 +491,7 @@ class LoginSecurityKeyService:
         user = await self.db.get(User, p.user.id, with_for_update=True)
         assert user is not None
         if user.password_hash is None:
-            raise InvalidOperationError("Je account heeft geen VaultX-wachtwoord")
+            raise InvalidOperationError(_("Your account has no VaultX password"))
         try:
             cred = await self.webauthn.register(user.id, SCOPE_LOGIN, name, credential)
         except WebAuthnError as exc:
@@ -517,12 +530,12 @@ class LoginSecurityKeyService:
         user = await self._verify_password(p, password, action)
         cred = await self.db.get(WebAuthnCredential, key_id)
         if cred is None or cred.user_id != user.id or cred.scope != SCOPE_LOGIN:
-            raise NotFoundError("Sleutel niet gevonden")
+            raise NotFoundError(_("Key not found"))
         via = None
         if security_key:
             try:
                 used = await self.webauthn.verify(user.id, SCOPE_LOGIN, security_key)
-                via = f"beveiligingssleutel ({used.name})"
+                via = _("security key ({name})", name=used.name)
             except WebAuthnError:
                 via = None
         else:
@@ -535,11 +548,11 @@ class LoginSecurityKeyService:
                 outcome="failure",
                 target_type="user",
                 target_id=user.id,
-                details={"reason": "tweede stap ontbreekt of klopt niet"},
+                details={"reason": _("second step missing or wrong")},
             )
             await self.db.commit()
             raise InvalidOperationError(
-                "De beveiligingssleutel werd niet aanvaard" if security_key else "De herstelcode klopt niet"
+                _("The security key was not accepted") if security_key else _("The recovery code is wrong")
             )
         user.failed_logins = 0
         name = cred.name
@@ -563,7 +576,7 @@ class LoginSecurityKeyService:
                 return "authenticator-app"
         except SealedSecretError:
             if not recovery_code:
-                raise InvalidOperationError(LOGIN_TOTP_UNREADABLE) from None
+                raise InvalidOperationError(_(LOGIN_TOTP_UNREADABLE)) from None
         if recovery_code and user.login_recovery_code_hash:
             given = hash_token(totp.normalize_recovery_code(recovery_code))
             if hmac.compare_digest(given, user.login_recovery_code_hash):
@@ -588,14 +601,14 @@ class LoginSecurityKeyService:
         user = await self.db.get(User, p.user.id, with_for_update=True)
         assert user is not None
         if user.login_totp_pending is None:
-            raise InvalidOperationError("Begin opnieuw: er is geen authenticator-app in afwachting")
+            raise InvalidOperationError(_("Start again: there is no authenticator app pending"))
         try:
             secret = open_login_totp(self.settings, user.id, user.login_totp_pending)
         except SealedSecretError:
-            raise InvalidOperationError("Begin opnieuw: de nieuwe koppeling is niet meer te lezen") from None
+            raise InvalidOperationError(_("Start again: the new link can no longer be read")) from None
         step = totp.verify(secret, code, None)
         if step is None:
-            raise InvalidOperationError("De code klopt niet. Kijk of de klok van je telefoon juist staat.")
+            raise InvalidOperationError(_("The code is wrong. Check that your phone's clock is correct."))
         user.login_totp_secret = user.login_totp_pending
         user.login_totp_pending = None
         user.login_totp_last_step = step
@@ -619,7 +632,7 @@ class LoginSecurityKeyService:
         action = "auth.2fa.disable"
         user = await self._verify_password(p, password, action)
         if user.login_totp_secret is None:
-            raise NotFoundError("Er is geen authenticator-app gekoppeld")
+            raise NotFoundError(_("No authenticator app is linked"))
         via = self._code_or_recovery(user, code, recovery_code)
         if via is None:
             await self._count_failure(user, datetime.now(UTC))
@@ -629,10 +642,10 @@ class LoginSecurityKeyService:
                 outcome="failure",
                 target_type="user",
                 target_id=user.id,
-                details={"reason": "code of herstelcode ontbreekt of klopt niet"},
+                details={"reason": _("code or recovery code missing or wrong")},
             )
             await self.db.commit()
-            raise InvalidOperationError("De code of herstelcode klopt niet")
+            raise InvalidOperationError(_("The code or recovery code is wrong"))
         user.failed_logins = 0
         clear_login_totp(user)
         off = not await self.keys(user.id)

@@ -8,6 +8,7 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import InvalidOperationError, NotFoundError
+from app.core.i18n import _
 from app.models import Application, AppSource, AuthMethod, DiscoveredHost
 from app.repositories import ApplicationRepository, OrganizationRepository
 from app.schemas.catalog import ApplicationCreate, ApplicationUpdate
@@ -53,13 +54,13 @@ class CatalogService:
 
     async def _org_visible(self, p: Principal, org_id: UUID) -> None:
         if not p.can_view_org(org_id) or await self.orgs.get(org_id) is None:
-            raise NotFoundError("Organisatie niet gevonden")
+            raise NotFoundError(_("Organization not found"))
 
     async def _app_visible(self, p: Principal, org_id: UUID, app_id: UUID) -> Application:
         await self._org_visible(p, org_id)
         app = await self.apps.in_org(org_id, app_id)
         if app is None:
-            raise NotFoundError("Applicatie niet gevonden")
+            raise NotFoundError(_("Application not found"))
         return app
 
     async def _require_manage(self, p: Principal, action: str, org_id: UUID, target_id: Any) -> None:
@@ -151,7 +152,7 @@ class CatalogService:
         await self._require_manage(p, "application.delete", org_id, app_id)
         if app.login is not None:
             # Anders blijven de provider en applicatie in Authentik achter.
-            raise InvalidOperationError("Haal eerst de automatische login van deze app weg")
+            raise InvalidOperationError(_("Remove the automatic login of this app first"))
         # Hosts van dit item krijgen "negeren", anders maakt de volgende sync het opnieuw aan.
         ignored = []
         for host in app.hosts:

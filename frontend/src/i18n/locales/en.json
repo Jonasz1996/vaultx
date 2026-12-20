@@ -106,7 +106,8 @@
       "notes": "Release notes",
       "noNotes": "No release notes.",
       "prerelease": "pre-release",
-      "onGithub": "View on GitHub"
+      "onGithub": "View on GitHub",
+      "summary": "Running {version} · newest {tag}"
     },
     "cf": {
       "warning": "Do not update from here: this installation is managed by ClusterForge.",
@@ -141,7 +142,9 @@
         "teruggezet": "rolled back",
         "mislukt": "failed",
         "onbekend": "unknown"
-      }
+      },
+      "liveLog": "Update log (live)",
+      "follow": "Follow the end"
     },
     "help": {
       "title": "Help and support",
@@ -153,6 +156,34 @@
       "text": "Buy me a coffee if you want to keep receiving updates, new features and projects.",
       "sponsor": "💖 Sponsor on GitHub",
       "link": "☕ Buy me a coffee"
+    },
+    "crash": {
+      "title": "Crash reports",
+      "intro": "Keep errors VaultX did not catch, in the server (a 500 in the API) and in the browser: how often, where and the stack. Export them, or report one as a bug on GitHub with the form already filled in.",
+      "privacy": "No request bodies, cookies, headers or query strings; text that looks like an e-mail address, token or key is removed before it is stored. At most 500 reports. Nothing leaves VaultX unless you export or report it yourself.",
+      "turnOn": "Turn on crash reports",
+      "turnOff": "Turn off",
+      "on": "On: VaultX keeps errors it did not catch (at most {max}).",
+      "none": "No crash reports. Good news.",
+      "export": "Export (JSON)",
+      "clear": "Clear",
+      "clearConfirm": "Delete all crash reports?",
+      "reportBug": "🐞 Report a bug on GitHub",
+      "reportThis": "Report this on GitHub",
+      "seen": "{count}× · last {when}",
+      "noMessage": "(no message)",
+      "details": "First {first} · VaultX {version} · node {node} · request {request}",
+      "source": {
+        "server": "Server",
+        "browser": "Browser"
+      }
+    },
+    "cfHint": {
+      "summary": "Does VaultX run in ClusterForge?",
+      "text": "Then never update here, with Update now or update.sh on a node: the nodes would run different code against the same database and the cluster can break. Update through ClusterForge instead:"
+    },
+    "support": {
+      "title": "Support VaultX"
     }
   },
   "login": {
@@ -1019,7 +1050,8 @@
       "deriving": "Deriving key…",
       "submit": "Unlock",
       "withPasskey": "Unlock with a passkey",
-      "linked": "Linked: {names}"
+      "linked": "Linked: {names}",
+      "forgot": "Forgot your master password?"
     },
     "session": {
       "secondStep": "Confirm with your second step.",
@@ -1063,6 +1095,39 @@
       "putty": "A PuTTY key (.ppk): first convert it to OpenSSH with PuTTYgen (Conversions > Export OpenSSH key)",
       "notRecognised": "No private SSH key recognised (expected -----BEGIN … PRIVATE KEY-----)",
       "wrongPem": "Not a private SSH key ({label})"
+    },
+    "recoveryKey": {
+      "badFormat": "This is not a valid recovery key: 52 letters and digits, as on the printed sheet.",
+      "title": "Recovery key",
+      "active": "On",
+      "invalid": "No longer works",
+      "intro": "If you forget your master password, nobody can open your vault any more, not even VaultX. With a recovery key you can set a new master password yourself. Print it and keep it somewhere safe, not on this computer.",
+      "recovered": "New master password set. All devices were signed out: sign in everywhere again with your new master password.",
+      "onlyOnce": "You see this key only once. Print it or write it down now. Anyone who has it and can get into your VaultX account can replace your master password.",
+      "print": "Print",
+      "copy": "Copy",
+      "stored": "I've stored it",
+      "createdAt": "Created on {date}.",
+      "usedAt": "Last used on {date}.",
+      "invalidHint": "Your vault key was replaced since: create a new recovery key.",
+      "masterPassword": "Master password",
+      "making": "Working…",
+      "create": "Create recovery key",
+      "replace": "Create a new recovery key",
+      "confirmReplace": "Create a new recovery key? The previous one stops working.",
+      "delete": "Delete",
+      "confirmDelete": "Delete the recovery key? If you then forget your master password, your vault is lost (unless you have emergency access).",
+      "forgot": "Forgot your master password?",
+      "forgotIntro": "Type the recovery key from your printed sheet and choose a new master password. This only works shortly after you signed in to VaultX; otherwise sign in again first. All devices are signed out afterwards.",
+      "keyLabel": "Recovery key",
+      "newPassword": "New master password",
+      "repeat": "Repeat the new master password",
+      "mismatch": "The passwords don't match",
+      "setNew": "Set new master password",
+      "printTitle": "VaultX recovery key",
+      "printFor": "Vault of {email} on {server}, created on {date}.",
+      "printHow": "Forgot your master password? Sign in to VaultX, go to My vault > Apps, devices and security > Recovery key > Forgot your master password?, type this key and choose a new master password.",
+      "printKeep": "Keep this sheet somewhere safe, away from your computer. Anyone who has this key and can get into your VaultX account can replace your master password."
     }
   },
   "access": {
@@ -1357,5 +1422,296 @@
     "Onbekende plugin: {key}": "Unknown plugin: {key}",
     "{field}: aan of uit": "{field}: on or off",
     "Typ TERUGZETTEN om te bevestigen": "Type TERUGZETTEN to confirm"
+  },
+  "ui": {
+    "app": {
+      "logInAgain": "Log in again"
+    },
+    "applicationDetail": {
+      "afterSavingVaultxTurnsOff": "After saving VaultX turns off automatic updating, so the next sync doesn't overwrite your choices.",
+      "automaticLogin": "automatic login",
+      "catalog": "Catalog",
+      "certificateVWordDate": "Certificate {v}{word} {date}",
+      "changedByHandTheSync": "Changed by hand: the sync leaves it alone.",
+      "created": "Created",
+      "delete": "Delete",
+      "disabled": "disabled",
+      "edit": "Edit",
+      "editApplication": "Edit application",
+      "expiredOn": "expired on",
+      "history": "History",
+      "lastCheck": "Last check",
+      "letItUpdateAutomaticallyAgain": "Let it update automatically again",
+      "manual": "Manual",
+      "modified": "Modified",
+      "noEvents": "No events.",
+      "noNpmHostLinkedThis": "No NPM host linked. This item is manual.",
+      "overview": "Overview",
+      "removeNameFromTheCatalog": "Remove '{name}' from the catalog?{extra}",
+      "removeTheAutomaticLoginFirst": "Remove the automatic login first",
+      "removed": "removed",
+      "signIn": "Sign-in",
+      "sinceDate": " (since {date})",
+      "source": "Source",
+      "syncKeepsThisItemUp": "Sync keeps this item up to date.",
+      "theLinkedNpmHostsAre": " The linked NPM hosts are ignored, so the sync doesn't put it back.",
+      "turnOffAutomaticUpdating": "Turn off automatic updating",
+      "validUntil": "valid until"
+    },
+    "bitwardenSso": {
+      "signInThroughAuthentik": "Sign in through Authentik",
+      "signingInThroughAuthentikDoesn": "Signing in through Authentik doesn't work here.",
+      "thisSignInRequestFrom": "This sign-in request from the Bitwarden app is incomplete. Start signing in again from the app.",
+      "toVaultx": "To VaultX",
+      "vaultxIsNotReachableTry": "VaultX is not reachable. Try again in a moment.",
+      "vaultxSignInThroughAuthentik": "VaultX: sign in through Authentik",
+      "yourBitwardenAppSignsIn": "Your Bitwarden app signs in through Authentik. Please wait…"
+    },
+    "browserExtensions": {
+      "signInvullerForFirefox": "Sign Invuller for Firefox"
+    },
+    "catalog": {
+      "add": "Add",
+      "addApplication": "Add application",
+      "adminUrlOfNpm": "Admin URL of NPM",
+      "allOrganizations": "All organizations",
+      "andPutsTheProviderOn": ", and puts the provider on this outpost. On removal it cleans those up again.",
+      "application": "Application",
+      "applications": "Applications",
+      "authentikOutpostAsSeenFrom": "Authentik outpost, as seen from NPM",
+      "automaticLoginThroughAuthentikSet": "Automatic login through Authentik set up",
+      "becomesTheNameOfThe": "becomes the name of the app (e.g. proxmox-ve); the theme can still be changed per app.",
+      "changed": " · changed",
+      "changedByHand": "Changed by hand",
+      "checkAddressOfNpm": "Check address of NPM",
+      "checkTheTlsCertificate": "Check the TLS certificate",
+      "clearFilter": "Clear filter (",
+      "connect": "Connect",
+      "createTheAuthentikSideAutomatically": "Create the Authentik side automatically",
+      "cssThemeWhenPublishing": "CSS theme when publishing",
+      "emailAddressOfTheNpm": "Email address of the NPM account",
+      "everythingThatRunsBehindNginx": "Everything that runs behind Nginx Proxy Manager, with how you get in. NPM connections fill this automatically.",
+      "fetchingOutpostsFromAuthentik": "Fetching outposts from Authentik…",
+      "hereVaultxTalksToA": "Here VaultX talks to a host before and after a change, with the domain name as Host header. Empty = the host of the admin URL.",
+      "hostOfTheAdminUrl": "host of the admin URL",
+      "httpPort": "HTTP port",
+      "httpsPort": "HTTPS port",
+      "isEmptyFillInThe": "is empty. Fill in the public URL of Authentik on the outpost in Authentik, otherwise the outpost doesn't know where a browser must sign in.",
+      "leaveUnchangedFillInAgain": "Leave unchanged (fill in again for another URL or user)",
+      "manual": "Manual",
+      "name": "Name",
+      "noApplicationsWithThisFilter": "No applications with this filter.",
+      "noICreateTheProvider": "No, I create the provider myself in Authentik",
+      "notFound": "(not found)",
+      "onThisOutpost": "On this outpost",
+      "onlyAtAnAdministratorS": "Only at an administrator's request, per host, with a preview first. If the check afterwards fails, VaultX restores the previous config.",
+      "optionalOnPublishApp": "Optional. On \"Publish app\"",
+      "organization": "Organization",
+      "password": "Password",
+      "save": "Save",
+      "searchByNameUrlOr": "Search by name, URL or type",
+      "setAuthentikProtection": "Set Authentik protection",
+      "signIn": "Sign-in",
+      "source": "Source",
+      "storedEncryptedAndNeverReturned": "Stored encrypted and never returned. Use a separate NPM account without 2FA. To read, \"Proxy Hosts: View\" is enough; to set Authentik protection \"Manage\" is needed.",
+      "syncKeepsThisItemUp": "Sync keeps this item up to date",
+      "synchronizeAutomatically": "Synchronize automatically",
+      "theAddressOnWhichNginx": "The address on which nginx in NPM reaches the outpost, without a path. For the embedded outpost that's the Authentik server itself.",
+      "theAuthentikApiIsNot": "The Authentik API is not set up (Integrations > Authentik API).",
+      "theCatalogIsStillEmpty": "The catalog is still empty. Connect an Nginx Proxy Manager to fill it.",
+      "thePortOfTheNpm": "The port of the NPM admin interface (default 81), not the proxy port.",
+      "vaultxMayChangeProxyHosts": "VaultX may change proxy hosts in this NPM",
+      "vaultxThenCreatesAProxy": "VaultX then creates a proxy provider (forward auth), an application and the group binding per host ",
+      "warningsOnTheHost": "Warnings on the host",
+      "yesOnOutpost": "Yes, on outpost",
+      "description": "Description",
+      "title": "Application catalog"
+    },
+    "diffView": {
+      "lines": "lines",
+      "noDifferenceInTheText": "No difference in the text.",
+      "tooBigToCompareIn": "Too big to compare in the browser. Download both versions and compare them locally.",
+      "unchangedLine": "unchanged line",
+      "unchangedLines": "unchanged lines"
+    },
+    "downloads": {
+      "notBuilt": "not built"
+    },
+    "emergency": {
+      "hide": "hide",
+      "show": "show"
+    },
+    "entityForm": {
+      "create": "Create",
+      "name": "Name",
+      "save": "Save",
+      "description": "Description"
+    },
+    "integrations": {
+      "error": "error"
+    },
+    "members": {
+      "actions": "Actions",
+      "addMember": "Add member",
+      "members": "Members",
+      "noMembersYet": "No members yet.",
+      "remove": "Remove",
+      "removeV": "Remove {v}?",
+      "source": "Source",
+      "user": "User",
+      "role": "Role"
+    },
+    "newIdentity": {
+      "afterLinkingWith": ". After linking, with",
+      "cancel": "Cancel",
+      "continue": "Continue",
+      "createNewVaultxAccount": "Create new VaultX account",
+      "doYouAlreadyHaveA": "Do you already have a VaultX account? Log in with it first (e.g. with email and password), then you link",
+      "linkTo": "Link to",
+      "linkToMyExistingAccount": "Link to my existing account",
+      "linkedFromNowOnWith": "Linked. From now on, with Authentik account",
+      "loading": "Loading…",
+      "newAccountsThroughAuthentikAre": "New accounts through Authentik are off. If you don't have a VaultX account yet, ask the administrator for one.",
+      "noAuthentikAccountIsWaiting": "No Authentik account is waiting for a choice (any more). Log in again.",
+      "thisIdentity": "this identity",
+      "toTheLoginPage": "To the login page",
+      "vaultxDoesnTKnowThat": ". VaultX doesn't know that account yet.",
+      "youGetIntoThisAccount": "you get into this account, with the same vault and notes.",
+      "youGetIntoYourVaultx": "you get into your VaultX account",
+      "youReSignedInAs": "You're signed in as",
+      "youSignedInToAuthentik": "You signed in to Authentik as",
+      "toIt": "to it."
+    },
+    "organizationDetail": {
+      "all": "All",
+      "auditLogOfThisOrganization": "Audit log of this organization",
+      "authentikGroupVaultxSlugSlug": "Authentik group 'vaultx:{slug}/<slug>' makes users members automatically.",
+      "chainBrokenAt": "chain broken at #",
+      "chainIntact": "chain intact (",
+      "delete": "Delete",
+      "deleteOrganizationNameAndAll": "Delete organization '{name}' and all its teams?",
+      "edit": "Edit",
+      "editOrganization": "Edit organization",
+      "members": "members",
+      "newTeam": "New team",
+      "noEvents": "No events.",
+      "noTeamsYet": "No teams yet.",
+      "verifyChain": "Verify chain"
+    },
+    "organizations": {
+      "fixedAfterCreatingAuthentikGroup": "Fixed after creating. Authentik group 'vaultx:<slug>' makes users members automatically.",
+      "members": "Members",
+      "myRole": "My role",
+      "name": "Name",
+      "newOrganization": "New organization",
+      "noOrganizationsYetCreateOne": "No organizations yet. Create one.",
+      "organizations": "Organizations",
+      "tenantsWithinVaultxTeamsAnd": "Tenants within VaultX. Teams, and later vaults and applications, hang under an organization.",
+      "youArenTAMember": "You aren't a member of an organization yet."
+    },
+    "pageToc": {
+      "onThisPage": "On this page"
+    },
+    "qrCode": {
+      "loadingQrCode": "Loading QR code…",
+      "theQrCodeDidnT": "The QR code didn't load: type the key over."
+    },
+    "sharedVaults": {
+      "administrator": "administrator",
+      "person": "(person)"
+    },
+    "ssoMigration": {
+      "noLongerInNpmWord": "No longer in NPM{word}. Remove the app from the catalog if it's really gone."
+    },
+    "ssoPlugins": {
+      "authentikExample4431920": "authentik.example:443:192.0.2.10",
+      "httpsAppExample": "https://app.example",
+      "httpsAuthentikExampleApplicationO": "https://authentik.example/application/o/opnsense-fw/"
+    },
+    "systemReleases": {
+      "unknown": "unknown"
+    },
+    "teamDetail": {
+      "delete": "Delete",
+      "deleteTeamName": "Delete team '{name}'?",
+      "edit": "Edit",
+      "editTeam": "Edit team",
+      "organization": "organization",
+      "teamMembers": "Team members"
+    },
+    "teams": {
+      "members": "Members",
+      "noTeamsYet": "No teams yet.",
+      "organization": "Organization",
+      "teamsGroupMembersWithinAn": "Teams group members within an organization. Create teams from an organization."
+    },
+    "userPicker": {
+      "noResultsUsersAppearAfter": "No results. Users appear after their first login through Authentik.",
+      "searchByNameEmailOr": "Search by name, email or username…",
+      "searching": "Searching…"
+    },
+    "vaultItems": {
+      "empty": "(empty)",
+      "favorite": "favorite",
+      "httpsPveHome8006": "https://pve.home:8006",
+      "verificationCode": "Verification code"
+    },
+    "verloop": {
+      "actions": "Actions",
+      "anItemInYourVault": "An item in your vault.",
+      "checkAgain": "Check again",
+      "checking": "Checking…",
+      "doesnTExpire": "doesn't expire",
+      "eG20270331": "(e.g. 2027-03-31 or 31/03/2027) or as the expiry date of a card. VaultX only gets the id of the item and the date, never the name or contents.",
+      "everythingRowscountWord": "Everything ({rowsCount}){word}",
+      "everythingThatExpiresCertificatesVaultx": "Everything that expires: certificates, VaultX's Authentik token, API keys and vault items with an expiry date. Reminders go out 30, 7 and 1 day in advance through ntfy, and when it's renewed Resolved follows. Certificates are infra: ClusterForge reports those.",
+      "expired": "expired",
+      "expiryDateOfTheCard": "expiry date of the card",
+      "expiryDatesOfYourVault": "Expiry dates of your vault items last passed on:",
+      "expiryOverview": "Expiry overview",
+      "explanation": "Explanation",
+      "fine": "fine",
+      "integrationsNotificationsNtfy": "Integrations > Notifications (ntfy)",
+      "myVault": "My vault",
+      "noReminders": "no reminders",
+      "notEverythingCouldBeRead": "Not everything could be read:",
+      "nothingThatExpires": "Nothing that expires.",
+      "ofWhichSoonWithin7": ", of which {soon} within 7 days or expired",
+      "open": "open",
+      "opens": "opens",
+      "remindersGoThroughNtfyAnd": "Reminders go through ntfy, and that isn't on yet. Set it up at",
+      "reportedByClusterforge": "reported by ClusterForge",
+      "toSeeTheirNamesAnd": "to see their names and pass on new expiry dates. You set an expiry date with the field",
+      "vaultItemsUnlockYourVault": "Vault items: unlock your vault on",
+      "vaultLocked": "(vault locked)",
+      "waiting": "waiting",
+      "within30Days": "within 30 days",
+      "within7Days": "within 7 days",
+      "youSeeYourOwnApi": "You see your own API keys and vault items. Reminders through ntfy only go to the administrator of this VaultX, so about their own things.",
+      "daysLeft": {
+        "one": "{count} day left",
+        "other": "{count} days left"
+      },
+      "expires": "Expires",
+      "what": "What"
+    },
+    "webauthn": {
+      "cancelledOrWaitedTooLong": "Cancelled or waited too long. Try again and touch your key when it blinks.",
+      "securityKeysDonTWork": "Security keys don't work here. Open VaultX through its domain name with https.",
+      "thisKeyIsAlreadyLinked": "This key is already linked."
+    },
+    "webauthnPrf": {
+      "theServerDidnTAsk": "The server didn't ask for PRF."
+    },
+    "fileForm": {
+      "tagsExample": "invoices, car"
+    },
+    "systemHubFix": {
+      "on": "on",
+      "off": "off"
+    },
+    "generate": {
+      "invalidTotp": "Invalid TOTP key"
+    }
   }
 }

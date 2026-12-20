@@ -106,7 +106,8 @@
       "notes": "Release-notes",
       "noNotes": "Geen release-notes.",
       "prerelease": "pre-release",
-      "onGithub": "Bekijken op GitHub"
+      "onGithub": "Bekijken op GitHub",
+      "summary": "Hier draait {version} · nieuwste {tag}"
     },
     "cf": {
       "warning": "Niet via hier updaten: deze installatie wordt beheerd door ClusterForge.",
@@ -141,7 +142,9 @@
         "teruggezet": "teruggezet",
         "mislukt": "mislukt",
         "onbekend": "onbekend"
-      }
+      },
+      "liveLog": "Updatelogboek (live)",
+      "follow": "Einde volgen"
     },
     "help": {
       "title": "Hulp en ondersteuning",
@@ -153,6 +156,34 @@
       "text": "Koop me een koffie als je updates, nieuwe features en projecten wil blijven ontvangen.",
       "sponsor": "💖 Sponsor op GitHub",
       "link": "☕ Buy me a coffee"
+    },
+    "crash": {
+      "title": "Crashrapporten",
+      "intro": "Bewaar fouten die VaultX niet opving, in de server (een 500 in de API) en in de browser: hoe vaak, waar en de stack. Exporteer ze, of meld er een als bug op GitHub met het formulier al ingevuld.",
+      "privacy": "Geen request-bodies, cookies, headers of querystrings; tekst die op een e-mailadres, token of sleutel lijkt, gaat weg voor hij bewaard wordt. Hoogstens 500 rapporten. Niets verlaat VaultX tenzij je het zelf exporteert of meldt.",
+      "turnOn": "Crashrapporten aanzetten",
+      "turnOff": "Uitzetten",
+      "on": "Aan: VaultX bewaart fouten die het niet opving (hoogstens {max}).",
+      "none": "Geen crashrapporten. Goed nieuws.",
+      "export": "Exporteren (JSON)",
+      "clear": "Wissen",
+      "clearConfirm": "Alle crashrapporten wissen?",
+      "reportBug": "🐞 Bug melden op GitHub",
+      "reportThis": "Dit melden op GitHub",
+      "seen": "{count}× · laatst {when}",
+      "noMessage": "(geen bericht)",
+      "details": "Eerst {first} · VaultX {version} · node {node} · request {request}",
+      "source": {
+        "server": "Server",
+        "browser": "Browser"
+      }
+    },
+    "cfHint": {
+      "summary": "Draait VaultX in ClusterForge?",
+      "text": "Werk dan nooit hier bij, met Nu bijwerken of update.sh op een node: de nodes zouden andere code draaien op dezelfde database en de cluster kan stukgaan. Werk bij via ClusterForge:"
+    },
+    "support": {
+      "title": "VaultX steunen"
     }
   },
   "login": {
@@ -1019,7 +1050,8 @@
       "deriving": "Sleutel afleiden…",
       "submit": "Ontgrendelen",
       "withPasskey": "Ontgrendelen met een passkey",
-      "linked": "Gekoppeld: {names}"
+      "linked": "Gekoppeld: {names}",
+      "forgot": "Master password vergeten?"
     },
     "session": {
       "secondStep": "Bevestig met je tweede stap.",
@@ -1063,6 +1095,39 @@
       "putty": "Een PuTTY-sleutel (.ppk): zet hem eerst om naar OpenSSH met PuTTYgen (Conversions > Export OpenSSH key)",
       "notRecognised": "Geen private SSH-sleutel herkend (verwacht -----BEGIN … PRIVATE KEY-----)",
       "wrongPem": "Geen private SSH-sleutel ({label})"
+    },
+    "recoveryKey": {
+      "badFormat": "Dit is geen geldige herstelsleutel: 52 letters en cijfers, zoals op het afgedrukte blad.",
+      "title": "Herstelsleutel",
+      "active": "Aan",
+      "invalid": "Werkt niet meer",
+      "intro": "Vergeet je je master password, dan kan niemand je kluis nog openen, ook VaultX niet. Met een herstelsleutel stel je dan zelf een nieuw master password in. Druk hem af en bewaar hem op een veilige plek, niet op deze computer.",
+      "recovered": "Nieuw master password ingesteld. Alle apparaten zijn afgemeld: meld je overal opnieuw aan met je nieuwe master password.",
+      "onlyOnce": "Je ziet deze sleutel maar één keer. Druk hem nu af of schrijf hem over. Wie hem heeft én in je VaultX-account kan, kan je master password vervangen.",
+      "print": "Afdrukken",
+      "copy": "Kopiëren",
+      "stored": "Ik heb hem bewaard",
+      "createdAt": "Gemaakt op {date}.",
+      "usedAt": "Laatst gebruikt op {date}.",
+      "invalidHint": "De sleutel van je kluis werd sindsdien vervangen: maak een nieuwe herstelsleutel.",
+      "masterPassword": "Master password",
+      "making": "Bezig…",
+      "create": "Herstelsleutel maken",
+      "replace": "Nieuwe herstelsleutel maken",
+      "confirmReplace": "Een nieuwe herstelsleutel maken? De vorige werkt daarna niet meer.",
+      "delete": "Verwijderen",
+      "confirmDelete": "Herstelsleutel verwijderen? Vergeet je daarna je master password, dan is je kluis verloren (behalve met noodtoegang).",
+      "forgot": "Master password vergeten?",
+      "forgotIntro": "Typ de herstelsleutel van je afgedrukte blad en kies een nieuw master password. Dit kan enkel kort nadat je je bij VaultX aanmeldde; meld je anders eerst opnieuw aan. Alle apparaten worden daarna afgemeld.",
+      "keyLabel": "Herstelsleutel",
+      "newPassword": "Nieuw master password",
+      "repeat": "Herhaal het nieuwe master password",
+      "mismatch": "De wachtwoorden zijn niet gelijk",
+      "setNew": "Nieuw master password instellen",
+      "printTitle": "VaultX-herstelsleutel",
+      "printFor": "Kluis van {email} op {server}, gemaakt op {date}.",
+      "printHow": "Master password vergeten? Meld je aan bij VaultX, ga naar Mijn kluis > Apps, apparaten en beveiliging > Herstelsleutel > Master password vergeten?, typ deze sleutel en kies een nieuw master password.",
+      "printKeep": "Bewaar dit blad op een veilige plek, apart van je computer. Wie deze sleutel heeft én in je VaultX-account kan, kan je master password vervangen."
     }
   },
   "access": {
@@ -1357,5 +1422,296 @@
     "Onbekende plugin: {key}": "Onbekende plugin: {key}",
     "{field}: aan of uit": "{field}: aan of uit",
     "Typ TERUGZETTEN om te bevestigen": "Typ TERUGZETTEN om te bevestigen"
+  },
+  "ui": {
+    "app": {
+      "logInAgain": "Opnieuw inloggen"
+    },
+    "applicationDetail": {
+      "afterSavingVaultxTurnsOff": "Na opslaan zet VaultX automatisch bijwerken uit, zodat de volgende sync je keuzes niet overschrijft.",
+      "automaticLogin": "automatische login",
+      "catalog": "Catalogus",
+      "certificateVWordDate": "Certificaat {v}{word} {date}",
+      "changedByHandTheSync": "Handmatig aangepast: de sync laat het met rust.",
+      "created": "Aangemaakt",
+      "delete": "Verwijderen",
+      "disabled": "uitgeschakeld",
+      "edit": "Bewerken",
+      "editApplication": "Applicatie bewerken",
+      "expiredOn": "verlopen op",
+      "history": "Geschiedenis",
+      "lastCheck": "Laatste controle",
+      "letItUpdateAutomaticallyAgain": "Weer automatisch laten bijwerken",
+      "manual": "Manueel",
+      "modified": "Gewijzigd",
+      "noEvents": "Geen gebeurtenissen.",
+      "noNpmHostLinkedThis": "Geen NPM-host gekoppeld. Dit item is manueel.",
+      "overview": "Overzicht",
+      "removeNameFromTheCatalog": "'{name}' uit de catalogus verwijderen?{extra}",
+      "removeTheAutomaticLoginFirst": "Haal eerst de automatische login weg",
+      "removed": "verdwenen",
+      "signIn": "Aanmelding",
+      "sinceDate": " (sinds {date})",
+      "source": "Bron",
+      "syncKeepsThisItemUp": "Sync houdt dit item bij.",
+      "theLinkedNpmHostsAre": " De gekoppelde NPM-hosts worden genegeerd, zodat de sync hem niet terugzet.",
+      "turnOffAutomaticUpdating": "Automatisch bijwerken uitzetten",
+      "validUntil": "geldig tot"
+    },
+    "bitwardenSso": {
+      "signInThroughAuthentik": "Aanmelden via Authentik",
+      "signingInThroughAuthentikDoesn": "Inloggen via Authentik lukt hier niet.",
+      "thisSignInRequestFrom": "Deze aanmeldvraag van de Bitwarden-app is onvolledig. Start de aanmelding opnieuw vanuit de app.",
+      "toVaultx": "Naar VaultX",
+      "vaultxIsNotReachableTry": "VaultX is niet bereikbaar. Probeer het zo meteen opnieuw.",
+      "vaultxSignInThroughAuthentik": "VaultX: aanmelden via Authentik",
+      "yourBitwardenAppSignsIn": "Je Bitwarden-app meldt aan via Authentik. Even geduld…"
+    },
+    "browserExtensions": {
+      "signInvullerForFirefox": "Invuller ondertekenen voor Firefox"
+    },
+    "catalog": {
+      "add": "Toevoegen",
+      "addApplication": "Applicatie toevoegen",
+      "adminUrlOfNpm": "Beheer-URL van NPM",
+      "allOrganizations": "Alle organisaties",
+      "andPutsTheProviderOn": "aan, en zet de provider op deze outpost. Bij weghalen ruimt het die weer op.",
+      "application": "Applicatie",
+      "applications": "Applicaties",
+      "authentikOutpostAsSeenFrom": "Authentik-outpost, gezien vanuit NPM",
+      "automaticLoginThroughAuthentikSet": "Automatische login via Authentik ingericht",
+      "becomesTheNameOfThe": "de naam van de app (bv. proxmox-ve); het thema blijft per app aan te passen.",
+      "changed": " · aangepast",
+      "changedByHand": "Handmatig aangepast",
+      "checkAddressOfNpm": "Controleadres van NPM",
+      "checkTheTlsCertificate": "TLS-certificaat controleren",
+      "clearFilter": "Filter wissen (",
+      "connect": "Koppelen",
+      "createTheAuthentikSideAutomatically": "Authentik-kant automatisch aanmaken",
+      "cssThemeWhenPublishing": "CSS-thema bij publiceren",
+      "emailAddressOfTheNpm": "E-mailadres NPM-account",
+      "everythingThatRunsBehindNginx": "Alles wat achter Nginx Proxy Manager draait, met hoe je er binnenkomt. NPM-koppelingen vullen dit automatisch.",
+      "fetchingOutpostsFromAuthentik": "Outposts ophalen uit Authentik…",
+      "hereVaultxTalksToA": "Hier spreekt VaultX een host aan voor en na een wijziging, met de domeinnaam als Host-header. Leeg = de host van de beheer-URL.",
+      "hostOfTheAdminUrl": "host van de beheer-URL",
+      "httpPort": "HTTP-poort",
+      "httpsPort": "HTTPS-poort",
+      "isEmptyFillInThe": "leeg. Vul in Authentik bij de outpost de publieke URL van Authentik in, anders weet de outpost niet waar een browser zich moet aanmelden.",
+      "leaveUnchangedFillInAgain": "Ongewijzigd laten (opnieuw invullen bij een andere URL of gebruiker)",
+      "manual": "Manueel",
+      "name": "Naam",
+      "noApplicationsWithThisFilter": "Geen applicaties met deze filter.",
+      "noICreateTheProvider": "Nee, de provider maak ik zelf in Authentik",
+      "notFound": "(niet gevonden)",
+      "onThisOutpost": "Bij deze outpost is",
+      "onlyAtAnAdministratorS": "Enkel op vraag van een beheerder, per host, met eerst een voorbeeld. Mislukt de controle achteraf, dan zet VaultX de vorige config terug.",
+      "optionalOnPublishApp": "Optioneel. Bij \"App publiceren\" wordt",
+      "organization": "Organisatie",
+      "password": "Wachtwoord",
+      "save": "Opslaan",
+      "searchByNameUrlOr": "Zoeken op naam, URL of type",
+      "setAuthentikProtection": "Authentik-bescherming zetten",
+      "signIn": "Aanmelding",
+      "source": "Bron",
+      "storedEncryptedAndNeverReturned": "Wordt versleuteld opgeslagen en nooit teruggegeven. Gebruik een apart NPM-account zonder 2FA. Om te lezen volstaat \"Proxy Hosts: View\"; om Authentik-bescherming te zetten is \"Manage\" nodig.",
+      "syncKeepsThisItemUp": "Sync houdt dit item bij",
+      "synchronizeAutomatically": "Automatisch synchroniseren",
+      "theAddressOnWhichNginx": "Het adres waarop nginx in NPM de outpost bereikt, zonder pad. Voor de ingebouwde outpost is dat de Authentik-server zelf.",
+      "theAuthentikApiIsNot": "De Authentik-API is niet ingesteld (Integraties > Authentik-API).",
+      "theCatalogIsStillEmpty": "De catalogus is nog leeg. Koppel een Nginx Proxy Manager om hem te vullen.",
+      "thePortOfTheNpm": "De poort van de NPM-beheerinterface (standaard 81), niet de proxypoort.",
+      "vaultxMayChangeProxyHosts": "VaultX mag proxy hosts in deze NPM wijzigen",
+      "vaultxThenCreatesAProxy": "VaultX maakt dan per host een proxy provider (forward auth), een applicatie en de groepsbinding ",
+      "warningsOnTheHost": "Waarschuwingen bij de host",
+      "yesOnOutpost": "Ja, op outpost",
+      "description": "Omschrijving",
+      "title": "Applicatiecatalogus"
+    },
+    "diffView": {
+      "lines": "regels",
+      "noDifferenceInTheText": "Geen verschil in de tekst.",
+      "tooBigToCompareIn": "Te groot om in de browser te vergelijken. Download beide versies en vergelijk ze lokaal.",
+      "unchangedLine": "ongewijzigde regel",
+      "unchangedLines": "ongewijzigde regels"
+    },
+    "downloads": {
+      "notBuilt": "niet gebouwd"
+    },
+    "emergency": {
+      "hide": "verbergen",
+      "show": "tonen"
+    },
+    "entityForm": {
+      "create": "Aanmaken",
+      "name": "Naam",
+      "save": "Opslaan",
+      "description": "Omschrijving"
+    },
+    "integrations": {
+      "error": "fout"
+    },
+    "members": {
+      "actions": "Acties",
+      "addMember": "Lid toevoegen",
+      "members": "Leden",
+      "noMembersYet": "Nog geen leden.",
+      "remove": "Verwijderen",
+      "removeV": "{v} verwijderen?",
+      "source": "Bron",
+      "user": "Gebruiker",
+      "role": "Rol"
+    },
+    "newIdentity": {
+      "afterLinkingWith": ". Na het koppelen kom je met",
+      "cancel": "Annuleren",
+      "continue": "Verder",
+      "createNewVaultxAccount": "Nieuw VaultX-account maken",
+      "doYouAlreadyHaveA": "Heb je al een VaultX-account? Log daar eerst mee in (bv. met e-mail en wachtwoord), daarna koppel je",
+      "linkTo": "Koppelen aan",
+      "linkToMyExistingAccount": "Koppelen aan mijn bestaande account",
+      "linkedFromNowOnWith": "Gekoppeld. Voortaan kom je met Authentik-account",
+      "loading": "Laden…",
+      "newAccountsThroughAuthentikAre": "Nieuwe accounts via Authentik staan uit. Heb je nog geen VaultX-account, vraag er dan een aan de beheerder.",
+      "noAuthentikAccountIsWaiting": "Er wacht geen Authentik-account op een keuze (meer). Log opnieuw in.",
+      "thisIdentity": "deze identiteit",
+      "toTheLoginPage": "Naar de loginpagina",
+      "vaultxDoesnTKnowThat": ". VaultX kent dat account nog niet.",
+      "youGetIntoThisAccount": "in dit account, met dezelfde kluis en notities.",
+      "youGetIntoYourVaultx": "in je VaultX-account",
+      "youReSignedInAs": "Je bent aangemeld als",
+      "youSignedInToAuthentik": "Je meldde aan bij Authentik als",
+      "toIt": "eraan."
+    },
+    "organizationDetail": {
+      "all": "Alles",
+      "auditLogOfThisOrganization": "Auditlog van deze organisatie",
+      "authentikGroupVaultxSlugSlug": "Authentik-groep 'vaultx:{slug}/<slug>' maakt gebruikers automatisch lid.",
+      "chainBrokenAt": "keten gebroken bij #",
+      "chainIntact": "keten intact (",
+      "delete": "Verwijderen",
+      "deleteOrganizationNameAndAll": "Organisatie '{name}' en al haar teams verwijderen?",
+      "edit": "Bewerken",
+      "editOrganization": "Organisatie bewerken",
+      "members": "leden",
+      "newTeam": "Nieuw team",
+      "noEvents": "Geen gebeurtenissen.",
+      "noTeamsYet": "Nog geen teams.",
+      "verifyChain": "Keten controleren"
+    },
+    "organizations": {
+      "fixedAfterCreatingAuthentikGroup": "Vast na aanmaken. Authentik-groep 'vaultx:<slug>' maakt gebruikers automatisch lid.",
+      "members": "Leden",
+      "myRole": "Mijn rol",
+      "name": "Naam",
+      "newOrganization": "Nieuwe organisatie",
+      "noOrganizationsYetCreateOne": "Nog geen organisaties. Maak er een aan.",
+      "organizations": "Organisaties",
+      "tenantsWithinVaultxTeamsAnd": "Tenants binnen VaultX. Teams, en later kluizen en applicaties, hangen onder een organisatie.",
+      "youArenTAMember": "Je bent nog geen lid van een organisatie."
+    },
+    "pageToc": {
+      "onThisPage": "Op deze pagina"
+    },
+    "qrCode": {
+      "loadingQrCode": "QR-code laden…",
+      "theQrCodeDidnT": "De QR-code laadde niet: typ de sleutel over."
+    },
+    "sharedVaults": {
+      "administrator": "beheerder",
+      "person": "(persoon)"
+    },
+    "ssoMigration": {
+      "noLongerInNpmWord": "Staat niet meer in NPM{word}. Verwijder de app uit de catalogus als ze echt weg is."
+    },
+    "ssoPlugins": {
+      "authentikExample4431920": "authentik.voorbeeld:443:192.0.2.10",
+      "httpsAppExample": "https://app.voorbeeld",
+      "httpsAuthentikExampleApplicationO": "https://authentik.voorbeeld/application/o/opnsense-fw/"
+    },
+    "systemReleases": {
+      "unknown": "onbekend"
+    },
+    "teamDetail": {
+      "delete": "Verwijderen",
+      "deleteTeamName": "Team '{name}' verwijderen?",
+      "edit": "Bewerken",
+      "editTeam": "Team bewerken",
+      "organization": "organisatie",
+      "teamMembers": "Teamleden"
+    },
+    "teams": {
+      "members": "Leden",
+      "noTeamsYet": "Nog geen teams.",
+      "organization": "Organisatie",
+      "teamsGroupMembersWithinAn": "Teams groeperen leden binnen een organisatie. Maak teams aan vanuit een organisatie."
+    },
+    "userPicker": {
+      "noResultsUsersAppearAfter": "Geen resultaten. Gebruikers verschijnen na hun eerste login via Authentik.",
+      "searchByNameEmailOr": "Zoek op naam, e-mail of gebruikersnaam…",
+      "searching": "Zoeken…"
+    },
+    "vaultItems": {
+      "empty": "(leeg)",
+      "favorite": "favoriet",
+      "httpsPveHome8006": "https://pve.thuis:8006",
+      "verificationCode": "Verificatiecode"
+    },
+    "verloop": {
+      "actions": "Acties",
+      "anItemInYourVault": "Een item in je kluis.",
+      "checkAgain": "Opnieuw controleren",
+      "checking": "Controleren…",
+      "doesnTExpire": "verloopt niet",
+      "eG20270331": "(bv. 2027-03-31 of 31/03/2027) of als vervaldatum van een kaart. VaultX krijgt enkel het id van het item en de datum, nooit de naam of inhoud.",
+      "everythingRowscountWord": "Alles ({rowsCount}){word}",
+      "everythingThatExpiresCertificatesVaultx": "Alles wat verloopt: certificaten, het Authentik-token van VaultX, API-sleutels en kluisitems met een vervaldatum. Herinneringen gaan 30, 7 en 1 dag vooraf via ntfy, en als het vernieuwd is volgt Opgelost. Certificaten zijn infra: die meldt ClusterForge.",
+      "expired": "verlopen",
+      "expiryDateOfTheCard": "vervaldatum van de kaart",
+      "expiryDatesOfYourVault": "Vervaldata van je kluisitems laatst doorgegeven:",
+      "expiryOverview": "Verloopoverzicht",
+      "explanation": "Uitleg",
+      "fine": "in orde",
+      "integrationsNotificationsNtfy": "Integraties > Meldingen (ntfy)",
+      "myVault": "Mijn kluis",
+      "noReminders": "geen herinneringen",
+      "notEverythingCouldBeRead": "Niet alles was te lezen:",
+      "nothingThatExpires": "Niets dat verloopt.",
+      "ofWhichSoonWithin7": ", waarvan {soon} binnen 7 dagen of verlopen",
+      "open": "open",
+      "opens": "gaat open",
+      "remindersGoThroughNtfyAnd": "Herinneringen gaan via ntfy, en dat staat nog niet aan. Stel het in bij",
+      "reportedByClusterforge": "meldt ClusterForge",
+      "toSeeTheirNamesAnd": "om hun namen te zien en nieuwe vervaldata door te geven. Een vervaldatum zet je met het eigen veld",
+      "vaultItemsUnlockYourVault": "Kluisitems: ontgrendel je kluis op",
+      "vaultLocked": "(kluis vergrendeld)",
+      "waiting": "wacht",
+      "within30Days": "binnen 30 dagen",
+      "within7Days": "binnen 7 dagen",
+      "youSeeYourOwnApi": "Je ziet je eigen API-sleutels en kluisitems. Herinneringen via ntfy gaan enkel naar de beheerder van deze VaultX, dus over zijn eigen dingen.",
+      "daysLeft": {
+        "one": "nog {count} dag",
+        "other": "nog {count} dagen"
+      },
+      "expires": "Verloopt",
+      "what": "Wat"
+    },
+    "webauthn": {
+      "cancelledOrWaitedTooLong": "Geannuleerd of te lang gewacht. Probeer opnieuw en raak je sleutel aan als hij knippert.",
+      "securityKeysDonTWork": "Beveiligingssleutels werken hier niet. Open VaultX via zijn domeinnaam met https.",
+      "thisKeyIsAlreadyLinked": "Deze sleutel is al gekoppeld."
+    },
+    "webauthnPrf": {
+      "theServerDidnTAsk": "De server vroeg geen PRF."
+    },
+    "fileForm": {
+      "tagsExample": "facturen, auto"
+    },
+    "systemHubFix": {
+      "on": "aan",
+      "off": "uit"
+    },
+    "generate": {
+      "invalidTotp": "Ongeldige TOTP-sleutel"
+    }
   }
 }

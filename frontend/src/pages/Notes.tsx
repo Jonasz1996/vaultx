@@ -61,9 +61,12 @@ import type { DrawingKind, DrawingResult } from "../notes/excalidraw";
 import { runDataview, type LiveBody } from "../notes/dataview";
 import { allTasks, appendTask, locateTask, parseTaskRef, runQuery, taskLine, toggleTaskAt, type Task } from "../notes/tasks";
 import { TasksView } from "../notes/TasksView";
+import { CommandPalette } from "../notes/CommandPalette";
+import { randomNote, titleFromSelection, type Command } from "../notes/commands";
 import { ObsidianDialog } from "../notes/ObsidianDialog";
 import { parseTypes, typesFileWith, TYPES_FILE, type PropertyType, type PropertyTypes } from "../notes/propertyTypes";
 import type { UserKey } from "../vault/crypto";
+import { t as tx } from "../i18n";
 
 // Het Kanban-bord laadt pas als een notitie een bord is (plugin Kanban, backlog 191).
 const KanbanBoard = lazy(() => import("../notes/Kanban"));
@@ -93,11 +96,11 @@ const drawingUnavailable: DrawEngine = () => ({
   height: 0,
   texts: [],
   notices: [],
-  error: "de tekenmodule kon niet laden; herlaad de pagina",
+  error: tx("notesUi.notes.theDrawingModuleCouldnT"),
 });
 
 const basesUnavailable: BasesEngine = () => ({
-  error: "de weergave van bases kon niet laden; herlaad de pagina.",
+  error: tx("notesUi.notes.theViewOfBasesCouldn"),
   views: [],
   view: "",
   type: "",
@@ -127,85 +130,23 @@ function storedMode(): Mode {
   return "split";
 }
 
-const SUBTITLE = "Versleutelde Markdown-notities in je persoonlijke kluis.";
-
 export function NotesPage() {
   const status = useQuery({ queryKey: ["vault"], queryFn: () => api.get<VaultStatus>("/api/v1/me/vault") });
   const { key } = useVaultKey();
   if (status.isLoading) return <Loading />;
   if (!status.data) return <ErrorBox error={status.error} />;
-  if (!status.data.enrolled) return <VaultNotEnrolled title="Notities" subtitle={SUBTITLE} what="Notities" />;
+  if (!status.data.enrolled) return <VaultNotEnrolled title={tx("notesUi.notes.notes")} subtitle={tx("notesUi.notes.subtitle")} what={tx("notesUi.notes.notes")} />;
   if (!key)
     return (
       <VaultUnlock
         status={status.data}
-        title="Notities"
-        subtitle={SUBTITLE}
-        intro="Je notities zijn versleuteld met je kluissleutel. Je browser leidt die af uit je master password; VaultX ziet het wachtwoord en de inhoud van je notities nooit."
+        title={tx("notesUi.notes.notes")}
+        subtitle={tx("notesUi.notes.subtitle")}
+        intro={tx("notesUi.notes.yourNotesAreEncryptedWith")}
       />
     );
   return <Workspace userKey={key} />;
 }
-
-const WELCOME = `---
-tags: [vaultx, handleiding]
-aliases: [Handleiding notities]
----
-# Welkom in je notities
-
-Alles wat je hier schrijft, wordt **in je browser** versleuteld met je kluissleutel. VaultX bewaart enkel versleutelde tekst.
-
-## Linken en terugvinden
-- Link naar een andere notitie met [[Runbook Grafana]]; bestaat ze nog niet, dan maakt een klik haar aan.
-- Een stuk van een notitie: [[Runbook Grafana#Herstarten]], of met een eigen tekst: [[Runbook Grafana|het runbook]].
-- Een app uit de catalogus: [[app:Grafana]].
-- Tags zoals #vaultx of geneste tags zoals #infra/proxmox. Klik erop om te zoeken.
-- Ctrl+O opent de snelkiezer, de grafiek toont hoe alles samenhangt.
-
-## Opmaak
-==Markeren==, ~~doorhalen~~, \`code\` en tabellen werken zoals in Obsidian.
-
-> [!tip] Callouts
-> Gebruik > [!note], > [!warning], > [!danger] … Met > [!info]- klap je ze dicht.
-
-- [x] Notities aanmaken
-- [ ] Je Obsidian-kluis importeren (menu ⋯)
-
-Een pincode of herstelcode? Zet ze tussen dubbele strepen: ||1234-5678||. Ze blijft wazig tot je erop klikt.
-
-%%Dit is commentaar: je ziet het alleen tijdens het bewerken.%%
-`;
-
-/** Een nieuw bord zoals de Kanban-plugin het schrijft: drie kolommen, Klaar vinkt af. */
-const KANBAN_NEW = `---
-
-kanban-plugin: board
-
----
-
-## Te doen
-
-
-
-## Bezig
-
-
-
-## Klaar
-
-**Complete**
-
-
-
-`;
-
-const DAILY_DEFAULT = `# {{date}}
-
-## Taken
-- [ ]
-
-## Notities
-`;
 
 function Workspace({ userKey }: { userKey: UserKey }) {
   const store = useNotesStore(userKey);
@@ -220,6 +161,15 @@ function Workspace({ userKey }: { userKey: UserKey }) {
   const [query, setQuery] = useState("");
   const [sideTab, setSideTab] = useState<"files" | "tags" | "attachments">("files");
   const [switcher, setSwitcher] = useState(false);
+  const [palette, setPaletteState] = useState(false);
+  // De selectie in de editor op het moment dat het palet opende (voor "Selectie naar nieuwe notitie").
+  const paletteSel = useRef<{ start: number; end: number; text: string } | null>(null);
+  const setPalette = (open: boolean) => {
+    if (open) paletteSel.current = editor.current?.selection() ?? null;
+    setPaletteState(open);
+  };
+  const searchInput = useRef<HTMLInputElement>(null);
+  const importInput = useRef<HTMLInputElement>(null);
   const [history, setHistory] = useState(false);
   const [menu, setMenu] = useState(false);
   const [obsidian, setObsidian] = useState(false);
@@ -478,7 +428,7 @@ function Workspace({ userKey }: { userKey: UserKey }) {
 
   const createNote = useCallback(
     async (title: string, folder = current?.folder ?? "", body = "", kind?: "canvas") => {
-      const clean = cleanTitle(title) || "Naamloos";
+      const clean = cleanTitle(title) || tx("notesUi.notes.untitled");
       const n = await store.create(emptyDoc(uniqueTitle(index, clean, cleanFolder(folder)), folder, body, kind));
       openNote(n.id);
       return n;
@@ -488,7 +438,7 @@ function Workspace({ userKey }: { userKey: UserKey }) {
 
   const newNote = () =>
     run(async () => {
-      await createNote("Naamloos");
+      await createNote(tx("notesUi.notes.untitled"));
       setMode(mode === "read" ? "split" : mode);
       setTimeout(() => {
         const t = document.querySelector<HTMLInputElement>(".note-title");
@@ -500,7 +450,7 @@ function Workspace({ userKey }: { userKey: UserKey }) {
   const newBoard = () =>
     run(async () => {
       setMenu(false);
-      await createNote("Naamloos bord", undefined, KANBAN_NEW);
+      await createNote(tx("notesUi.notes.untitledBoard"), undefined, tx("notesUi.notes.kanbanNew"));
       setTimeout(() => {
         const t = document.querySelector<HTMLInputElement>(".note-title");
         t?.focus();
@@ -511,7 +461,7 @@ function Workspace({ userKey }: { userKey: UserKey }) {
   const newCanvas = () =>
     run(async () => {
       setMenu(false);
-      await createNote("Naamloos canvas", undefined, serializeCanvas({ nodes: [], edges: [] }), "canvas");
+      await createNote(tx("notesUi.notes.untitledCanvas"), undefined, serializeCanvas({ nodes: [], edges: [] }), "canvas");
       setTimeout(() => {
         const t = document.querySelector<HTMLInputElement>(".note-title");
         t?.focus();
@@ -544,11 +494,11 @@ function Workspace({ userKey }: { userKey: UserKey }) {
       if (s.template) {
         const tpl = index.resolve(s.template);
         if (tpl) body = applyDailyTemplate(tpl.body, s, day, now);
-        else flash(`Sjabloon "${s.template}" niet gevonden: de dagnotitie is leeg.`);
+        else flash(tx("notesUi.notes.templateTemplateNotFoundThe", { template: s.template }));
       } else if (cfg.source !== "file") {
         // Zonder instellingen van Obsidian, zoals altijd: Sjablonen/Dagnotitie als die bestaat.
         const tpl = templates.find((t) => t.title.toLowerCase() === "dagnotitie");
-        body = applyDailyTemplate(tpl ? tpl.body : DAILY_DEFAULT, s, day, now);
+        body = applyDailyTemplate(tpl ? tpl.body : tx("notesUi.notes.dailyDefault"), s, day, now);
       }
       await createNote(target.title, target.folder, body);
     });
@@ -573,7 +523,7 @@ function Workspace({ userKey }: { userKey: UserKey }) {
         await files.upload(new Blob([next], { type: "application/json" }), TYPES_FILE);
         typesWritten.current = next;
       } catch (e) {
-        flash(`Type van ${key} niet bewaard: ${e instanceof Error ? e.message : String(e)}`);
+        flash(tx("notesUi.notes.typeOfKeyNotSaved", { key, v: e instanceof Error ? e.message : String(e) }));
       }
     });
   };
@@ -582,7 +532,7 @@ function Workspace({ userKey }: { userKey: UserKey }) {
     // Een bijlage verandert niet: het oude bestand weg, het nieuwe onder dezelfde naam (zoals VaultX Sync).
     for (const f of (files.files ?? []).filter((x) => x.name.toLowerCase() === SETTINGS_FILE)) await files.remove(f.id);
     await files.upload(new Blob([serializeSettings(s)], { type: "application/json" }), SETTINGS_FILE);
-    flash("Dagnotitie ingesteld.");
+    flash(tx("notesUi.notes.dailyNoteSetUp"));
   };
 
   // Obsidian: "Open daily note on startup". Eén keer per bezoek, enkel als er geen notitie open staat.
@@ -598,12 +548,12 @@ function Workspace({ userKey }: { userKey: UserKey }) {
 
   const welcome = () =>
     run(async () => {
-      const n = await store.create(emptyDoc("Welkom", "", WELCOME));
+      const n = await store.create(emptyDoc(tx("notesUi.notes.welcome"), "", tx("notesUi.notes.welcomeBody")));
       await store.create(
         emptyDoc(
           "Runbook Grafana",
           "Runbooks",
-          `#runbook #infra\n\nGrafana draait achter NPM en Authentik, zie [[app:Grafana]].\n\n## Herstarten\n1. Log in op de host\n2. \`systemctl restart grafana-server\`\n\n> [!warning] Let op\n> Eerst [[Welkom]] lezen.\n`,
+          tx("notesUi.notes.runbookInfraGrafanaRunsBehind"),
         ),
       );
       openNote(n.id);
@@ -616,7 +566,7 @@ function Workspace({ userKey }: { userKey: UserKey }) {
       await flush();
       await store.trash(current.id);
       setParams({});
-      flash(`"${current.title}" staat in de prullenbak.`);
+      flash(tx("notesUi.notes.titleIsInTheTrash", { title: current.title }));
     });
 
   const moveNote = (id: string, folder: string) =>
@@ -636,7 +586,7 @@ function Workspace({ userKey }: { userKey: UserKey }) {
       titleAtFocus.current = null;
       const d = draftRef.current;
       if (!before || !d || !current) return;
-      let title = cleanTitle(d.doc.title) || "Naamloos";
+      let title = cleanTitle(d.doc.title) || tx("notesUi.notes.untitled");
       if (title.toLowerCase() !== before.title.toLowerCase()) {
         const others = { ...index, notes: index.notes.filter((n) => n.id !== current.id) };
         title = uniqueTitle(others, title, d.doc.folder);
@@ -650,7 +600,7 @@ function Workspace({ userKey }: { userKey: UserKey }) {
         const newPath = notePath({ title, folder: d.doc.folder });
         if (await store.update(id, (doc) => renameInDoc(doc, before.title, before.path, title, newPath))) changed++;
       }
-      if (changed) flash(`Links in ${changed} ${changed === 1 ? "notitie" : "notities"} bijgewerkt.`);
+      if (changed) flash(tx("notesUi.notes.linksUpdatedInChangedWord", { changed, word: changed === 1 ? tx("notesUi.notes.note") : tx("notesUi.notes.notes2") }));
     });
 
   const linkMention = (b: Backlink) =>
@@ -658,7 +608,7 @@ function Workspace({ userKey }: { userKey: UserKey }) {
       if (!current) return;
       const names = [current.title];
       const re = new RegExp(`(^|[^\\p{L}\\p{N}\\[])(${names.map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})(?![\\p{L}\\p{N}])`, "iu");
-      if (isCanvas(b.from)) return flash("Vermeldingen in een canvas pas je in het canvas zelf aan.");
+      if (isCanvas(b.from)) return flash(tx("notesUi.notes.youChangeMentionsInA"));
       await store.update(b.from.id, (d) => ({
         ...d,
         body: d.body.replace(re, (_m, pre: string, word: string) =>
@@ -670,7 +620,7 @@ function Workspace({ userKey }: { userKey: UserKey }) {
   const restoreVersion = (v: NoteVersion) => {
     edit({ title: v.title, folder: v.folder, body: v.body });
     setHistory(false);
-    flash(`Versie ${v.revision} teruggezet.`);
+    flash(tx("notesUi.notes.versionRevisionRestored", { revision: v.revision }));
   };
 
   const resolveConflict = (keep: "mine" | "theirs") => {
@@ -704,7 +654,7 @@ function Workspace({ userKey }: { userKey: UserKey }) {
         const n = importPlan.attachments.length;
         void reportNotes({ event: "import", notes: created.length, attachments: n, skipped: importPlan.skipped.length });
         flash(
-          `${created.length} notities${n ? ` en ${n} ${n === 1 ? "bijlage" : "bijlagen"}` : ""} geïmporteerd.`,
+          tx("notesUi.notes.createdcountNotesWordImported", { createdCount: created.length, word: n ? ` ${tx("notesUi.notes.and")} ${n} ${n === 1 ? tx("notesUi.notes.attachment") : tx("notesUi.notes.attachments")}` : "" }),
         );
         setImportPlan(null);
       } finally {
@@ -714,7 +664,7 @@ function Workspace({ userKey }: { userKey: UserKey }) {
 
   const doExport = () => {
     setMenu(false);
-    if (!confirm("De export is NIET versleuteld: iedereen met het zip-bestand kan je notities en bijlagen lezen. Doorgaan?")) return;
+    if (!confirm(tx("notesUi.notes.theExportIsNotEncrypted"))) return;
     void run(async () => {
       const attachments = [];
       for (const f of files.files ?? []) attachments.push({ name: f.name, data: await files.bytes(f.id) });
@@ -737,7 +687,7 @@ function Workspace({ userKey }: { userKey: UserKey }) {
         for (const f of list) {
           // Een geplakte schermafbeelding heet gewoon "image.png": geef ze een naam zoals Obsidian.
           const name = /^image\.(png|jpe?g|gif|webp)$/i.test(f.name)
-            ? `Geplakte afbeelding ${new Date().toISOString().replace(/\D/g, "").slice(0, 14)}.${f.name.split(".").pop()}`
+            ? tx("notesUi.notes.pastedImageVV2", { stamp: new Date().toISOString().replace(/\D/g, "").slice(0, 14), ext: f.name.split(".").pop() ?? "" })
             : f.name.replace(/[\\/[\]|#^]/g, "-");
           const saved = await files.upload(f, name);
           links.push(`![[${saved.name}]]`);
@@ -753,8 +703,8 @@ function Workspace({ userKey }: { userKey: UserKey }) {
     void run(async () => download(new Blob([await files.bytes(f.id)], { type: mimeOf(f.name) }), baseName(f.name)));
 
   const deleteFile = (f: NoteFile, usedIn: Note[]) => {
-    const where = usedIn.length ? `\nGebruikt in: ${usedIn.map((n) => n.title).join(", ")}.` : "";
-    if (!confirm(`Bijlage "${f.name}" definitief verwijderen?${where}`)) return;
+    const where = usedIn.length ? tx("notesUi.notes.usedInV", { v: usedIn.map((n) => n.title).join(", ") }) : "";
+    if (!confirm(tx("notesUi.notes.permanentlyDeleteAttachmentNameWhere", { name: f.name, where }))) return;
     void run(() => files.remove(f.id));
   };
 
@@ -766,6 +716,10 @@ function Workspace({ userKey }: { userKey: UserKey }) {
       if (mod && (e.key === "o" || e.key === "k")) {
         e.preventDefault();
         setSwitcher(true);
+      } else if (mod && !e.shiftKey && !e.altKey && e.key === "p") {
+        // Zoals Obsidian: Ctrl+P is het commandopalet (afdrukken kan nog via het menu van de browser).
+        e.preventDefault();
+        setPalette(true);
       } else if (mod && e.key === "e" && current) {
         e.preventDefault();
         if (showBoard) setMarkdownOf(current.id);
@@ -799,7 +753,7 @@ function Workspace({ userKey }: { userKey: UserKey }) {
     const toggled = (body: string) => {
       const at = locateTask(body, line, key);
       if (at >= 0) return toggleTaskAt(body, at, today);
-      flash("Die taak is intussen gewijzigd. Kijk ze na in de notitie zelf.");
+      flash(tx("notesUi.notes.thatTaskWasChangedIn"));
       return null;
     };
     if (noteId === currentId && draft) {
@@ -812,7 +766,7 @@ function Workspace({ userKey }: { userKey: UserKey }) {
     if (body === null) return;
     void run(async () => {
       const res = await store.save(noteId, { ...docOf(n), body });
-      if (!res.ok) flash("Die notitie werd net ergens anders gewijzigd. Probeer opnieuw.");
+      if (!res.ok) flash(tx("notesUi.notes.thatNoteWasJustChanged"));
     });
   };
 
@@ -823,7 +777,7 @@ function Workspace({ userKey }: { userKey: UserKey }) {
       if (inbox && inbox.id === currentId && draft) return edit({ body: appendTask(draft.body, line) });
       if (inbox) {
         const res = await store.save(inbox.id, { ...docOf(inbox), body: appendTask(inbox.body, line) });
-        if (!res.ok) flash("De notitie Taken werd net ergens anders gewijzigd. Probeer opnieuw.");
+        if (!res.ok) flash(tx("notesUi.notes.theNoteTasksWasJust"));
         return;
       }
       await store.create(emptyDoc(INBOX, "", `# ${INBOX}\n\n${line}\n`));
@@ -885,7 +839,7 @@ function Workspace({ userKey }: { userKey: UserKey }) {
     }
     if (t.classList.contains("code-copy")) {
       const code = t.parentElement?.querySelector("pre")?.textContent ?? "";
-      void navigator.clipboard?.writeText(code).then(() => flash("Code gekopieerd."));
+      void navigator.clipboard?.writeText(code).then(() => flash(tx("notesUi.notes.codeCopied")));
       return;
     }
     if (a?.classList.contains("file-link")) {
@@ -920,11 +874,115 @@ function Workspace({ userKey }: { userKey: UserKey }) {
   const suggestions: Suggestion[] = useMemo(
     () => [
       ...index.notes.map((n) => ({ insert: n.title, label: n.title, hint: n.folder || undefined })),
-      ...apps.map((a) => ({ insert: `app:${a.name}`, label: a.name, hint: "app uit de catalogus" })),
-      ...(files.files ?? []).map((f) => ({ insert: f.name, label: f.name, hint: isImage(f.name) ? "afbeelding" : "bijlage" })),
+      ...apps.map((a) => ({ insert: `app:${a.name}`, label: a.name, hint: tx("notesUi.notes.appFromTheCatalog") })),
+      ...(files.files ?? []).map((f) => ({ insert: f.name, label: f.name, hint: isImage(f.name) ? tx("notesUi.notes.image") : tx("notesUi.notes.attachment") })),
     ],
     [index, apps, files.files],
   );
+
+  // ------------------------------------------------------------ commandopalet
+
+  /** Willekeurige notitie (kernplugin Random note van Obsidian): niet de open notitie, geen prullenbak. */
+  const openRandom = () => {
+    const n = randomNote(index.notes, currentId);
+    if (n) openNote(n.id);
+    else flash(tx("notesUi.commands.noOtherNotes"));
+  };
+
+  /**
+   * Selectie naar nieuwe notitie (zoals *Note composer* in Obsidian, "Extract current selection"): de
+   * geselecteerde tekst wordt een nieuwe notitie in dezelfde map, en in de plaats komt `[[Titel]]`.
+   */
+  const extractSelection = () => {
+    const ed = editor.current;
+    const d = draftRef.current;
+    if (!ed || !d || !current) return;
+    const live = ed.selection();
+    const sel = live.text.trim() ? live : (paletteSel.current ?? live);
+    if (!sel.text.trim()) return flash(tx("notesUi.commands.extractEmpty"));
+    const asked = prompt(tx("notesUi.commands.extractTitle"), titleFromSelection(sel.text) || tx("notesUi.notes.untitled"));
+    if (asked === null) return;
+    const folder = d.doc.folder;
+    const title = uniqueTitle(index, cleanTitle(asked) || tx("notesUi.notes.untitled"), cleanFolder(folder));
+    const link = folder && index.notes.some((n) => n.title.toLowerCase() === title.toLowerCase()) ? `[[${notePath({ title, folder })}|${title}]]` : `[[${title}]]`;
+    void run(async () => {
+      await store.create(emptyDoc(title, folder, sel.text.replace(/^\n+|\s+$/g, "") + "\n"));
+      const body = d.doc.body;
+      // Enkel vervangen als de selectie nog op dezelfde plaats staat (niet intussen getypt).
+      if (draftRef.current?.id === d.id && body.slice(sel.start, sel.end) === sel.text) {
+        edit({ body: body.slice(0, sel.start) + link + body.slice(sel.end) });
+      }
+      flash(tx("notesUi.commands.extracted", { title }));
+    });
+  };
+
+  const copyLink = () => {
+    if (!current) return;
+    const link = `[[${current.title}]]`;
+    void navigator.clipboard?.writeText(link).then(() => flash(tx("notesUi.commands.linkCopied", { link })));
+  };
+
+  /** Alle commando's die nu kunnen (enkel opgebouwd als het palet open staat). */
+  const commands = (): Command[] => {
+    const c = (id: string, name: string, run: () => void, hotkey?: string): Command => ({ id, name, run, hotkey });
+    const k = (key: string) => tx(`notesUi.commands.${key}`);
+    const list: Command[] = [
+      c("note:new", k("newNote"), newNote),
+      c("canvas:new", k("newCanvas"), newCanvas),
+    ];
+    if (kanbanOn) list.push(c("board:new", k("newBoard"), newBoard));
+    if (dailyOn && dailyCfg.data) list.push(c("daily:today", k("today"), openToday), c("daily:calendar", k("calendar"), () => setCalendar(!calendar)));
+    list.push(
+      c("switcher", k("switcher"), () => setSwitcher(true), "Ctrl+O"),
+      c("search", k("search"), () => searchInput.current?.focus()),
+      c("note:random", k("random"), openRandom),
+      c("view:graph", k("graph"), () => setView("graph")),
+      c("view:tasks", k("tasks"), () => setView("tasks")),
+      c("view:trash", k("trash"), () => setView("trash")),
+    );
+    const doc = view === "note" && current && draft ? draft : null;
+    if (doc && current) {
+      const text = !isCanvas(doc);
+      if (text) {
+        if (isBoard) list.push(c("view:board", k("viewBoard"), () => setMarkdownOf(null)));
+        const setView_ = (m: Mode) => () => {
+          setMode(m);
+          if (isBoard) setMarkdownOf(current.id);
+        };
+        list.push(
+          c("view:edit", k("viewEdit"), setView_("edit")),
+          c("view:split", k("viewSplit"), setView_("split")),
+          c("view:read", k("viewRead"), setView_("read"), "Ctrl+E"),
+        );
+      }
+      const editing = text && !showBoard && mode !== "read";
+      if (editing) {
+        list.push(
+          c("editor:find", k("find"), () => editor.current?.find(false), "Ctrl+F"),
+          c("editor:replace", k("replace"), () => editor.current?.find(true), "Ctrl+H"),
+          c("editor:extract", k("extract"), extractSelection),
+        );
+        for (const t of templates) list.push(c(`template:${t.id}`, tx("notesUi.commands.template", { name: t.title }), () => editor.current?.insert(applyTemplate(t.body, doc.title))));
+      }
+      list.push(
+        c("note:bookmark", k("bookmark"), togglePin),
+        c("note:copy-link", k("copyLink"), copyLink),
+        c("note:history", k("history"), () => (void flush(), setHistory(true))),
+      );
+      if (publishOn && text) list.push(c("note:publish", k("publish"), () => (void flush(), setPublishing(true))));
+      list.push(c("note:delete", k("delete"), () => void trashCurrent()));
+    }
+    list.push(
+      c("note:save", k("save"), () => void flush(), "Ctrl+S"),
+      c("import", k("import"), () => importInput.current?.click()),
+      c("export", k("export"), doExport),
+    );
+    if (dailyOn) list.push(c("daily:settings", k("dailySettings"), () => setDailyDialog(true)));
+    if (obsidianOn) list.push(c("obsidian", k("obsidian"), () => setObsidian(true)));
+    if (publishOn) list.push(c("published", k("published"), () => setPublishedList(true)));
+    list.push(c("lock", k("lock"), () => void flush().then(lock)));
+    return list;
+  };
 
   // ------------------------------------------------------------ weergave
 
@@ -936,19 +994,19 @@ function Workspace({ userKey }: { userKey: UserKey }) {
 
   return (
     <div className="notes-app">
-      <aside className="notes-side" aria-label="Notities zoeken en kiezen">
+      <aside className="notes-side" aria-label={tx("notesUi.notes.searchAndChooseNotes")}>
         <div className="notes-side-actions">
-          <button className="btn btn-primary" onClick={newNote} title="Nieuwe notitie">
-            + Nieuw
+          <button className="btn btn-primary" onClick={newNote} title={tx("notesUi.notes.newNote")}>
+            {tx("notesUi.notes.new")}
           </button>
           {dailyOn && (
             <button
               className="btn"
               onClick={openToday}
               disabled={!dailyCfg.data}
-              title={dailyCfg.data ? `Dagnotitie van vandaag: ${dailyTarget(dailyCfg.data.settings, new Date()).path}` : "Dagnotitie van vandaag"}
+              title={dailyCfg.data ? tx("notesUi.notes.todaySDailyNoteV", { v: dailyTarget(dailyCfg.data.settings, new Date()).path }) : tx("notesUi.notes.todaySDailyNote")}
             >
-              Vandaag
+              {tx("notesUi.notes.today")}
             </button>
           )}
           {dailyOn && (
@@ -958,35 +1016,34 @@ function Workspace({ userKey }: { userKey: UserKey }) {
               aria-controls={calendar ? "notes-calendar" : undefined}
               onClick={() => setCalendar(!calendar)}
             >
-              Kalender
+              {tx("notesUi.notes.calendar")}
             </button>
           )}
           <button className={`btn${view === "graph" ? " selected" : ""}`} onClick={() => setView(view === "graph" ? "note" : "graph")}>
-            Grafiek
+            {tx("notesUi.notes.graph")}
           </button>
           <button className={`btn${view === "tasks" ? " selected" : ""}`} onClick={() => setView(view === "tasks" ? "note" : "tasks")}>
             Taken
           </button>
           <div className="menu-wrap">
-            <button ref={moreButton} className="btn btn-ghost" onClick={() => setMenu(!menu)} aria-label="Meer">
+            <button ref={moreButton} className="btn btn-ghost" onClick={() => setMenu(!menu)} aria-label={tx("notesUi.notes.more")}>
               ⋯
             </button>
             {menu && (
               <div className="menu" onMouseLeave={() => setMenu(false)}>
                 <button className="menu-item" onClick={newCanvas}>
-                  Nieuw canvas
+                  {tx("notesUi.notes.newCanvas")}
                 </button>
                 {kanbanOn && (
                   <button className="menu-item" onClick={newBoard}>
-                    Nieuw Kanban-bord
+                    {tx("notesUi.notes.newKanbanBoard")}
                   </button>
                 )}
+                <button className="menu-item" onClick={() => importInput.current?.click()}>
+                  {tx("notesUi.notes.importMarkdownFiles")}
+                </button>
                 <label className="menu-item">
-                  Markdown-bestanden importeren
-                  <input type="file" accept=".md,.markdown,.txt,.canvas" multiple hidden onChange={(e) => startImport(e.target.files)} />
-                </label>
-                <label className="menu-item">
-                  Obsidian-kluis (map) importeren
+                  {tx("notesUi.notes.importObsidianVaultFolder")}
                   <input
                     type="file"
                     multiple
@@ -996,13 +1053,19 @@ function Workspace({ userKey }: { userKey: UserKey }) {
                   />
                 </label>
                 <button className="menu-item" onClick={doExport}>
-                  Exporteren als Obsidian-kluis (zip)
+                  {tx("notesUi.notes.exportAsObsidianVaultZip")}
                 </button>
                 <button className="menu-item" onClick={() => (setMenu(false), setView("trash"))}>
-                  Prullenbak{trashCount ? ` (${trashCount})` : ""}
+                  {tx("notesUi.notes.trash")}{trashCount ? ` (${trashCount})` : ""}
                 </button>
                 <button className="menu-item" onClick={() => (setMenu(false), setSwitcher(true))}>
-                  Snelkiezer <span className="muted small">Ctrl+O</span>
+                  {tx("notesUi.notes.quickSwitcher")} <span className="muted small">Ctrl+O</span>
+                </button>
+                <button className="menu-item" onClick={() => (setMenu(false), setPalette(true))}>
+                  {tx("notesUi.commands.title")} <span className="muted small">Ctrl+P</span>
+                </button>
+                <button className="menu-item" onClick={() => (setMenu(false), openRandom())}>
+                  {tx("notesUi.commands.random")}
                 </button>
                 {obsidianOn && (
                   <button className="menu-item" onClick={() => (setMenu(false), setObsidian(true))}>
@@ -1011,12 +1074,12 @@ function Workspace({ userKey }: { userKey: UserKey }) {
                 )}
                 {dailyOn && (
                   <button className="menu-item" onClick={() => (setMenu(false), setDailyDialog(true))}>
-                    Dagnotitie instellen…
+                    {tx("notesUi.notes.setUpDailyNote")}
                   </button>
                 )}
                 {publishOn && (
                   <button className="menu-item" onClick={() => (setMenu(false), setPublishedList(true))}>
-                    Gepubliceerde notities…
+                    {tx("notesUi.notes.publishedNotes")}
                   </button>
                 )}
               </div>
@@ -1057,9 +1120,10 @@ function Workspace({ userKey }: { userKey: UserKey }) {
           />
         )}
         <input
+          ref={searchInput}
           className="notes-search"
           type="search"
-          placeholder="Zoeken… (#tag, map:x, -woord)"
+          placeholder={tx("notesUi.notes.searchTagFolderXWord")}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
@@ -1082,14 +1146,14 @@ function Workspace({ userKey }: { userKey: UserKey }) {
               </div>
             )}
             <div className="side-tabs">
-              <button className={sideTab === "files" ? "active" : undefined} onClick={() => setSideTab("files")} title={`${index.notes.length} notities`}>
-                Bestanden
+              <button className={sideTab === "files" ? "active" : undefined} onClick={() => setSideTab("files")} title={tx("notesUi.notes.notescountNotes", { notesCount: index.notes.length })}>
+                {tx("notesUi.notes.files")}
               </button>
               <button className={sideTab === "tags" ? "active" : undefined} onClick={() => setSideTab("tags")} title={`${index.tags.size} tags`}>
                 Tags
               </button>
-              <button className={sideTab === "attachments" ? "active" : undefined} onClick={() => setSideTab("attachments")} title={`${files.files?.length ?? 0} bijlagen`}>
-                Bijlagen
+              <button className={sideTab === "attachments" ? "active" : undefined} onClick={() => setSideTab("attachments")} title={tx("notesUi.notes.vAttachments", { v: files.files?.length ?? 0 })}>
+                {tx("notesUi.notes.attachments2")}
               </button>
             </div>
             {sideTab === "files" ? (
@@ -1113,9 +1177,9 @@ function Workspace({ userKey }: { userKey: UserKey }) {
           </>
         )}
         <div className="notes-side-foot">
-          <span className="muted small">🔒 End-to-end versleuteld</span>
+          <span className="muted small">{tx("notesUi.notes.endToEndEncrypted")}</span>
           <button className="btn btn-ghost" onClick={() => (void flush().then(lock))}>
-            Vergrendelen
+            {tx("notesUi.notes.lock")}
           </button>
         </div>
       </aside>
@@ -1124,7 +1188,7 @@ function Workspace({ userKey }: { userKey: UserKey }) {
         {toast && <div className="toast">{toast}</div>}
         <ErrorBox error={error} />
         {store.unreadable > 0 && (
-          <div className="warn-box small">{store.unreadable} notities konden niet ontsleuteld worden en worden niet getoond.</div>
+          <div className="warn-box small">{store.unreadable} {tx("notesUi.notes.notesCouldNotBeDecrypted")}</div>
         )}
         {view === "trash" ? (
           <TrashView
@@ -1145,7 +1209,7 @@ function Workspace({ userKey }: { userKey: UserKey }) {
           />
         ) : view === "graph" ? (
           <div className="graph-page">
-            <h2>Grafiek</h2>
+            <h2>{tx("notesUi.notes.graph")}</h2>
             <GraphView index={index} currentId={currentId} onOpen={openNote} onTag={(t) => setQuery(`#${t}`)} />
           </div>
         ) : !current || !draft ? (
@@ -1158,8 +1222,8 @@ function Workspace({ userKey }: { userKey: UserKey }) {
                   className="note-folder"
                   list="note-folders"
                   value={draft.folder}
-                  placeholder="(hoofdmap)"
-                  aria-label="Map"
+                  placeholder={tx("notesUi.notes.rootFolder")}
+                  aria-label={tx("notesUi.notes.folder")}
                   onChange={(e) => edit({ folder: e.target.value })}
                   onBlur={() => draft.folder !== cleanFolder(draft.folder) && edit({ folder: cleanFolder(draft.folder) })}
                 />
@@ -1169,13 +1233,13 @@ function Workspace({ userKey }: { userKey: UserKey }) {
                   ))}
                 </datalist>
                 <span className={`save-state save-${saveState}`}>
-                  {{ saved: "Bewaard", dirty: "Gewijzigd", saving: "Bewaren…", error: "Niet bewaard" }[saveState]}
+                  {{ saved: tx("notesUi.notes.saved"), dirty: tx("notesUi.notes.modified"), saving: tx("notesUi.notes.saving"), error: tx("notesUi.notes.notSaved") }[saveState]}
                 </span>
                 <div className="note-actions">
-                  {!isCanvas(draft) && <div className="seg" role="group" aria-label="Weergave">
+                  {!isCanvas(draft) && <div className="seg" role="group" aria-label={tx("notesUi.notes.view")}>
                     {isBoard && (
                       <button className={showBoard ? "active" : undefined} onClick={() => setMarkdownOf(null)}>
-                        Bord
+                        {tx("notesUi.notes.board")}
                       </button>
                     )}
                     {(["edit", "split", "read"] as Mode[]).map((m) => (
@@ -1187,23 +1251,23 @@ function Workspace({ userKey }: { userKey: UserKey }) {
                           if (isBoard) setMarkdownOf(current.id);
                         }}
                       >
-                        {{ edit: "Bewerken", split: "Naast elkaar", read: "Lezen" }[m]}
+                        {{ edit: tx("notesUi.notes.edit"), split: tx("notesUi.notes.sideBySide"), read: tx("notesUi.notes.read") }[m]}
                       </button>
                     ))}
                   </div>}
-                  <button className="btn btn-ghost" onClick={togglePin} title={draft.pinned ? "Bladwijzer weghalen" : "Bladwijzer"}>
+                  <button className="btn btn-ghost" onClick={togglePin} title={draft.pinned ? tx("notesUi.notes.removeBookmark") : tx("notesUi.notes.bookmark")}>
                     {draft.pinned ? "★" : "☆"}
                   </button>
                   <button className="btn btn-ghost" onClick={() => (void flush(), setHistory(true))}>
-                    Geschiedenis
+                    {tx("notesUi.notes.history")}
                   </button>
                   {publishOn && !isCanvas(draft) && (
                     <button className="btn btn-ghost" onClick={() => (void flush(), setPublishing(true))}>
-                      Publiceren
+                      {tx("notesUi.notes.publish")}
                     </button>
                   )}
                   <button className="btn btn-ghost btn-danger-text" onClick={trashCurrent}>
-                    Verwijderen
+                    {tx("notesUi.notes.delete")}
                   </button>
                 </div>
               </div>
@@ -1211,7 +1275,7 @@ function Workspace({ userKey }: { userKey: UserKey }) {
                 <input
                   className="note-title"
                   value={draft.title}
-                  aria-label="Titel"
+                  aria-label={tx("notesUi.notes.title")}
                   onFocus={() => (titleAtFocus.current = { title: current.title, path: notePath(current) })}
                   onChange={(e) => edit({ title: e.target.value })}
                   onBlur={commitTitle}
@@ -1227,12 +1291,12 @@ function Workspace({ userKey }: { userKey: UserKey }) {
             </div>
             {conflict && (
               <div className="warn-box">
-                Deze notitie is intussen op een ander tabblad of toestel gewijzigd.{" "}
+                {tx("notesUi.notes.thisNoteWasChangedIn")}{" "}
                 <button className="btn btn-ghost" onClick={() => resolveConflict("mine")}>
-                  Mijn versie bewaren
+                  {tx("notesUi.notes.saveMyVersion")}
                 </button>
                 <button className="btn btn-ghost" onClick={() => resolveConflict("theirs")}>
-                  Andere versie laden
+                  {tx("notesUi.notes.loadTheOtherVersion")}
                 </button>
               </div>
             )}
@@ -1263,26 +1327,26 @@ function Workspace({ userKey }: { userKey: UserKey }) {
                 <button onClick={() => editor.current?.wrap("**")} title="Vet (Ctrl+B)">
                   <b>B</b>
                 </button>
-                <button onClick={() => editor.current?.wrap("*")} title="Cursief (Ctrl+I)">
+                <button onClick={() => editor.current?.wrap("*")} title={tx("notesUi.notes.italic")}>
                   <i>I</i>
                 </button>
-                <button onClick={() => editor.current?.wrap("==")} title="Markeren">
+                <button onClick={() => editor.current?.wrap("==")} title={tx("notesUi.notes.highlight")}>
                   <mark>M</mark>
                 </button>
-                <button onClick={() => editor.current?.wrap("[[", "]]")} title="Link naar notitie">
+                <button onClick={() => editor.current?.wrap("[[", "]]")} title={tx("notesUi.notes.linkToNote")}>
                   [[ ]]
                 </button>
-                <button onClick={() => editor.current?.insert("\n- [ ] ")} title="Taak">
-                  ☐ Taak
+                <button onClick={() => editor.current?.insert("\n- [ ] ")} title={tx("notesUi.notes.task")}>
+                  {tx("notesUi.notes.task2")}
                 </button>
-                <button onClick={() => editor.current?.insert("\n> [!note] Titel\n> ")} title="Callout">
+                <button onClick={() => editor.current?.insert(tx("notesUi.notes.noteTitle"))} title="Callout">
                   Callout
                 </button>
-                <button onClick={() => editor.current?.wrap("||")} title="Geheim: wazig tot je klikt">
-                  Geheim
+                <button onClick={() => editor.current?.wrap("||")} title={tx("notesUi.notes.secretBlurredUntilYouClick")}>
+                  {tx("notesUi.notes.secret")}
                 </button>
-                <label className="md-toolbar-file" title="Bijlage toevoegen (of plak/sleep een bestand in de tekst)">
-                  {uploading ? `Opladen… (${uploading})` : "Bijlage"}
+                <label className="md-toolbar-file" title={tx("notesUi.notes.addAttachmentOrPasteDrag")}>
+                  {uploading ? tx("notesUi.notes.uploadingUploading", { uploading }) : tx("notesUi.notes.attachment2")}
                   <input
                     type="file"
                     multiple
@@ -1302,7 +1366,7 @@ function Workspace({ userKey }: { userKey: UserKey }) {
                       if (t) editor.current?.insert(applyTemplate(t.body, draft.title));
                     }}
                   >
-                    <option value="">Sjabloon invoegen…</option>
+                    <option value="">{tx("notesUi.notes.insertTemplate")}</option>
                     {templates.map((t) => (
                       <option key={t.id} value={t.id}>
                         {t.title}
@@ -1321,7 +1385,7 @@ function Workspace({ userKey }: { userKey: UserKey }) {
                   suggestions={suggestions}
                   onSaveNow={() => void flush()}
                   onFiles={attach}
-                  placeholder="Schrijf in Markdown. [[ voor een link, # voor een tag. Plak of sleep een afbeelding om ze toe te voegen."
+                  placeholder={tx("notesUi.notes.writeInMarkdownForA")}
                 />
               )}
               {mode !== "edit" && rendered && (
@@ -1391,6 +1455,19 @@ function Workspace({ userKey }: { userKey: UserKey }) {
         onCreate={(title) => void run(() => createNote(title))}
         currentId={current?.id ?? null}
       />
+      <CommandPalette open={palette} commands={palette ? commands() : []} onClose={() => setPalette(false)} />
+      {/* "Markdown-bestanden importeren", uit het menu ⋯ en uit het commandopalet. */}
+      <input
+        ref={importInput}
+        type="file"
+        accept=".md,.markdown,.txt,.canvas"
+        multiple
+        hidden
+        onChange={(e) => {
+          startImport(e.target.files);
+          e.target.value = "";
+        }}
+      />
       <ImportDialog plan={importPlan} progress={importing} onCancel={() => setImportPlan(null)} onConfirm={doImport} />
     </div>
   );
@@ -1399,27 +1476,26 @@ function Workspace({ userKey }: { userKey: UserKey }) {
 function EmptyState({ count, onNew, onWelcome, onSwitch }: { count: number; onNew: () => void; onWelcome: () => void; onSwitch: () => void }) {
   return (
     <div className="notes-empty">
-      <h2>{count ? "Kies een notitie" : "Nog geen notities"}</h2>
+      <h2>{count ? tx("notesUi.notes.chooseANote") : tx("notesUi.notes.noNotesYet")}</h2>
       <p className="muted">
-        Markdown-notities zoals in Obsidian: links tussen notities, backlinks, tags, een grafiek, dagnotities en
-        sjablonen. Alles end-to-end versleuteld met je kluissleutel.
+        {tx("notesUi.notes.markdownNotesAsInObsidian")}
       </p>
       <div className="row wrap">
         <button className="btn btn-primary" onClick={onNew}>
-          Nieuwe notitie
+          {tx("notesUi.notes.newNote")}
         </button>
         {count === 0 && (
           <button className="btn" onClick={onWelcome}>
-            Voorbeeldnotities maken
+            {tx("notesUi.notes.createSampleNotes")}
           </button>
         )}
         {count > 0 && (
           <button className="btn" onClick={onSwitch}>
-            Zoek een notitie (Ctrl+O)
+            {tx("notesUi.notes.searchANoteCtrlO")}
           </button>
         )}
       </div>
-      {count === 0 && <p className="muted small">Een Obsidian-kluis overzetten? Kies ⋯ en daarna "Obsidian-kluis (map) importeren".</p>}
+      {count === 0 && <p className="muted small">{tx("notesUi.notes.movingAnObsidianVaultChoose")}</p>}
     </div>
   );
 }
@@ -1439,15 +1515,15 @@ function ImportDialog({
   return (
     <div className="overlay">
       <div className="modal-card">
-        <h2>Importeren</h2>
+        <h2>{tx("notesUi.notes.import")}</h2>
         <p>
-          {plan.docs.length} {plan.docs.length === 1 ? "notitie" : "notities"}
-          {plan.attachments.length > 0 && ` en ${plan.attachments.length} ${plan.attachments.length === 1 ? "bijlage" : "bijlagen"}`}{" "}
-          worden in je browser versleuteld en toegevoegd.
+          {plan.docs.length} {plan.docs.length === 1 ? tx("notesUi.notes.note") : tx("notesUi.notes.notes2")}
+          {plan.attachments.length > 0 && ` ${tx("notesUi.notes.and")} ${plan.attachments.length} ${plan.attachments.length === 1 ? tx("notesUi.notes.attachment") : tx("notesUi.notes.attachments")}`}{" "}
+          {tx("notesUi.notes.areEncryptedInYourBrowser")}
         </p>
         {plan.skipped.length > 0 && (
           <details>
-            <summary>{plan.skipped.length} bestanden overgeslagen</summary>
+            <summary>{plan.skipped.length} {tx("notesUi.notes.filesSkipped")}</summary>
             <ul className="small">
               {plan.skipped.slice(0, 50).map((s) => (
                 <li key={s.name}>
@@ -1459,14 +1535,14 @@ function ImportDialog({
         )}
         <div className="form-actions" style={{ gap: 8 }}>
           <button className="btn" onClick={onCancel} disabled={progress !== null}>
-            Annuleren
+            {tx("notesUi.notes.cancel")}
           </button>
           <button
             className="btn btn-primary"
             onClick={onConfirm}
             disabled={!(plan.docs.length + plan.attachments.length) || progress !== null}
           >
-            {progress !== null ? `Bezig… ${progress}/${plan.docs.length + plan.attachments.length}` : "Importeren"}
+            {progress !== null ? tx("notesUi.notes.workingProgressV", { progress, v: plan.docs.length + plan.attachments.length }) : tx("notesUi.notes.import")}
           </button>
         </div>
       </div>

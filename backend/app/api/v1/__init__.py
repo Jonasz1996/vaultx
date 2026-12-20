@@ -21,6 +21,7 @@ from app.api.v1 import (
     catalog,
     config_exports,
     configs,
+    crash_reports,
     csp_report,
     device_unlock,
     fill_insights,
@@ -158,6 +159,7 @@ api_router.include_router(
     dependencies=[Depends(_plugins.require("systeemstatus")), Depends(_plugins.require("updates"))],
 )
 api_router.include_router(about.router, dependencies=[Depends(_plugins.require("over-updates"))])
+api_router.include_router(crash_reports.router, dependencies=[Depends(_plugins.require("crashrapporten"))])
 api_router.include_router(setup.router)
 api_router.include_router(
     password_health.router, dependencies=[Depends(_plugins.require("wachtwoordgezondheid"))]

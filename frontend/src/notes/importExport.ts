@@ -6,6 +6,7 @@ import { parseCanvas, serializeCanvas } from "./canvas";
 import { SETTINGS_FILE } from "./daily";
 import { TYPES_FILE } from "./propertyTypes";
 import { cleanFolder, cleanTitle, emptyDoc, isoDate, notePath, type Note, type NoteDoc, type NoteIndex } from "./model";
+import { t } from "../i18n";
 
 export interface ImportPlan {
   docs: NoteDoc[];
@@ -45,9 +46,9 @@ export async function planImport(
     const name = parts.pop()!;
     if (!/\.(md|markdown|txt|canvas)$/i.test(name)) {
       const path = [...parts, name].join("/");
-      if (f.size > maxFileBytes) skipped.push({ name: rel, reason: `bijlage groter dan ${Math.round(maxFileBytes / 1024 / 1024)} MB` });
-      else if (!f.size) skipped.push({ name: rel, reason: "leeg bestand" });
-      else if (takenFiles.has(path.toLowerCase())) skipped.push({ name: rel, reason: "bijlage bestaat al" });
+      if (f.size > maxFileBytes) skipped.push({ name: rel, reason: t("notesUi.importExport.attachmentBiggerThanVMb", { v: Math.round(maxFileBytes / 1024 / 1024) }) });
+      else if (!f.size) skipped.push({ name: rel, reason: t("notesUi.importExport.emptyFile") });
+      else if (takenFiles.has(path.toLowerCase())) skipped.push({ name: rel, reason: t("notesUi.importExport.attachmentAlreadyExists") });
       else {
         takenFiles.add(path.toLowerCase());
         attachments.push({ file: f, name: path });
@@ -55,15 +56,15 @@ export async function planImport(
       continue;
     }
     if (f.size > MAX_NOTE_BYTES) {
-      skipped.push({ name: rel, reason: "groter dan 1 MB" });
+      skipped.push({ name: rel, reason: t("notesUi.importExport.biggerThan1Mb") });
       continue;
     }
     const canvas = /\.canvas$/i.test(name);
-    const title = cleanTitle(name.replace(/\.(md|markdown|txt|canvas)$/i, "")) || "Naamloos";
+    const title = cleanTitle(name.replace(/\.(md|markdown|txt|canvas)$/i, "")) || t("notesUi.importExport.untitled");
     const folder = cleanFolder(parts.join("/"));
     const key = notePath({ title, folder }).toLowerCase();
     if (taken.has(key)) {
-      skipped.push({ name: rel, reason: "bestaat al" });
+      skipped.push({ name: rel, reason: t("notesUi.importExport.alreadyExists") });
       continue;
     }
     taken.add(key);
@@ -73,7 +74,7 @@ export async function planImport(
   return { docs, attachments, skipped };
 }
 
-const safeName = (s: string) => s.replace(/[\\/:*?"<>|]/g, "-").trim() || "Naamloos";
+const safeName = (s: string) => s.replace(/[\\/:*?"<>|]/g, "-").trim() || t("notesUi.importExport.untitled");
 
 /**
  * Basisinstellingen voor de echte Obsidian-app (backlog 115): links zoals VaultX ze schrijft

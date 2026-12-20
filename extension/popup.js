@@ -160,6 +160,9 @@
         "div",
         { class: "row" },
         usePin ? h("button", { type: "button", onclick: () => bare(lockedView(status, true)) }, t("Master password gebruiken")) : null,
+        status.bio?.usable
+          ? h("button", { type: "button", onclick: () => call("vx-bio-open", { mode: "unlock" }).then(() => window.close()) }, icon("key", 14), " ", t("Vingerafdruk of Windows Hello"))
+          : null,
         status.authentik.registered
           ? h("button", { type: "button", onclick: () => call("vx-unlock-authentik").then(refresh) }, status.manualLock ? t("Ontgrendelen met Authentik") : t("Opnieuw met Authentik"))
           : null,

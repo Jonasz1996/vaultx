@@ -11,7 +11,13 @@ const check = process.argv.includes("--check");
 const result = await build({
   configFile: false,
   logLevel: "warn",
-  resolve: { alias: [{ find: /^\.\/extras$/, replacement: here("../src/viewer/extrasStub.ts") }] },
+  resolve: {
+    alias: [
+      { find: /^\.\/extras$/, replacement: here("../src/viewer/extrasStub.ts") },
+      // ../i18n en ./i18n (niet ../i18n/core): enkel de Nederlandse teksten van Notities, zonder React.
+      { find: /^(\.\.?\/)+i18n(\/index)?$/, replacement: here("../src/viewer/i18nStub.ts") },
+    ],
+  },
   define: { "process.env.NODE_ENV": '"production"' },
   build: {
     write: false,

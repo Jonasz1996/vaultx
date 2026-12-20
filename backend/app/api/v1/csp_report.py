@@ -28,7 +28,7 @@ async def _read_capped(request: Request) -> bytes | None:
 @router.post(
     "/csp-report",
     status_code=204,
-    summary="CSP-overtreding melden (de browser doet dit zelf)",
+    summary="Report a CSP violation (the browser does this itself)",
     response_class=Response,
 )
 async def csp_report(request: Request, db: DbSession, meta: MetaDep) -> Response:
@@ -49,6 +49,6 @@ async def csp_report(request: Request, db: DbSession, meta: MetaDep) -> Response
                 target_id=v.document[:64],
                 details=v.details(),
             )
-            log.warning("CSP-overtreding: %s blokkeerde %s op %s", v.directive, v.blocked, v.document)
+            log.warning("CSP violation: %s blocked %s on %s", v.directive, v.blocked, v.document)
         await db.commit()
     return Response(status_code=204)

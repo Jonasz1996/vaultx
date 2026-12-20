@@ -18,6 +18,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import InvalidOperationError, PermissionDeniedError
+from app.core.i18n import _
 from app.models import Application, InventoryApp, VaultAppMark
 from app.schemas.inventory import ClusterForgeInventoryIn
 from app.services.audit import AuditService
@@ -60,7 +61,9 @@ class InventoryService:
 
     async def sync_clusterforge(self, p: Principal, body: ClusterForgeInventoryIn) -> dict[str, int]:
         if not p.is_admin:
-            raise PermissionDeniedError("Enkel een instantiebeheerder geeft de apps van ClusterForge door.")
+            raise PermissionDeniedError(
+                _("Only an instance administrator passes on the apps of ClusterForge.")
+            )
         existing = {
             a.external_id: a
             for a in await self.db.scalars(select(InventoryApp).where(InventoryApp.source == SOURCE))
@@ -146,7 +149,7 @@ class InventoryService:
 
     async def mark(self, p: Principal, key: str, no_login: bool) -> None:
         if not key.startswith(("cf:", "app:")):
-            raise InvalidOperationError("Onbekende app.")
+            raise InvalidOperationError(_("Unknown app."))
         if no_login:
             await self.db.execute(
                 insert(VaultAppMark)

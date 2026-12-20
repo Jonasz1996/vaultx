@@ -295,3 +295,19 @@ async def test_locale_per_user_and_default(admin, make_client):
         headers=admin.mutating_headers(),
     )
     assert r.status_code == 422
+
+
+async def test_live_log_from_update_log(admin, isolated):
+    helper_installed(isolated)
+    state = isolated / "state"
+    (state / "status.json").write_text(
+        json.dumps({"state": "bezig", "step": "Frontend bouwen", "log": "oud"})
+    )
+    (state / "update.log").write_text("==> Back-up\n" + "x" * 9000 + "\n==> Frontend bouwen\nnpm run build\n")
+    st = (await admin.get("/api/v1/about/selfupdate")).json()["selfupdate"]
+    assert st["log"].endswith("==> Frontend bouwen\nnpm run build\n") and len(st["log"]) == 8000
+    # Een link naar een ander bestand leest VaultX niet.
+    (state / "update.log").unlink()
+    (state / "update.log").symlink_to(state / "status.json")
+    st = (await admin.get("/api/v1/about/selfupdate")).json()["selfupdate"]
+    assert st["log"] == "oud"

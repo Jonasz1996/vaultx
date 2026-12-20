@@ -33,6 +33,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.errors import ConflictError, InvalidOperationError, NotFoundError, UpstreamError
+from app.core.i18n import _
 from app.core.security import open_secret, seal_secret
 from app.models import Application, AppLogin, DiscoveredHost, NpmConnection
 from app.repositories import (
@@ -138,7 +139,7 @@ class AuthentikUrls:
 def config_text(urls: AuthentikUrls, client_id: str, client_secret: str, redirects: list[str]) -> str:
     """De instellingen om in de app in te vullen, als tekst om te kopiëren."""
     lines = [
-        "# In te vullen in de app (OpenID Connect / OAuth2).",
+        _("# To fill in in the app (OpenID Connect / OAuth2)."),
         f"Issuer:                  {urls.issuer}",
         f"Discovery-URL:           {urls.discovery}",
         f"Client ID:               {client_id}",
@@ -147,10 +148,10 @@ def config_text(urls: AuthentikUrls, client_id: str, client_secret: str, redirec
         f"Authorization URL:       {urls.authorize}",
         f"Token URL:               {urls.token}",
         f"Userinfo URL:            {urls.userinfo}",
-        f"Uitloggen (end session): {urls.end_session}",
-        "Redirect URI('s) die Authentik aanvaardt:",
+        _("Log out (end session): {end_session}", end_session=urls.end_session),
+        _("Redirect URI(s) Authentik accepts:"),
         *[f"  {u}" for u in redirects],
-        "Gebruikersnaam-claim: preferred_username; e-mail: email; groepen: groups.",
+        _("Username claim: preferred_username; email: email; groups: groups."),
     ]
     return "\n".join(lines) + "\n"
 
@@ -224,10 +225,10 @@ class AppLoginService:
 
     async def _app(self, p: Principal, org_id: UUID, app_id: UUID) -> Application:
         if not p.can_view_org(org_id) or await self.orgs.get(org_id) is None:
-            raise NotFoundError("Organisatie niet gevonden")
+            raise NotFoundError(_("Organization not found"))
         app = await self.apps.in_org(org_id, app_id)
         if app is None:
-            raise NotFoundError("Applicatie niet gevonden")
+            raise NotFoundError(_("Application not found"))
         return app
 
     async def _manage(self, p: Principal, org_id: UUID, app_id: UUID, action: str) -> Application:
@@ -287,42 +288,62 @@ class AppLoginService:
         plan = LoginPlan(app_url=app_url, redirect_uris=redirects, access=req.access)
         plan.app_name = app.name
         if not ACCESS_RE.fullmatch(req.access):
-            plan.block("ak_access_invalid", "Ongeldige keuze voor de toegang.")
+            plan.block("ak_access_invalid", _("Invalid choice for the access."))
             return plan
         if app_url is None:
             plan.block(
                 "login_app_url",
-                "De app heeft geen geldige URL (http(s)://host[/pad]). Vul de URL in waarop gebruikers de "
-                "app openen.",
+                _(
+                    "The app has no valid URL (http(s)://host[/path]). Fill in the URL where users "
+                    "open the app."
+                ),
             )
             return plan
         if not redirects:
-            plan.block("login_redirect_missing", "Geef minstens één redirect URI van de app op.")
+            plan.block("login_redirect_missing", _("Give at least one redirect URI of the app."))
         app_host = (urlsplit(app_url).hostname or "").lower()
         known = set(ctx.get("domains") or ()) | {app_host}
         for uri in redirects:
             if not valid_redirect_uri(uri):
-                plan.block("login_redirect_invalid", f"Ongeldige redirect URI: {uri}")
+                plan.block("login_redirect_invalid", _("Invalid redirect URI: {uri}", uri=uri))
                 continue
             if (urlsplit(uri).hostname or "").lower() not in known:
                 host = urlsplit(uri).hostname
                 if ctx.get("instance_admin"):
                     plan.warn(
                         "login_redirect_foreign",
-                        f"Redirect URI {uri} gaat naar {host}, een domein dat VaultX niet kent uit NPM of de "
-                        "catalogus. Tokens van gebruikers gaan dan naar die server.",
+                        _(
+                            (
+                                "Redirect URI {uri} goes to {host}, a domain VaultX doesn't know from NPM "
+                                "or the catalog. Users' tokens then go to that server."
+                            ),
+                            uri=uri,
+                            host=host,
+                        ),
                     )
                 else:
                     plan.block(
                         "login_redirect_foreign",
-                        f"Redirect URI {uri} gaat naar {host}, een domein dat niet bij de apps of "
-                        "NPM-hosts van deze organisatie hoort. Enkel een instantiebeheerder mag dat.",
+                        _(
+                            (
+                                "Redirect URI {uri} goes to {host}, a domain that doesn't belong to the "
+                                "apps or NPM hosts of this organization. Only an instance administrator "
+                                "may do that."
+                            ),
+                            uri=uri,
+                            host=host,
+                        ),
                     )
             if urlsplit(uri).scheme == "http":
                 plan.warn(
                     "login_http",
-                    f"Redirect URI {uri} gaat over http: codes en tokens gaan dan onversleuteld over het "
-                    "netwerk. Zet HTTPS aan in NPM.",
+                    _(
+                        (
+                            "Redirect URI {uri} uses http: codes and tokens then travel unencrypted over "
+                            "the network. Turn on HTTPS in NPM."
+                        ),
+                        uri=uri,
+                    ),
                 )
         if plan.blocked:
             return plan
@@ -336,8 +357,14 @@ class AppLoginService:
             if pk is None:
                 plan.block(
                     "ak_flow_missing",
-                    f"Flow '{slug}' bestaat niet in Authentik. Stel VAULTX_AUTHENTIK_{key.upper()}_FLOW "
-                    "in op een bestaande flow.",
+                    _(
+                        (
+                            "Flow '{slug}' does not exist in Authentik. Set VAULTX_AUTHENTIK_{value}_FLOW "
+                            "to an existing flow."
+                        ),
+                        slug=slug,
+                        value=key.upper(),
+                    ),
                 )
             plan.flows[key] = pk or ""
         managed = {m.get("managed"): str(m["pk"]) for m in await client.scope_mappings() if m.get("managed")}
@@ -347,7 +374,11 @@ class AppLoginService:
             elif scope != "offline_access":
                 plan.block(
                     "ak_scope_missing",
-                    f"De standaard scope mapping voor '{scope}' ontbreekt in Authentik ({key}).",
+                    _(
+                        "The default scope mapping for '{scope}' is missing in Authentik ({key}).",
+                        scope=scope,
+                        key=key,
+                    ),
                 )
         keys = await client.certificate_keypairs()
         found = next((k for k in keys if k.get("name") == self.settings.authentik_signing_key), None)
@@ -356,26 +387,35 @@ class AppLoginService:
         else:
             plan.warn(
                 "ak_signing_key",
-                f"Certificaat '{self.settings.authentik_signing_key}' niet gevonden in Authentik. ID-tokens "
-                "worden dan met het client secret getekend (HS256); stel VAULTX_AUTHENTIK_SIGNING_KEY in.",
+                _(
+                    (
+                        "Certificate '{authentik_signing_key}' not found in Authentik. ID tokens are then "
+                        "signed with the client secret (HS256); set VAULTX_AUTHENTIK_SIGNING_KEY."
+                    ),
+                    authentik_signing_key=self.settings.authentik_signing_key,
+                ),
             )
 
         if req.access == "all" and not ctx.get("instance_admin"):
             plan.block(
                 "ak_access_all_admin",
-                "Toegang voor iedereen met een Authentik-account kan enkel een instantiebeheerder "
-                "kiezen. Kies de organisatie of een team.",
+                _(
+                    "Only an instance administrator can choose access for everyone with an Authentik "
+                    "account. Choose the organization or a team."
+                ),
             )
             return plan
         if req.access == "all":
             plan.warn(
                 "ak_access_all",
-                "Iedereen met een Authentik-account kan zich bij deze app aanmelden. Kies een organisatie of "
-                "team om dat te beperken.",
+                _(
+                    "Everyone with an Authentik account can sign in to this app. Choose an "
+                    "organization or team to limit that."
+                ),
             )
         else:
             if req.access.startswith("team:") and req.access.split(":", 1)[1] not in ctx["team_slugs"]:
-                plan.block("ak_team_unknown", "Dat team bestaat niet in deze organisatie.")
+                plan.block("ak_team_unknown", _("That team doesn't exist in this organization."))
                 return plan
             prefix = self.settings.oidc_group_prefix
             groups = await client.groups(f"{prefix}{ctx['org_slug']}")
@@ -388,9 +428,15 @@ class AppLoginService:
                 )
                 plan.block(
                     "ak_no_group",
-                    f"Geen Authentik-groep gevonden voor {access_label(req.access, ctx['org_slug'])} "
-                    f"(verwacht: '{expected}'). Maak die groep aan met 'Groep aanmaken' op de pagina van "
-                    "het team of de organisatie (of in Authentik), of kies 'alle Authentik-gebruikers'.",
+                    _(
+                        (
+                            "No Authentik group found for {value} (expected: '{expected}'). Create that "
+                            "group with 'Create group' on the page of the team or the organization (or in "
+                            "Authentik), or choose 'all Authentik users'."
+                        ),
+                        value=access_label(req.access, ctx["org_slug"]),
+                        expected=expected,
+                    ),
                 )
 
         domain = urlsplit(app_url).hostname or app.name
@@ -400,26 +446,37 @@ class AppLoginService:
             attempt += 1
         plan.provider_name = login_provider_name(domain, attempt)
         plan.steps.append(
-            f"Authentik: OAuth2/OpenID-provider '{plan.provider_name}' aanmaken (redirect URI "
-            f"{', '.join(plan.redirect_uris)}, scopes {', '.join(SCOPES)})."
+            _(
+                (
+                    "Authentik: create OAuth2/OpenID provider '{provider_name}' (redirect URI {value}, "
+                    "scopes {value2})."
+                ),
+                provider_name=plan.provider_name,
+                value=", ".join(plan.redirect_uris),
+                value2=", ".join(SCOPES),
+            )
         )
-        plan.steps.append(f"Authentik: applicatie '{app.name}' ({login_slug(domain)}) aanmaken.")
+        plan.steps.append(
+            _("Authentik: create application '{name}' ({value}).", name=app.name, value=login_slug(domain))
+        )
         if plan.groups:
             plan.steps.append(
-                "Authentik: aanmelden enkel voor " + ", ".join(f"'{g['name']}'" for g in plan.groups) + "."
+                _("Authentik: sign-in only for ") + ", ".join(f"'{g['name']}'" for g in plan.groups) + "."
             )
         else:
-            plan.steps.append("Authentik: aanmelden voor alle Authentik-gebruikers (geen groepsbinding).")
+            plan.steps.append(_("Authentik: sign-in for all Authentik users (no group binding)."))
         plan.steps.append(
-            "Daarna toont VaultX issuer, client ID en secret om in de app in te vullen. VaultX wijzigt niets "
-            "in de app zelf."
+            _(
+                "Then VaultX shows the issuer, client ID and secret to fill in in the app. VaultX "
+                "changes nothing in the app itself."
+            )
         )
         return plan
 
     async def preview(self, p: Principal, org_id: UUID, app_id: UUID, req: LoginRequest) -> LoginPlan:
         app = await self._manage(p, org_id, app_id, "configure")
         if not self.settings.authentik_api_enabled:
-            raise InvalidOperationError("De Authentik-API is niet ingesteld op de VaultX-server")
+            raise InvalidOperationError(_("The Authentik API is not set up on the VaultX server"))
         existing = await self.logins.for_application(app.id)
         ctx = await self._context(app, p)
         try:
@@ -428,9 +485,7 @@ class AppLoginService:
         except AuthentikError as exc:
             raise UpstreamError(f"Authentik: {exc.message}") from exc
         if existing is not None:
-            plan.block(
-                "login_exists", "Automatische login staat al ingericht. Haal ze eerst weg om ze te wijzigen."
-            )
+            plan.block("login_exists", _("Automatic login is already set up. Remove it first to change it."))
         return plan
 
     # ------------------------------------------------------------ toepassen
@@ -439,7 +494,7 @@ class AppLoginService:
         plan = await self.preview(p, org_id, app_id, req)
         if plan.blocked:
             raise InvalidOperationError(
-                " ".join(c.message for c in plan.checks if c.level == "block") or "Niet mogelijk"
+                " ".join(c.message for c in plan.checks if c.level == "block") or _("Not possible")
             )
         app = await self._app(p, org_id, app_id)
         # Nu al: na een mislukte flush (en rollback) kan p.user niet meer geladen worden.
@@ -467,9 +522,9 @@ class AppLoginService:
                     errors = await self._undo(client, state)
                     message = f"Authentik: {exc.message}"
                     if errors:
-                        message += " Terugdraaien in Authentik lukte niet volledig: " + "; ".join(errors)
+                        message += _(" Rolling back in Authentik did not fully succeed: ") + "; ".join(errors)
                     else:
-                        message += " VaultX draaide terug wat het in Authentik aanmaakte."
+                        message += _(" VaultX rolled back what it created in Authentik.")
                     await self.audit.record(
                         "app_login.configure",
                         p.actor,
@@ -515,18 +570,21 @@ class AppLoginService:
                 errors = [undo_exc.message]
             conflict = isinstance(exc, IntegrityError)
             message = (
-                "Er werd net al een automatische login ingericht voor deze app."
+                _("An automatic login was just set up for this app.")
                 if conflict
-                else "De login kon niet bewaard worden in de database."
+                else _("The login could not be saved in the database.")
             )
             if errors:
-                message += (
-                    f" Terugdraaien in Authentik lukte niet volledig (provider "
-                    f"'{state.get('provider_name') or plan.provider_name}', "
-                    f"applicatie '{state.get('slug')}'): " + "; ".join(errors)
-                )
+                message += _(
+                    (
+                        " Rolling back in Authentik did not fully succeed (provider '{value}', "
+                        "application '{value2}'): "
+                    ),
+                    value=state.get("provider_name") or plan.provider_name,
+                    value2=state.get("slug"),
+                ) + "; ".join(errors)
             else:
-                message += " VaultX draaide terug wat het in Authentik aanmaakte."
+                message += _(" VaultX rolled back what it created in Authentik.")
             await self.audit.record(
                 "app_login.configure",
                 actor,
@@ -598,7 +656,7 @@ class AppLoginService:
                     name = login_provider_name(domain, attempt + 1)
                     continue
                 raise
-        raise AuthentikError("Geen vrije providernaam gevonden")  # pragma: no cover
+        raise AuthentikError(_("No free provider name found"))  # pragma: no cover
 
     async def _create_application(
         self, client: AuthentikClient, plan: LoginPlan, domain: str, provider_pk: int
@@ -609,7 +667,7 @@ class AppLoginService:
                 "slug": login_slug(domain, attempt),
                 "provider": provider_pk,
                 "meta_launch_url": plan.app_url,
-                "meta_description": "Automatische login, aangemaakt door VaultX",
+                "meta_description": _("Automatic login, created by VaultX"),
                 "policy_engine_mode": "any",
             }
             try:
@@ -618,7 +676,7 @@ class AppLoginService:
                 if exc.status == 400 and exc.field_has("slug", "exists") and attempt < NAME_ATTEMPTS - 1:
                     continue
                 raise
-        raise AuthentikError("Geen vrije applicatie-slug gevonden")  # pragma: no cover
+        raise AuthentikError(_("No free application slug found"))  # pragma: no cover
 
     async def _undo(self, client: AuthentikClient, state: dict[str, Any]) -> list[str]:
         """Haalt de applicatie (met bindingen) en de provider weg die VaultX aanmaakte."""
@@ -649,7 +707,7 @@ class AppLoginService:
         app = await self._manage(p, org_id, app_id, "config_viewed")
         login = await self.logins.for_application(app.id)
         if login is None:
-            raise NotFoundError("Geen automatische login ingericht voor deze app")
+            raise NotFoundError(_("No automatic login set up for this app"))
         try:
             secret = open_secret(
                 self.settings.secret_key.get_secret_value(),
@@ -658,8 +716,10 @@ class AppLoginService:
             )
         except Exception as exc:  # InvalidTag, ValueError
             raise UpstreamError(
-                "Het client secret kan niet ontsleuteld worden (werd VAULTX_SECRET_KEY gewijzigd?). Haal de "
-                "login weg en richt ze opnieuw in."
+                _(
+                    "The client secret cannot be decrypted (was VAULTX_SECRET_KEY changed?). Remove "
+                    "the login and set it up again."
+                )
             ) from exc
         urls = self._urls(login.application_slug or "")
         out = {
@@ -696,7 +756,7 @@ class AppLoginService:
         app = await self._manage(p, org_id, app_id, "remove")
         login = await self.logins.for_application(app.id)
         if login is None:
-            raise NotFoundError("Geen automatische login ingericht voor deze app")
+            raise NotFoundError(_("No automatic login set up for this app"))
         details: dict[str, Any] = {"client_id": login.client_id}
         state = {
             "provider_pk": login.provider_pk,

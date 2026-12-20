@@ -1,8 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ApiError } from "../api/client";
 import type { LinkItem } from "../api/types";
 import { fileLabel, fileOf } from "./files";
 import { PART_BYTES, acceptedType, newUploadId, partCount, titleFrom, uploadFile, type Send } from "./fileUpload";
+import { setLocale } from "../i18n";
+
+// These tests check the Dutch texts.
+beforeAll(() => setLocale("nl"));
+afterAll(() => setLocale("en"));
 
 const META = { name: "", description: "", collection_id: null, tags: [], pinned: false };
 const json = (status: number, body: unknown) =>

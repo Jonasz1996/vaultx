@@ -13,6 +13,7 @@ from app.api.deps import CurrentPrincipal, DbSession, SettingsDep
 from app.api.v1.notes import FileTooLargeError, _max_blob, notes_caller
 from app.core.config import Settings
 from app.core.errors import InvalidOperationError, NotFoundError
+from app.core.i18n import _
 from app.schemas.key_rotation import (
     KeyRotationCommit,
     KeyRotationDiscardOut,
@@ -33,10 +34,10 @@ upload_router = APIRouter(prefix="/me/notes/key-rotation", tags=["vault"])
 
 def _enabled(settings: Settings) -> None:
     if not settings.vault_enabled:
-        raise NotFoundError("De kluis is uitgeschakeld op deze server")
+        raise NotFoundError(_("The vault is switched off on this server"))
 
 
-@router.get("", response_model=KeyRotationStatusOut, summary="Stand van de sleutelrotatie van mijn kluis")
+@router.get("", response_model=KeyRotationStatusOut, summary="State of my vault's key rotation")
 async def rotation_status(p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> KeyRotationStatusOut:
     _enabled(settings)
     return KeyRotationStatusOut.model_validate(await KeyRotationService(db, settings).status(p))
@@ -46,7 +47,7 @@ async def rotation_status(p: CurrentPrincipal, db: DbSession, settings: Settings
     "",
     response_model=KeyRotationStartOut,
     status_code=status.HTTP_201_CREATED,
-    summary="Sleutelrotatie starten (master password); een vorige die nog klaarzette, valt weg",
+    summary="Start a key rotation (master password); a previous one still being prepared is dropped",
 )
 async def start_rotation(
     body: KeyRotationStart, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
@@ -60,7 +61,7 @@ async def start_rotation(
 @router.get(
     "/{rotation_id}/rows",
     response_model=KeyRotationRowsOut,
-    summary="Rijen die nog opnieuw versleuteld en klaargezet moeten worden, per soort",
+    summary="Rows that still need to be re-encrypted and prepared, per kind",
 )
 async def rotation_rows(
     rotation_id: UUID,
@@ -80,7 +81,7 @@ async def rotation_rows(
 @router.post(
     "/{rotation_id}/commit",
     response_model=KeyRotationOut,
-    summary="Alles in één keer vervangen (409 met wat nog ontbreekt); alle apparaten worden afgemeld",
+    summary="Replace everything at once (409 with what's still missing); all devices are signed out",
 )
 async def commit_rotation(
     rotation_id: UUID, body: KeyRotationCommit, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
@@ -92,7 +93,7 @@ async def commit_rotation(
 @router.post(
     "/{rotation_id}/undo",
     response_model=KeyRotationOut,
-    summary="Rotatie ongedaan maken met de back-up (ook het vorige master password komt terug)",
+    summary="Undo the rotation with the backup (the previous master password comes back too)",
 )
 async def undo_rotation(
     rotation_id: UUID, body: KeyRotationUndo, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
@@ -106,7 +107,7 @@ async def undo_rotation(
 @router.delete(
     "/{rotation_id}",
     response_model=KeyRotationDiscardOut,
-    summary="Klaarzetten afbreken, of de back-up van een afgeronde rotatie meteen wissen",
+    summary="Abort preparing, or erase the backup of a finished rotation right away",
 )
 async def discard_rotation(
     rotation_id: UUID, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
@@ -118,7 +119,7 @@ async def discard_rotation(
 @upload_router.put(
     "/{rotation_id}/rows",
     response_model=KeyRotationStaged,
-    summary="Opnieuw versleutelde rijen klaarzetten (een id die er al staat, wordt overschreven)",
+    summary="Prepare re-encrypted rows (an id that's already there is overwritten)",
 )
 async def stage_rows(
     rotation_id: UUID, body: KeyRotationStage, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
@@ -133,9 +134,11 @@ async def stage_rows(
 @upload_router.put(
     "/{rotation_id}/files/{file_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Een opnieuw versleutelde bijlage van een notitie klaarzetten",
-    description="Body: de EncArrayBuffer als application/octet-stream. "
-    "Header X-VaultX-File-Name: de opnieuw versleutelde bestandsnaam (EncString).",
+    summary="Prepare a re-encrypted attachment of a note",
+    description=(
+        "Body: the EncArrayBuffer as application/octet-stream. Header X-VaultX-File-Name: "
+        "the re-encrypted file name (EncString)."
+    ),
 )
 async def stage_file(
     rotation_id: UUID,
@@ -150,16 +153,26 @@ async def stage_file(
     limit = _max_blob(settings)
     declared = request.headers.get("content-length")
     if declared and declared.isdigit() and int(declared) > limit:
-        raise FileTooLargeError(f"Een bijlage mag hoogstens {settings.vault_note_file_max_mb} MB zijn")
+        raise FileTooLargeError(
+            _(
+                "An attachment may be at most {vault_note_file_max_mb} MB",
+                vault_note_file_max_mb=settings.vault_note_file_max_mb,
+            )
+        )
     chunks: list[bytes] = []
     total = 0
     async for chunk in request.stream():
         total += len(chunk)
         if total > limit:
-            raise FileTooLargeError(f"Een bijlage mag hoogstens {settings.vault_note_file_max_mb} MB zijn")
+            raise FileTooLargeError(
+                _(
+                    "An attachment may be at most {vault_note_file_max_mb} MB",
+                    vault_note_file_max_mb=settings.vault_note_file_max_mb,
+                )
+            )
         chunks.append(chunk)
     if not total:
-        raise InvalidOperationError("Leeg bestand")
+        raise InvalidOperationError(_("Empty file"))
     await KeyRotationService(db, settings).stage_file(
         p, rotation_id, file_id, x_vaultx_file_name, b"".join(chunks)
     )

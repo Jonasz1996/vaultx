@@ -7,16 +7,17 @@ import { useRef } from "react";
 import { ApiError, api } from "../api/client";
 import type { LinkCheckSummary, LinkItem } from "../api/types";
 import { focusHeading, moveFocus } from "../focus";
+import { locale, t } from "../i18n";
 
-const day = new Intl.DateTimeFormat("nl-BE", { dateStyle: "medium" });
+const day = { format: (d: Date) => new Intl.DateTimeFormat((locale() === "nl" ? "nl-BE" : locale()), { dateStyle: "medium" }).format(d) };
 
 export const CHECK_BASE = "/api/v1/links/controle";
 
 /** "Kapot: HTTP 404, sinds 9 dec 2026" (of zonder datum); leeg voor een link die niet kapot is. */
 export function brokenNote(link: Pick<LinkItem, "check_status" | "check_reason" | "check_since">): string {
   if (link.check_status !== "kapot") return "";
-  const since = link.check_since ? `, sinds ${day.format(new Date(link.check_since))}` : "";
-  return `Kapot: ${link.check_reason || "antwoordt niet"}${since}`;
+  const since = link.check_since ? t("linksUi.check.sinceV", { v: day.format(new Date(link.check_since)) }) : "";
+  return t("linksUi.check.brokenVSince", { v: link.check_reason || t("linksUi.check.doesnTAnswer"), since });
 }
 
 /** De stand van mijn links (zijbalk en kop van Kapot); niets als de plugin uit staat. */
@@ -32,20 +33,20 @@ export function useCheckSummary(on: boolean): LinkCheckSummary | undefined {
 
 /** De kop van de lijst Kapot: hoeveel er nagekeken is en wat nog niet meetelt. */
 export function summaryText(s: LinkCheckSummary | undefined): string {
-  const rest = "VaultX kijkt elke link eens per week na; er wordt niets vanzelf verwijderd.";
+  const rest = t("linksUi.check.vaultxChecksEveryLinkOnce");
   if (!s) return rest;
-  const parts = [`${s.nagekeken} van ${s.links} links nagekeken`];
+  const parts = [t("linksUi.check.nagekekenOfLinksLinksChecked", { nagekeken: s.nagekeken, links: s.links })];
   if (s.onbereikbaar) {
-    const verb = s.onbereikbaar === 1 ? "antwoordde" : "antwoordden";
-    parts.push(`${s.onbereikbaar} ${verb} de laatste keer niet (pas na drie keer kapot)`);
+    const verb = s.onbereikbaar === 1 ? t("linksUi.check.answered") : "antwoordden";
+    parts.push(t("linksUi.check.onbereikbaarVerbNotTheLast", { onbereikbaar: s.onbereikbaar, verb }));
   }
-  if (s.overgeslagen) parts.push(`${s.overgeslagen} niet nagekeken (op het LAN of geen webadres)`);
+  if (s.overgeslagen) parts.push(t("linksUi.check.overgeslagenNotCheckedOnThe", { overgeslagen: s.overgeslagen }));
   return `${parts.join(", ")}. ${rest}`;
 }
 
 function message(err: unknown): string {
   if (err instanceof ApiError || err instanceof Error) return err.message;
-  return "Nakijken lukte niet";
+  return t("linksUi.check.checkingDidnTWork");
 }
 
 /** In een rij van Links: de reden waarom de link kapot is, en Opnieuw nakijken. */
@@ -75,11 +76,11 @@ export function BrokenChip({
   });
   return (
     <>
-      <span className="chip chip-warn" title="VaultX kijkt elke link eens per week na; er wordt niets verwijderd">
+      <span className="chip chip-warn" title={t("linksUi.check.vaultxChecksEveryLinkOnce2")}>
         {brokenNote(link)}
       </span>
       <button ref={button} className="btn-link small" disabled={check.isPending} onClick={() => check.mutate()}>
-        {check.isPending ? "Bezig…" : "Opnieuw nakijken"}
+        {check.isPending ? t("linksUi.check.working") : t("linksUi.check.checkAgain")}
         <span className="sr-only">: {link.name || link.url}</span>
       </button>
       {check.error ? (

@@ -252,3 +252,18 @@ gewoon. Het script stopt en start de Authentik-server zelf.
 cd backend && VAULTX_DATABASE_URL=postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e \
   python ../e2e/device_unlock_e2e.py --authentik http://localhost:9000 --authentik-token <beheertoken> ../du-shots
 ```
+
+# End-to-end test: Over & updates en crashrapporten
+
+`about_e2e.py` start de backend met een nagebootste zelfupdate (een eigen statusmap met
+`status.json` en `update.log`) en controleert in Chromium op *Beheer > Over & updates*: de
+samenvatting van versies, de live uitvoer van een lopende update, de uitleg voor ClusterForge,
+de twee steunknoppen, en de plugin `crashrapporten`: aanzetten, een fout in de browser die als
+rapport binnenkomt, de link naar GitHub met een ingevuld bugrapport, exporteren, wissen en
+uitzetten. Elke stap gaat ook door axe (toegankelijkheid).
+
+```bash
+cd frontend && npm ci && npm run build && cd ..
+VAULTX_DATABASE_URL=postgresql+psycopg://vaultx:vaultx@localhost:5432/vaultx_e2e \
+  python e2e/about_e2e.py ./about-shots    # map voor screenshots is optioneel
+```

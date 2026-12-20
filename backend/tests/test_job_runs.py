@@ -213,5 +213,5 @@ def test_every_job_has_a_name_in_each_language() -> None:
     for code in ("nl", "en"):
         names = json.loads((locales / f"{code}.json").read_text())["system"]["jobs"]["names"]
         assert set(names) == {job.key for job in job_runs.JOBS}, code
-    nl = json.loads((locales / "nl.json").read_text())["system"]["jobs"]["names"]
-    assert {job.key: job.label for job in job_runs.JOBS} == nl
+    en = json.loads((locales / "en.json").read_text())["system"]["jobs"]["names"]
+    assert {job.key: job.label for job in job_runs.JOBS} == en

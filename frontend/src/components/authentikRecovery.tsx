@@ -8,6 +8,7 @@ import type { AuthentikRecovery, AuthentikRecoveryLink, AuthentikRecoveryUser } 
 import { focusHeading, moveFocus } from "../focus";
 import { formatDate, relative } from "../format";
 import { Badge, Card, Empty, ErrorBox, Loading } from "./ui";
+import { t } from "../i18n";
 
 const RECOVERY = "/api/v1/authentik-recovery";
 
@@ -18,11 +19,11 @@ export function AuthentikRecoveryCard() {
     staleTime: 60_000,
   });
   return (
-    <Card id="herstellink" title="Herstellink voor een gebruiker">
+    <Card id="herstellink" title={t("authentikUi.authentikRecovery.recoveryLinkForAUser")}>
       {status.isLoading && <Loading />}
       <ErrorBox error={status.error} />
       {status.data && !status.data.authentik && (
-        <p className="small muted">{status.data.error ?? "Authentik is niet bereikbaar."}</p>
+        <p className="small muted">{status.data.error ?? t("authentikUi.authentikRecovery.authentikIsNotReachable")}</p>
       )}
       {status.data?.authentik && !status.data.flow && (
         <div className="warn-box small">
@@ -84,37 +85,36 @@ function RecoveryBody() {
   return (
     <>
       <p className="small">
-        Iemand is zijn wachtwoord of zijn tweede factor kwijt? Maak een <strong>eenmalige link van Authentik</strong>{" "}
-        waarmee die persoon via de herstelflow een nieuw wachtwoord of een nieuw toestel instelt. VaultX toont de link
-        één keer en bewaart of logt hem nooit; de auditlog krijgt enkel voor wie.
+        {t("authentikUi.authentikRecovery.someoneLostTheirPasswordOr")} <strong>{t("authentikUi.authentikRecovery.oneTimeLinkFromAuthentik")}</strong>{" "}
+        {t("authentikUi.authentikRecovery.withWhichThatPersonSets")}
       </p>
-      <form className="row wrap" onSubmit={submit} role="search" aria-label="Gebruiker zoeken in Authentik">
+      <form className="row wrap" onSubmit={submit} role="search" aria-label={t("authentikUi.authentikRecovery.searchUserInAuthentik")}>
         <input
           className="search"
           value={search}
           maxLength={100}
-          placeholder="Gebruikersnaam, naam of e-mailadres"
-          aria-label="Gebruiker in Authentik"
+          placeholder={t("authentikUi.authentikRecovery.usernameNameOrEmailAddress")}
+          aria-label={t("authentikUi.authentikRecovery.userInAuthentik")}
           onChange={(e) => setSearch(e.target.value)}
         />
         <button className="btn" disabled={!search.trim() || users.isFetching}>
-          {users.isFetching ? "Zoeken…" : "Zoeken"}
+          {users.isFetching ? t("authentikUi.authentikRecovery.searching") : t("authentikUi.authentikRecovery.search")}
         </button>
       </form>
       <ErrorBox error={users.error ?? create.error} />
       {made && (
         <div className="info-box stack">
-          <strong>Herstellink voor {made.username}</strong>
+          <strong>{t("authentikUi.authentikRecovery.recoveryLinkFor")} {made.username}</strong>
           <div className="share-url">
             <input
               ref={field}
               readOnly
-              aria-label={`Herstellink voor ${made.username}`}
+              aria-label={t("authentikUi.authentikRecovery.recoveryLinkForUsername", { username: made.username })}
               value={made.link}
               onFocus={(e) => e.currentTarget.select()}
             />
             <button className="btn" type="button" onClick={() => void copy()}>
-              {copied === "ja" ? "Gekopieerd" : "Kopiëren"}
+              {copied === "ja" ? t("authentikUi.authentikRecovery.copied") : t("authentikUi.authentikRecovery.copy")}
             </button>
             <button
               className="btn btn-ghost"
@@ -125,27 +125,27 @@ function RecoveryBody() {
                 setMade(null);
               }}
             >
-              Verbergen
+              {t("authentikUi.authentikRecovery.hide")}
             </button>
           </div>
           <span className="small" role="status">
             {copied === "zelf"
-              ? "Kopiëren lukte niet vanzelf: de link is geselecteerd, kopieer hem met Ctrl+C (⌘C)."
-              : `Werkt één keer. Hoe lang, bepaalt Authentik (Default token duration); een nieuwe link voor ${made.username} vervangt deze. Wie de link heeft, stelt een nieuw wachtwoord of een nieuwe tweede factor in: geef hem enkel aan die persoon, via een veilig kanaal.`}
+              ? t("authentikUi.authentikRecovery.copyingDidnTWorkBy")
+              : t("authentikUi.authentikRecovery.worksOnceHowLongIs", { username: made.username })}
           </span>
         </div>
       )}
       {term && users.isLoading && <Loading />}
-      {term && users.data && users.data.length === 0 && <Empty>Geen actieve gebruiker gevonden voor "{term}".</Empty>}
+      {term && users.data && users.data.length === 0 && <Empty>{t("authentikUi.authentikRecovery.noActiveUserFoundFor")}{term}".</Empty>}
       {users.data && users.data.length > 0 && (
         <div className="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>Gebruiker</th>
-                <th>Laatst aangemeld</th>
+                <th>{t("authentikUi.authentikRecovery.user")}</th>
+                <th>{t("authentikUi.authentikRecovery.lastSignedIn")}</th>
                 <th>
-                  <span className="sr-only">Herstellink</span>
+                  <span className="sr-only">{t("authentikUi.authentikRecovery.recoveryLink")}</span>
                 </th>
               </tr>
             </thead>
@@ -153,7 +153,7 @@ function RecoveryBody() {
               {users.data.map((u) => (
                 <tr key={u.pk}>
                   <td>
-                    {u.username} {u.is_superuser && <Badge tone="bad">beheerder</Badge>}
+                    {u.username} {u.is_superuser && <Badge tone="bad">{t("authentikUi.authentikRecovery.administrator")}</Badge>}
                     {(u.name || u.email) && (
                       <div className="small muted">{[u.name !== u.username && u.name, u.email].filter(Boolean).join(" · ")}</div>
                     )}
@@ -163,13 +163,13 @@ function RecoveryBody() {
                     <button
                       className="btn small"
                       disabled={create.isPending}
-                      aria-label={`Herstellink maken: ${u.username}`}
+                      aria-label={t("authentikUi.authentikRecovery.createRecoveryLinkUsername", { username: u.username })}
                       onClick={(e) => {
                         origin.current = e.currentTarget;
                         create.mutate(u);
                       }}
                     >
-                      Herstellink maken
+                      {t("authentikUi.authentikRecovery.createRecoveryLink")}
                     </button>
                   </td>
                 </tr>

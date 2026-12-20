@@ -8,6 +8,7 @@ import { homedir, platform } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 import { VaultXError } from "./api";
 import { type LocalFs, type SyncState, emptyState } from "./engine";
+import { pt } from "./texts";
 
 const exists = (p: string) => access(p).then(
   () => true,
@@ -40,10 +41,10 @@ export class NodeFs implements LocalFs {
     const parts = path.split("/");
     const windows = platform() === "win32" && (path.includes("\\") || /^[a-zA-Z]:/.test(path));
     if (!path || path.includes("\0") || windows || parts.some((p) => p === "" || p === "." || p === "..")) {
-      throw new VaultXError(`Ongeldig pad: ${JSON.stringify(path)}`);
+      throw new VaultXError(pt("nodefs.invalidPathV", { v: JSON.stringify(path) }));
     }
     const out = resolve(this.root, ...parts);
-    if (!out.startsWith(this.root + sep)) throw new VaultXError(`Pad buiten de map: ${JSON.stringify(path)}`);
+    if (!out.startsWith(this.root + sep)) throw new VaultXError(pt("nodefs.pathOutsideTheFolderV", { v: JSON.stringify(path) }));
     return out;
   }
 
@@ -200,9 +201,9 @@ export async function lockFolder(folder: string, home = configHome()): Promise<(
           alive = (e as NodeJS.ErrnoException).code === "EPERM";
         }
       }
-      if (alive) throw new VaultXError(`Er loopt al een sync voor deze map (proces ${pid}).`);
+      if (alive) throw new VaultXError(pt("nodefs.aSyncIsAlreadyRunning", { pid }));
       await unlink(file).catch(() => undefined); // achtergebleven na een crash
     }
   }
-  throw new VaultXError("Kon de map niet vergrendelen voor de sync.");
+  throw new VaultXError(pt("nodefs.couldNotLockTheFolder"));
 }

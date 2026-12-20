@@ -6,13 +6,15 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
 
+from app.core.i18n import _
+
 # Genoeg om een tikfout te vangen; Authentik controleert het adres in het formulier zelf.
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 class InviteIn(BaseModel):
     team_id: UUID | None = None
-    days: int = Field(7, description="Hoe lang de uitnodiging geldt: 1, 3, 7, 14 of 30 dagen")
+    days: int = Field(7, description="How long the invitation is valid: 1, 3, 7, 14 or 30 days")
     # Vult het formulier in Authentik vooraf in; de persoon kan het nog aanpassen.
     email: str = Field("", max_length=254)
     name: str = Field("", max_length=200)
@@ -22,7 +24,7 @@ class InviteIn(BaseModel):
     def _email(cls, v: str) -> str:
         v = v.strip()
         if v and not EMAIL.match(v):
-            raise ValueError("Geen geldig e-mailadres")
+            raise ValueError(_("Not a valid email address"))
         return v
 
     @field_validator("name")
@@ -35,7 +37,7 @@ class InviteCreated(BaseModel):
     name: str
     group: str
     expires: datetime
-    link: str = Field(description="Enkel in dit antwoord: VaultX bewaart, logt of meldt de link nooit")
+    link: str = Field(description="Only in this answer: VaultX never stores, logs or reports the link")
 
 
 class OpenInvite(BaseModel):

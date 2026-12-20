@@ -259,7 +259,10 @@ async def test_weekly_round_filter_and_check_again(app, make_client, admin):
 
     # Het nieuwe adres bestaat niet (404): meteen kapot.
     fake.answers["https://c.example/nieuw"] = Outcome("kapot", 404, "HTTP 404")
-    assert await link_check.check_round(settings, fake, T0 + timedelta(days=9)) >= 1
+    # Een gewijzigd adres staat op de klok van de database (func.now()): de ronde komt daarna, ook als
+    # de echte tijd al voorbij T0 + 9 dagen is.
+    round_at = max(T0 + timedelta(days=9), datetime.now(UTC) + timedelta(minutes=1))
+    assert await link_check.check_round(settings, fake, round_at) >= 1
     assert (await _checks())[ids["https://c.example/"]].status == "kapot"
     assert (await c.get("/api/v1/links", params={"broken": "true"})).json()["total"] == 1
 

@@ -1,6 +1,11 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { bulkDone } from "./bulk";
 import { onReadingList, readingViewOf, watchEnd } from "./reading";
+import { setLocale } from "../i18n";
+
+// These tests check the Dutch texts.
+beforeAll(() => setLocale("nl"));
+afterAll(() => setLocale("en"));
 
 /** Een IntersectionObserver die de test zelf laat melden of het einde in beeld is. */
 class FakeObserver {
@@ -83,8 +88,8 @@ describe("leeslijst (backlog 258)", () => {
   });
 
   it("de melding na een bulkactie", () => {
-    expect(bulkDone("later", 1)).toBe("1 link added to the reading list.");
-    expect(bulkDone("read", 3)).toBe("3 links marked as read.");
+    expect(bulkDone("later", 1)).toBe("1 link op de leeslijst gezet.");
+    expect(bulkDone("read", 3)).toBe("3 links gelezen.");
     expect(bulkDone("read", 0)).toBe("Niets veranderd: de selectie stond al zo.");
   });
 });

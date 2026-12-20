@@ -48,6 +48,7 @@ from app.core.errors import (
     TooManyAttemptsError,
     VaultXError,
 )
+from app.core.i18n import _
 from app.models import Application, DiscoveredHost, Link, LinkCollection, LinkFeed, User
 from app.schemas.links import MAX_URL, FeedIn, FeedUpdate
 from app.services import icons, job_runs, link_archive
@@ -280,20 +281,20 @@ def _atom(root: ET.Element, url: str) -> ParsedFeed:
 def parse_feed(data: bytes, url: str) -> ParsedFeed:
     """RSS 2.0 (en 0.9x), RSS 1.0 (RDF) of Atom 1.0. Items met de nieuwste eerst."""
     if _ENTITY.search(data):
-        raise FeedError("de feed definieert eigen XML-entiteiten; die leest VaultX niet")
+        raise FeedError(_("the feed defines its own XML entities; VaultX doesn't read those"))
     try:
         root = ET.fromstring(data)  # noqa: S314 - geen entiteiten (hierboven), expat haalt niets op
     except ET.ParseError:
         if feed_links(data, url):
-            raise FeedError("dit is een webpagina, geen feed") from None
-        raise FeedError("geen geldige XML (is dit wel een RSS- of Atom-feed?)") from None
+            raise FeedError(_("this is a web page, not a feed")) from None
+        raise FeedError(_("not valid XML (is this really an RSS or Atom feed?)")) from None
     tag = root.tag
     if tag == f"{ATOM}feed":
         parsed = _atom(root, url)
     elif tag == "rss":
         channel = root.find("channel")
         if channel is None:
-            raise FeedError("RSS-feed zonder kanaal")
+            raise FeedError(_("RSS feed without channel"))
         parsed = ParsedFeed(
             _title(_text(channel.find("title")), url), _rss_items(channel.findall("item"), url)
         )
@@ -302,9 +303,9 @@ def parse_feed(data: bytes, url: str) -> ParsedFeed:
         title = _text(channel.find(f"{RSS1}title")) if channel is not None else ""
         parsed = ParsedFeed(_title(title, url), _rss_items(root.findall(f"{RSS1}item"), url))
     elif tag.rsplit("}", 1)[-1].lower() == "html":
-        raise FeedError("dit is een webpagina, geen feed")
+        raise FeedError(_("this is a web page, not a feed"))
     else:
-        raise FeedError("geen RSS- of Atom-feed")
+        raise FeedError(_("not an RSS or Atom feed"))
     if parsed.items and all(i.published for i in parsed.items):
         parsed.items.sort(key=lambda i: i.published or datetime.min.replace(tzinfo=UTC), reverse=True)
     return parsed
@@ -342,7 +343,7 @@ async def fetch_feed(url: str, allow_private: Callable[[str], bool]) -> tuple[by
     adres na de redirects terug, voor relatieve links in de feed."""
     parts = urlsplit(url)
     if parts.scheme not in ("http", "https") or not parts.hostname:
-        raise FeedError("enkel http- of https-adressen")
+        raise FeedError(_("only http or https addresses"))
     headers = {"User-Agent": USER_AGENT, "Accept": ACCEPT}
     try:
         async with httpx.AsyncClient(
@@ -354,20 +355,20 @@ async def fetch_feed(url: str, allow_private: Callable[[str], bool]) -> tuple[by
             resp, body, final = await icons.get_limited(client, url, MAX_FEED_BYTES + 1)
     except icons.BlockedAddress:
         raise FeedError(
-            "dit adres haalt VaultX niet op: enkel publieke adressen of je eigen apps uit NPM"
+            _("VaultX doesn't fetch this address: only public addresses or your own apps from NPM")
         ) from None
     except httpx.TooManyRedirects:
-        raise FeedError("te veel doorverwijzingen") from None
+        raise FeedError(_("too many redirects")) from None
     except httpx.TimeoutException:
-        raise FeedError(f"geen antwoord binnen {TIMEOUT:.0f} seconden") from None
+        raise FeedError(_("no answer within {TIMEOUT} seconds", TIMEOUT=f"{TIMEOUT:.0f}")) from None
     except httpx.InvalidURL:
-        raise FeedError("ongeldig adres") from None
+        raise FeedError(_("invalid address")) from None
     except (httpx.HTTPError, OSError):
-        raise FeedError("niet bereikbaar") from None
+        raise FeedError(_("not reachable")) from None
     if resp.status_code != 200:
-        raise FeedError(f"de server antwoordde HTTP {resp.status_code}")
+        raise FeedError(_("the server answered HTTP {status_code}", status_code=resp.status_code))
     if len(body) > MAX_FEED_BYTES:
-        raise FeedError("groter dan 2 MB")
+        raise FeedError(_("bigger than 2 MB"))
     return body, final
 
 
@@ -421,7 +422,7 @@ class LinkFeeds:
             select(LinkFeed).where(LinkFeed.id == feed_id, LinkFeed.user_id == p.user.id)
         )
         if feed is None:
-            raise NotFoundError("Feed niet gevonden")
+            raise NotFoundError(_("Feed not found"))
         return feed
 
     async def _collection(self, p: Principal, collection_id: UUID) -> LinkCollection:
@@ -431,7 +432,7 @@ class LinkFeeds:
             )
         )
         if col is None:
-            raise NotFoundError("Collectie niet gevonden")
+            raise NotFoundError(_("Collection not found"))
         return col
 
     async def list(self, p: Principal) -> list[LinkFeed]:
@@ -461,18 +462,23 @@ class LinkFeeds:
             select(func.count()).select_from(LinkFeed).where(LinkFeed.user_id == p.user.id)
         )
         if (count or 0) >= MAX_FEEDS_PER_USER:
-            raise InvalidOperationError(f"Je volgt al {MAX_FEEDS_PER_USER} feeds; dat is het maximum")
+            raise InvalidOperationError(
+                _(
+                    ("You already follow {MAX_FEEDS_PER_USER} feeds; that's the maximum"),
+                    MAX_FEEDS_PER_USER=MAX_FEEDS_PER_USER,
+                )
+            )
         try:
             parsed, url = await self._read(data.url, await self._allow(p.user))
         except FeedError as exc:
-            raise VaultXError(f"Kon de feed niet ophalen: {exc.message}") from None
+            raise VaultXError(_("Couldn't fetch the feed: {message}", message=exc.message)) from None
         exists = await self.db.scalar(
             select(LinkFeed.id).where(
                 LinkFeed.user_id == p.user.id, LinkFeed.collection_id == col.id, LinkFeed.url == url
             )
         )
         if exists is not None:
-            raise ConflictError(f"Deze feed volg je al in {col.name}")
+            raise ConflictError(_("You already follow this feed in {name}", name=col.name))
         now = datetime.now(UTC)
         feed = LinkFeed(
             user_id=p.user.id,
@@ -511,7 +517,7 @@ class LinkFeeds:
                 )
             )
             if clash is not None:
-                raise ConflictError(f"Deze feed volg je al in {col.name}")
+                raise ConflictError(_("You already follow this feed in {name}", name=col.name))
             feed.collection_id = col.id
         if data.name is not None and data.name.strip():
             feed.name = data.name.strip()[:255]
@@ -543,7 +549,9 @@ class LinkFeeds:
         now = datetime.now(UTC)
         if feed.last_checked_at and now - feed.last_checked_at < MANUAL_GAP:
             wait = int((MANUAL_GAP - (now - feed.last_checked_at)).total_seconds()) + 1
-            raise TooManyAttemptsError("Deze feed is net opgehaald; probeer zo opnieuw", retry_after=wait)
+            raise TooManyAttemptsError(
+                _("This feed was just fetched; try again in a moment"), retry_after=wait
+            )
         await self.poll(feed, p.user, now=now)
         await self.db.commit()
         return feed
@@ -559,8 +567,8 @@ class LinkFeeds:
         except FeedError as exc:
             return self._failed(feed, exc.message)
         except Exception:  # noqa: BLE001 - zie hierboven
-            log.exception("RSS-feed %s (%s): onverwachte fout", feed.id, _host(feed.url))
-            return self._failed(feed, "onverwachte fout bij het ophalen")
+            log.exception("RSS feed %s (%s): unexpected error", feed.id, _host(feed.url))
+            return self._failed(feed, _("unexpected error while fetching"))
         # Nog nooit gelukt (bv. net uit een OPML-bestand, backlog 272): enkel de 5 nieuwste, zoals bij Volgen.
         added = await self._ingest(feed, parsed, first=feed.last_ok_at is None, now=now)
         feed.last_ok_at = now
@@ -599,7 +607,7 @@ class LinkFeeds:
         )
         add = [i for i in fresh if i.url not in existing]
         if add:
-            tags, _ = await LinksService(self.db).resolve_tags(feed.user_id, [RSS_TAG])
+            tags, _unused = await LinksService(self.db).resolve_tags(feed.user_id, [RSS_TAG])
             # Oudste eerst, een microseconde uit elkaar: bij "Nieuwste eerst" staat het nieuwste
             # item bovenaan.
             created: list[Link] = []
@@ -678,9 +686,9 @@ async def poll_round(
                 await db.commit()
             except Exception:
                 await db.rollback()
-                log.exception("RSS-feed %s: opslaan mislukt", feed_id)
+                log.exception("RSS feed %s: saving failed", feed_id)
     if added:
-        log.info("RSS-feeds: %d nieuwe links", added)
+        log.info("RSS feeds: %d new links", added)
     return added
 
 
@@ -691,7 +699,7 @@ async def run_scheduler(settings: Settings) -> None:
             async with job_runs.track("links-rss"):
                 await poll_round(settings)
         except Exception:
-            log.exception("RSS-feeds: ronde mislukt")
+            log.exception("RSS feeds: round failed")
         await asyncio.sleep(ROUND_SECONDS)
 
 

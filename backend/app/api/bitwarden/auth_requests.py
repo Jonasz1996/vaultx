@@ -15,6 +15,7 @@ from app import plugins
 from app.api.bitwarden.deps import BitwardenRoute, Caller, vault_enabled
 from app.api.deps import DbSession, MetaDep, SettingsDep
 from app.core.errors import NotFoundError, TooManyAttemptsError
+from app.core.i18n import N_, _
 from app.schemas.bitwarden import _CamelIn, list_json
 from app.services.login_attempts import (
     AUTH_REQUEST_IP,
@@ -42,7 +43,7 @@ router = APIRouter(
     dependencies=[Depends(vault_enabled), Depends(plugins.require(PLUGIN))],
 )
 
-GONE = "Deze aanmeldaanvraag bestaat niet, is verlopen of de code klopt niet."
+GONE = N_("This sign-in request doesn't exist, has expired or the code is wrong.")
 
 
 class AuthRequestIn(_CamelIn):
@@ -67,7 +68,7 @@ def _device_type(request: Request) -> int | None:
         return None
 
 
-@router.post("/auth-requests", summary="Inloggen met apparaat: een bekend toestel vraagt aan te melden")
+@router.post("/auth-requests", summary="Log in with device: a known device asks to sign in")
 @router.post("/auth-requests/", include_in_schema=False)
 async def create(
     body: AuthRequestIn, request: Request, db: DbSession, settings: SettingsDep, meta: MetaDep
@@ -76,7 +77,7 @@ async def create(
         [f"ip:{meta.ip_address}"], AUTH_REQUEST_IP_LIMIT, AUTH_REQUEST_IP_WINDOW
     ):
         raise TooManyAttemptsError(
-            "Te veel aanmeldaanvragen vanaf dit adres. Probeer het over een kwartier opnieuw.",
+            _("Too many sign-in requests from this address. Try again in a quarter of an hour."),
             retry_after=AUTH_REQUEST_IP_WINDOW,
         )
     svc = AuthRequestService(db, settings)
@@ -96,23 +97,23 @@ async def create(
 async def admin_request() -> None:
     # Goedkeuring door een beheerder hoort bij Trusted Device Encryption, dat VaultX niet kent
     # (CVE-2026-60104 zat net daar).
-    raise NotFoundError("Goedkeuring door een beheerder (Trusted Device Encryption) kent VaultX niet.")
+    raise NotFoundError(_("VaultX doesn't support approval by an administrator (Trusted Device Encryption)."))
 
 
-@router.get("/auth-requests", summary="Open aanmeldaanvragen van je andere toestellen")
-@router.get("/auth-requests/pending", summary="Open aanmeldaanvragen (zoals /auth-requests)")
+@router.get("/auth-requests", summary="Open sign-in requests from your other devices")
+@router.get("/auth-requests/pending", summary="Open sign-in requests (like /auth-requests)")
 async def pending(c: Caller, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
     svc = AuthRequestService(db, settings)
     return list_json(await svc.as_json(await svc.pending(c.account.user_id)))
 
 
-@router.get("/auth-requests/{request_id}", summary="Eén aanmeldaanvraag van deze kluis")
+@router.get("/auth-requests/{request_id}", summary="One sign-in request of this vault")
 async def get_one(request_id: UUID, c: Caller, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
     svc = AuthRequestService(db, settings)
     return (await svc.as_json([await svc.get(c.account.user_id, request_id)]))[0]
 
 
-@router.put("/auth-requests/{request_id}", summary="Aanmeldaanvraag goedkeuren of weigeren")
+@router.put("/auth-requests/{request_id}", summary="Approve or deny a sign-in request")
 async def respond(
     request_id: UUID, body: AuthResponseIn, c: Caller, db: DbSession, settings: SettingsDep
 ) -> dict[str, Any]:
@@ -128,7 +129,7 @@ async def respond(
     return (await svc.as_json([row]))[0]
 
 
-@router.get("/auth-requests/{request_id}/response", summary="Het antwoord, voor het toestel dat aanvroeg")
+@router.get("/auth-requests/{request_id}/response", summary="The answer, for the device that requested")
 async def response(
     request_id: UUID,
     db: DbSession,
@@ -142,7 +143,7 @@ async def response(
         or not AUTH_RESPONSE_IP.allow(ip, AUTH_RESPONSE_IP_LIMIT, AUTH_RESPONSE_IP_WINDOW)
     ):
         raise TooManyAttemptsError(
-            "Te veel aanvragen vanaf dit adres. Probeer het over een minuut opnieuw.",
+            _("Too many requests from this address. Try again in a minute."),
             retry_after=AUTH_RESPONSE_IP_WINDOW,
         )
     svc = AuthRequestService(db, settings)
@@ -151,5 +152,5 @@ async def response(
         # Een foute code telt mee voor de grens op mislukte aanmeldingen per IP.
         if wrong_code and ip:
             IDENTITY_IP.fail(ip)
-        raise NotFoundError(GONE)
+        raise NotFoundError(_(GONE))
     return (await svc.as_json([row]))[0]

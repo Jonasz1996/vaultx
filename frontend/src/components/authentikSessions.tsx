@@ -8,6 +8,7 @@ import type { AuthentikSession, AuthentikSessionUser, AuthentikSessions, Session
 import { focusHeading } from "../focus";
 import { formatDate, relative } from "../format";
 import { Badge, Card, Empty, ErrorBox, Loading } from "./ui";
+import { t as tx } from "../i18n";
 
 const KEY = ["authentik-sessions"];
 const BASE = "/api/v1/authentik-sessions";
@@ -16,11 +17,11 @@ type Target =
   | { kind: "session"; user: AuthentikSessionUser; session: AuthentikSession }
   | { kind: "user"; user: AuthentikSessionUser };
 
-const sessions = (n: number) => (n === 1 ? "1 sessie" : `${n} sessies`);
+const sessions = (n: number) => (n === 1 ? tx("authentikUi.authentikSessions.k1Session") : tx("authentikUi.authentikSessions.nSessions", { n }));
 
 function device(s: AuthentikSession): string {
   const parts = [s.browser, s.os, s.device].filter(Boolean);
-  return parts.length ? parts.join(" · ") : s.user_agent || "onbekend toestel";
+  return parts.length ? parts.join(" · ") : s.user_agent || tx("authentikUi.authentikSessions.unknownDevice");
 }
 
 export function AuthentikSessionsCard() {
@@ -47,10 +48,10 @@ export function AuthentikSessionsCard() {
     onSuccess: (n, t) => {
       setDone(
         t.kind === "session"
-          ? `Sessie van ${t.user.username} afgemeld.`
+          ? tx("authentikUi.authentikSessions.sessionOfUsernameSignedOut", { username: t.user.username })
           : n > 0
-            ? `${sessions(n)} van ${t.user.username} afgemeld.`
-            : `${t.user.username} had geen sessies meer.`,
+            ? tx("authentikUi.authentikSessions.vOfUsernameSignedOut", { v: sessions(n), username: t.user.username })
+            : tx("authentikUi.authentikSessions.usernameHadNoSessionsAny", { username: t.user.username }),
       );
       // De rij (of alle rijen van die gebruiker) verdwijnt: de focus naar de kop van de kaart; de
       // melding eronder leest een schermlezer voor (backlog 230).
@@ -71,10 +72,10 @@ export function AuthentikSessionsCard() {
   return (
     <Card
       id="sessies"
-      title="Sessies in Authentik"
+      title={tx("authentikUi.authentikSessions.sessionsInAuthentik")}
       actions={
         <button className="btn small" onClick={() => void q.refetch()} disabled={q.isFetching}>
-          {q.isFetching ? "Bezig…" : "Opnieuw laden"}
+          {q.isFetching ? tx("authentikUi.authentikSessions.working") : tx("authentikUi.authentikSessions.reload")}
         </button>
       }
     >
@@ -105,7 +106,7 @@ function SessionsBody({
     return (
       <div className="warn-box small">
         <p>{d.error}</p>
-        <p>Geef het VaultX-serviceaccount in Authentik deze rechten (via zijn rol), of gebruik een token van een beheerder:</p>
+        <p>{tx("authentikUi.authentikSessions.giveTheVaultxServiceAccount")}</p>
         <ul>
           {d.missing_rights.map((r) => (
             <li key={r}>
@@ -115,28 +116,28 @@ function SessionsBody({
         </ul>
       </div>
     );
-  if (!d.authentik) return <p className="small muted">{d.error ?? "Authentik is niet bereikbaar."}</p>;
+  if (!d.authentik) return <p className="small muted">{d.error ?? tx("authentikUi.authentikSessions.authentikIsNotReachable")}</p>;
   return (
     <>
       <p className="small">
         <strong>{sessions(d.total)}</strong> in Authentik
-        {d.users.length > 0 && <>, van {d.users.length === 1 ? "1 gebruiker" : `${d.users.length} gebruikers`}</>}.
+        {d.users.length > 0 && <>, {tx("authentikUi.authentikSessions.of")} {d.users.length === 1 ? tx("authentikUi.authentikSessions.k1User") : tx("authentikUi.authentikSessions.userscountUsers", { usersCount: d.users.length })}</>}.
       </p>
       {d.hint && <p className="warn-box small">{d.hint}</p>}
       {d.users.length === 0 ? (
-        !d.hint && <Empty>Niemand is aangemeld in Authentik.</Empty>
+        !d.hint && <Empty>{tx("authentikUi.authentikSessions.nobodyIsSignedInTo")}</Empty>
       ) : (
         <div className="table-wrap">
           <table className="ak-sessions">
             <thead>
               <tr>
-                <th scope="col">Gebruiker</th>
-                <th scope="col">Toestel</th>
-                <th scope="col">IP-adres</th>
-                <th scope="col">Laatst gebruikt</th>
-                <th scope="col">Vervalt</th>
+                <th scope="col">{tx("authentikUi.authentikSessions.user")}</th>
+                <th scope="col">{tx("authentikUi.authentikSessions.device")}</th>
+                <th scope="col">{tx("authentikUi.authentikSessions.ipAddress")}</th>
+                <th scope="col">{tx("authentikUi.authentikSessions.lastUsed")}</th>
+                <th scope="col">{tx("authentikUi.authentikSessions.expires")}</th>
                 <th scope="col">
-                  <span className="sr-only">Afmelden</span>
+                  <span className="sr-only">{tx("authentikUi.authentikSessions.signOut")}</span>
                 </th>
               </tr>
             </thead>
@@ -146,11 +147,9 @@ function SessionsBody({
           </table>
         </div>
       )}
-      {d.truncated && <p className="small muted">Enkel de eerste 2000 sessies zijn gelezen.</p>}
+      {d.truncated && <p className="small muted">{tx("authentikUi.authentikSessions.onlyTheFirst2000Sessions")}</p>}
       <p className="small muted">
-        Afmelden beëindigt de sessie in Authentik: wie ze gebruikte, moet daar opnieuw aanmelden, ook voor apps achter
-        forward auth. Apps met back-channel logout (zoals VaultX) melden mee af, dus je eigen sessie afmelden meldt je
-        ook hier af. Andere apps houden hun eigen sessie tot ze vervalt. Elke afmelding staat in de auditlog.
+        {tx("authentikUi.authentikSessions.signingOutEndsTheSession")}
       </p>
     </>
   );
@@ -177,7 +176,7 @@ function UserRows({
             {i === 0 && (
               <th scope="rowgroup" rowSpan={u.sessions.length} className="ak-session-user">
                 <div>
-                  {u.username} {u.is_superuser && <Badge tone="bad">beheerder</Badge>}
+                  {u.username} {u.is_superuser && <Badge tone="bad">{tx("authentikUi.authentikSessions.administrator")}</Badge>}
                 </div>
                 {u.name && u.name !== u.username && <div className="small muted">{u.name}</div>}
                 <div className="row wrap">
@@ -187,13 +186,13 @@ function UserRows({
                       disabled={busy}
                       onClick={(e) => ask(userKey, { kind: "user", user: u }, e.currentTarget)}
                     >
-                      {confirm === userKey ? `Zeker? Alle ${u.sessions.length} afmelden` : "Alles afmelden"}
+                      {confirm === userKey ? tx("authentikUi.authentikSessions.sureSignOutAllSessionscount", { sessionsCount: u.sessions.length }) : tx("authentikUi.authentikSessions.signOutAll")}
                       <span className="sr-only">: {u.username}</span>
                     </button>
                   )}
                   {u.link && (
                     <a href={u.link} target="_blank" rel="noreferrer" className="small">
-                      Openen in Authentik<span className="sr-only">: {u.username}</span>
+                      {tx("authentikUi.authentikSessions.openInAuthentik")}<span className="sr-only">: {u.username}</span>
                     </a>
                   )}
                 </div>
@@ -207,14 +206,14 @@ function UserRows({
               )}
             </td>
             <td title={s.last_used ? formatDate(s.last_used) : undefined}>{relative(s.last_used)}</td>
-            <td title={s.expires ? formatDate(s.expires) : undefined}>{s.expires ? relative(s.expires) : "nooit"}</td>
+            <td title={s.expires ? formatDate(s.expires) : undefined}>{s.expires ? relative(s.expires) : tx("authentikUi.authentikSessions.never")}</td>
             <td>
               <button
                 className={confirm === key ? "btn small btn-danger" : "btn btn-ghost small"}
                 disabled={busy}
                 onClick={(e) => ask(key, { kind: "session", user: u, session: s }, e.currentTarget)}
               >
-                {confirm === key ? "Zeker? Afmelden" : "Afmelden"}
+                {confirm === key ? tx("authentikUi.authentikSessions.sureSignOut") : tx("authentikUi.authentikSessions.signOut")}
                 <span className="sr-only">
                   : {u.username}, {device(s)}
                 </span>

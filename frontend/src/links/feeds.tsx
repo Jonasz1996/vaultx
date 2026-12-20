@@ -8,6 +8,7 @@ import { api } from "../api/client";
 import type { LinkCollection, LinkFeed, LinkFeedCreated } from "../api/types";
 import { ErrorBox, Loading } from "../components/ui";
 import { formatDate, relative } from "../format";
+import { t } from "../i18n";
 
 const FEEDS = "/api/v1/links/feeds";
 const MAX_OPML = 1024 * 1024;
@@ -20,32 +21,32 @@ export interface OpmlResult {
 
 /** Eén zin na het importeren van een OPML-bestand. */
 export function opmlNotice(r: OpmlResult, collection: string): string {
-  const skipped = r.skipped.length ? ` ${r.skipped.length} overgeslagen (zie hieronder).` : "";
-  if (!r.added) return `Geen nieuwe feeds.${skipped}`;
+  const skipped = r.skipped.length ? t("linksUi.feeds.skippedcountSkippedSeeBelow", { skippedCount: r.skipped.length }) : "";
+  if (!r.added) return t("linksUi.feeds.noNewFeedsSkipped", { skipped });
   const feeds = r.added === 1 ? "1 feed" : `${r.added} feeds`;
   const cols = !r.collections_created
     ? ""
     : r.collections_created === 1
-      ? " (1 nieuwe collectie)"
-      : ` (${r.collections_created} nieuwe collecties)`;
+      ? t("linksUi.feeds.k1NewCollection")
+      : t("linksUi.feeds.collectionsCreatedNewCollections", { collections_created: r.collections_created });
   return (
-    `${feeds} gevolgd in ${collection}${cols}. VaultX haalt ze binnen 5 minuten op, de eerste keer de 5 ` +
-    `nieuwste items.${skipped}`
+    t("linksUi.feeds.feedsFollowedInCollectionCols", { feeds, collection, cols }) +
+    t("linksUi.feeds.newestItemsSkipped", { skipped })
   );
 }
 
 function links(n: number): string {
-  return n === 1 ? "1 nieuwe link" : `${n} nieuwe links`;
+  return n === 1 ? t("linksUi.feeds.k1NewLink") : t("linksUi.feeds.nNewLinks", { n });
 }
 
 /** Eén zin over de stand van een feed: wanneer opgehaald en wat het gaf, of waarom het mislukte. */
 export function feedStatus(f: LinkFeed): string {
   if (f.last_error) {
-    const next = f.next_check_at ? ` Volgende poging: ${formatDate(f.next_check_at)}.` : "";
-    return `Mislukt ${relative(f.last_checked_at)}: ${f.last_error}.${next}`;
+    const next = f.next_check_at ? t("linksUi.feeds.nextAttemptDate", { date: formatDate(f.next_check_at) }) : "";
+    return t("linksUi.feeds.failedDateLastErrorNext", { date: relative(f.last_checked_at), last_error: f.last_error, next });
   }
-  if (!f.last_ok_at) return "Nog niet opgehaald: dat gebeurt binnen 5 minuten.";
-  return `Opgehaald ${relative(f.last_ok_at)}: ${links(f.last_added)}, ${f.added_total} in totaal.`;
+  if (!f.last_ok_at) return t("linksUi.feeds.notFetchedYetThatHappens");
+  return t("linksUi.feeds.fetchedDateVAddedTotal", { date: relative(f.last_ok_at), v: links(f.last_added), added_total: f.added_total });
 }
 
 export function FeedManager({
@@ -62,7 +63,7 @@ export function FeedManager({
   const [url, setUrl] = useState("");
   const [collection, setCollection] = useState(defaultCollection ?? collections[0]?.col.id ?? "");
   const [notice, setNotice] = useState("");
-  const nameOf = (id: string) => collections.find((c) => c.col.id === id)?.col.name ?? "een collectie";
+  const nameOf = (id: string) => collections.find((c) => c.col.id === id)?.col.name ?? t("linksUi.feeds.aCollection");
   const done = (text: string) => {
     setNotice(text);
     void qc.invalidateQueries({ queryKey: ["links", "feeds"] });
@@ -73,7 +74,7 @@ export function FeedManager({
     mutationFn: () => api.post<LinkFeedCreated>(FEEDS, { url, collection_id: collection }),
     onSuccess: (r) => {
       setUrl("");
-      done(`Je volgt nu ${r.feed.name}: ${links(r.added)} in ${nameOf(r.feed.collection_id)}.`);
+      done(t("linksUi.feeds.youNowFollowNameV", { name: r.feed.name, v: links(r.added), v2: nameOf(r.feed.collection_id) }));
     },
   });
   const refresh = useMutation({
@@ -82,7 +83,7 @@ export function FeedManager({
   });
   const remove = useMutation({
     mutationFn: (f: LinkFeed) => api.delete(`${FEEDS}/${f.id}`),
-    onSuccess: (_, f) => done(`Je volgt ${f.name} niet meer; de links blijven staan.`),
+    onSuccess: (_, f) => done(t("linksUi.feeds.youNoLongerFollowName", { name: f.name })),
   });
 
   // Elke nieuwe actie begint zonder de melding of fout van de vorige.
@@ -101,16 +102,14 @@ export function FeedManager({
   return (
     <div className="stack">
       <p className="small muted">
-        VaultX haalt elke feed elk uur op en zet nieuwe items als link met tag <code>#rss</code> in de collectie, met
-        de tekst uit de feed om in te zoeken. Bij het volgen komen meteen de 5 nieuwste items. Een link die je
-        verwijdert, komt niet terug. Plak het adres van de feed of van de site zelf.
+        {t("linksUi.feeds.vaultxFetchesEveryFeedEvery")} <code>#rss</code> {t("linksUi.feeds.inTheCollectionWithThe")}
       </p>
       {collections.length === 0 ? (
-        <p className="small">Maak eerst een collectie: een feed zet zijn links altijd in een collectie.</p>
+        <p className="small">{t("linksUi.feeds.createACollectionFirstA")}</p>
       ) : (
         <form className="feed-form" onSubmit={submit}>
           <label className="field">
-            Adres van de feed of de site
+            {t("linksUi.feeds.addressOfTheFeedOr")}
             <input
               type="url"
               required
@@ -121,7 +120,7 @@ export function FeedManager({
             />
           </label>
           <label className="field">
-            Collectie
+            {t("linksUi.feeds.collection")}
             <select value={collection} required onChange={(e) => setCollection(e.target.value)}>
               {collections.map(({ col, depth }) => (
                 <option key={col.id} value={col.id}>
@@ -131,7 +130,7 @@ export function FeedManager({
             </select>
           </label>
           <button className="btn btn-primary" disabled={add.isPending}>
-            {add.isPending ? "Ophalen…" : "Volgen"}
+            {add.isPending ? t("linksUi.feeds.fetching") : t("linksUi.feeds.follow")}
           </button>
         </form>
       )}
@@ -142,9 +141,9 @@ export function FeedManager({
       {feeds.isLoading ? (
         <Loading />
       ) : !feeds.data?.length ? (
-        <p className="muted small">Je volgt nog geen feeds.</p>
+        <p className="muted small">{t("linksUi.feeds.youDonTFollowAny")}</p>
       ) : (
-        <ul className="feed-list" aria-label="Gevolgde feeds">
+        <ul className="feed-list" aria-label={t("linksUi.feeds.followedFeeds")}>
           {feeds.data.map((f) => (
             <li key={f.id} className={f.last_error ? "feed-failed" : undefined}>
               <div className="feed-main">
@@ -163,7 +162,7 @@ export function FeedManager({
                     refresh.mutate(f);
                   }}
                 >
-                  Nu ophalen<span className="sr-only"> ({f.name})</span>
+                  {t("linksUi.feeds.fetchNow")}<span className="sr-only"> ({f.name})</span>
                 </button>
                 <button
                   className="btn btn-ghost btn-danger-text"
@@ -172,7 +171,7 @@ export function FeedManager({
                     remove.mutate(f);
                   }}
                 >
-                  Niet meer volgen<span className="sr-only"> ({f.name})</span>
+                  {t("linksUi.feeds.unfollow")}<span className="sr-only"> ({f.name})</span>
                 </button>
               </div>
             </li>
@@ -204,8 +203,8 @@ function OpmlTools({
   const [result, setResult] = useState<OpmlResult | null>(null);
   const run = useMutation({
     mutationFn: async () => {
-      if (!file) throw new Error("Kies eerst een OPML-bestand.");
-      if (file.size > MAX_OPML) throw new Error("Het OPML-bestand is groter dan 1 MB.");
+      if (!file) throw new Error(t("linksUi.feeds.chooseAnOpmlFileFirst"));
+      if (file.size > MAX_OPML) throw new Error(t("linksUi.feeds.theOpmlFileIsBigger"));
       const opml = await file.text();
       return api.post<OpmlResult>(`${FEEDS}/opml`, { opml, collection_id: target, folders });
     },
@@ -222,15 +221,13 @@ function OpmlTools({
   };
   return (
     <section className="stack" aria-labelledby="opml-title">
-      <h3 id="opml-title">Uit een andere lezer (OPML)</h3>
+      <h3 id="opml-title">{t("linksUi.feeds.fromAnotherReaderOpml")}</h3>
       <p className="small muted">
-        Exporteer je feeds als OPML in je huidige lezer (Miniflux, FreshRSS, Feedly, NetNewsWire, ...) en lees het
-        bestand hier in. De feeds komen in de collectie die je kiest; elke map uit het bestand wordt er een
-        subcollectie van. Een feed die je daar al volgt, slaat VaultX over.
+        {t("linksUi.feeds.exportYourFeedsAsOpml")}
       </p>
       <form className="feed-form" onSubmit={submit}>
         <label className="field">
-          OPML-bestand
+          {t("linksUi.feeds.opmlFile")}
           <input
             type="file"
             required
@@ -239,7 +236,7 @@ function OpmlTools({
           />
         </label>
         <label className="field">
-          Importeren in
+          {t("linksUi.feeds.importInto")}
           <select value={target} required onChange={(e) => setTarget(e.target.value)}>
             {collections.map(({ col, depth }) => (
               <option key={col.id} value={col.id}>
@@ -249,19 +246,19 @@ function OpmlTools({
           </select>
         </label>
         <button className="btn" disabled={run.isPending}>
-          {run.isPending ? "Bezig…" : "Importeren"}
+          {run.isPending ? t("linksUi.feeds.working") : t("linksUi.feeds.import")}
         </button>
       </form>
       <label className="check small">
         <input type="checkbox" checked={folders} onChange={(e) => setFolders(e.target.checked)} />
-        Mappen uit het bestand behouden
+        {t("linksUi.feeds.keepFoldersFromTheFile")}
       </label>
       <ErrorBox error={run.error} />
       {result && (
         <div className="small" role="status">
           <p>{opmlNotice(result, nameOf(target))}</p>
           {result.skipped.length > 0 && (
-            <ul aria-label="Overgeslagen feeds">
+            <ul aria-label={t("linksUi.feeds.skippedFeeds")}>
               {result.skipped.map((x, i) => (
                 <li key={`${i}-${x.name}`}>
                   {x.name}: {x.reason}
@@ -273,7 +270,7 @@ function OpmlTools({
       )}
       <p className="small">
         <a className="btn btn-ghost" href={`${FEEDS}/opml`} download>
-          Mijn feeds exporteren (OPML)
+          {t("linksUi.feeds.exportMyFeedsOpml")}
         </a>
       </p>
     </section>

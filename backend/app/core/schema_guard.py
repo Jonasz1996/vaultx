@@ -19,6 +19,7 @@ from sqlalchemy import text
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.core.db import get_sessionmaker
+from app.core.i18n import _
 from app.services.doctor import migration_state
 
 WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
@@ -65,7 +66,7 @@ class SchemaGuardMiddleware:
         ):
             await self.app(scope, receive, send)
             return
-        message = "VaultX wordt bijgewerkt. Probeer het over een halve minuut opnieuw."
+        message = _("VaultX is being updated. Try again in half a minute.")
         # Zowel het formaat van de Bitwarden-clients (message) als dat van de VaultX-API (detail).
         body = json.dumps(
             {"error": "updating", "message": message, "detail": message, "object": "error"}

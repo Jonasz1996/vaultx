@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.db import get_sessionmaker
+from app.core.i18n import _
 from app.core.security import open_secret
 from app.models import LdapSetup
 from app.services import job_runs
@@ -82,7 +83,7 @@ async def _check_one(settings: Settings, setup_id, cutoff: datetime, factory: Co
             secret = None
         await db.commit()  # geen open transactie tijdens het netwerkverkeer
         if secret is None:
-            result = LdapResult(False, "Het bindwachtwoord kan niet ontsleuteld worden (VAULTX_SECRET_KEY?).")
+            result = LdapResult(False, _("The bind password can't be decrypted (VAULTX_SECRET_KEY?)."))
         else:
             result = await asyncio.to_thread(bind_test, factory, url, verify, bind_dn, secret, base_dn)
         setup = await db.get(LdapSetup, setup_id)
@@ -114,7 +115,7 @@ async def check_due_outposts(settings: Settings, factory: ConnectionFactory | No
             if await _check_one(settings, setup_id, cutoff, factory or default_connection):
                 done += 1
         except Exception:
-            log.exception("LDAP-controle %s mislukt", setup_id)
+            log.exception("LDAP check %s failed", setup_id)
     return done
 
 
@@ -129,7 +130,7 @@ async def run_monitor(settings: Settings, factory: ConnectionFactory | None = No
                 async with job_runs.track("ldap-bewaking"):
                     await check_due_outposts(settings, factory)
         except Exception:
-            log.exception("LDAP-bewaking: ronde mislukt")
+            log.exception("LDAP monitoring: round failed")
         await asyncio.sleep(period)
 
 

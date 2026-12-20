@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 // Beveiligingssleutels en passkeys (WebAuthn) in de browser. De server stuurt de opties met
 // base64url-velden (zoals de Bitwarden-server); hier worden dat bytes voor de browser, en het
 // antwoord van de sleutel weer JSON met base64url voor de server.
@@ -36,10 +37,10 @@ export function descriptors(list: unknown): PublicKeyCredentialDescriptor[] {
 export function explain(err: unknown): Error {
   const name = (err as { name?: string })?.name;
   if (name === "NotAllowedError")
-    return new Error("Geannuleerd of te lang gewacht. Probeer opnieuw en raak je sleutel aan als hij knippert.");
-  if (name === "InvalidStateError") return new Error("Deze sleutel is al gekoppeld.");
+    return new Error(t("ui.webauthn.cancelledOrWaitedTooLong"));
+  if (name === "InvalidStateError") return new Error(t("ui.webauthn.thisKeyIsAlreadyLinked"));
   if (name === "SecurityError")
-    return new Error("Beveiligingssleutels werken hier niet. Open VaultX via zijn domeinnaam met https.");
+    return new Error(t("ui.webauthn.securityKeysDonTWork"));
   return err instanceof Error ? err : new Error(String(err));
 }
 

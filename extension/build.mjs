@@ -77,6 +77,18 @@ export function checkUpdateUrl(url) {
   return parsed.href;
 }
 
+/**
+ * Vaste publieke sleutel voor de uitgepakte Chromium-extensie: Chrome leidt het extensie-ID daaruit
+ * af in plaats van uit de map waarin je de zip uitpakt. Zonder sleutel gaf elke update in een andere
+ * map (Windows pakt "vaultx-invuller-0.9.16-chromium.zip" uit naar een map met de versie in de naam)
+ * een tweede extensie met een nieuw ID: opnieuw aanmelden en de oude verwijderen. De private sleutel
+ * bestaat niet meer en is niet nodig (enkel om een .crx te tekenen). ID: cknibemnkmmjdcnbknddiffjahcfapea.
+ * Niet in het winkelpakket: de Chrome Web Store weigert een manifest met "key".
+ */
+export const CHROMIUM_KEY =
+  "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAt5Qhs46yhfhycIOQFyV00uvPm87oAd5gtinTgVCeNEqUcQUFZLb9rnoLvmMWLBGD+nr7SrZJXDm9gQmbhz8iJTif0IX409TYw/gUjjrGiMerQzF6+9kbcaMJLfOsbe2oEbV4v4EKtP+8wmE6hq+fnckU3BSfhxITPBTXHu0KiNJwueKMZIw5kGm0+my0kR1nQ/E8/yVZS6KH7Lf7FwPVr1t7nvt/Uv+jdS9m5lVHmJMfEdwbWlHHhThd/eoj77wh/2nu3NL4qpir7mPCzfnSi/tL6FKUkB6fbK/fZld9uaP3r4ZxL4TExaFdlZwd8ETozCMASeAuRzRqObyXLHMqfwIDAQAB";
+export const CHROMIUM_ID = "cknibemnkmmjdcnbknddiffjahcfapea";
+
 /** De twee manifests uit de bron-manifest; updateUrl enkel voor Firefox (ondertekende XPI). */
 export function manifests(base, { updateUrl = null } = {}) {
   const chromium = structuredClone(base);
@@ -189,7 +201,8 @@ export function buildPackages(outDir, { unpacked = false, src = SRC, updateUrl =
   const chromiumFiles = withManifest(chromium);
   const firefoxFiles = withManifest(firefox).filter(([n]) => n !== "managed_schema.json");
   const v = base.version;
-  const zipBuf = zip(chromiumFiles.map(([n, d]) => [`vaultx-invuller/${n}`, d]));
+  const unpackedFiles = withManifest({ ...chromium, key: CHROMIUM_KEY });
+  const zipBuf = zip(unpackedFiles.map(([n, d]) => [`vaultx-invuller/${n}`, d]));
   const storeBuf = zip(chromiumFiles);
   const xpiBuf = zip(firefoxFiles);
   mkdirSync(outDir, { recursive: true });
@@ -207,6 +220,7 @@ export function buildPackages(outDir, { unpacked = false, src = SRC, updateUrl =
     name: base.name,
     version: v,
     firefox_id: firefox.browser_specific_settings.gecko.id,
+    chromium_id: CHROMIUM_ID,
     firefox_min_version: firefox.browser_specific_settings.gecko.strict_min_version,
     files: names,
     sha256: { chromium: sha256(zipBuf), firefox: sha256(xpiBuf), store: sha256(storeBuf) },
@@ -215,7 +229,7 @@ export function buildPackages(outDir, { unpacked = false, src = SRC, updateUrl =
   writeFileSync(join(outDir, "versie.json"), `${JSON.stringify(info, null, 2)}\n`);
   if (unpacked) {
     for (const [target, list] of [
-      ["chromium", chromiumFiles],
+      ["chromium", unpackedFiles],
       ["firefox", firefoxFiles],
     ]) {
       const dir = join(outDir, target);

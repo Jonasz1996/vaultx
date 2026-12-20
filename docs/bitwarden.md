@@ -233,6 +233,20 @@ In de webkluis staat links onder **Gezondheid**:
   Werkt dat, pas dan het adres aan (*Bewerken > Website*). Op het LAN geeft NPM https met een eigen
   certificaat. Alles in de browser, de server ziet niets.
 
+Bij elk item in die lijsten staat 🔁 **Wachtwoord wijzigen**: dat opent
+`/.well-known/change-password` van de site, die de meeste grote sites doorsturen naar hun
+wijzigpagina. De Invuller toont dezelfde knop in een melding na het invullen (zie
+[invuller.md](invuller.md#wat-0916-toevoegt)).
+
+### Dubbele items samenvoegen
+
+Onder **Gezondheid > Dubbele items** zoekt de webkluis logins die over hetzelfde gaan: dezelfde
+gebruikersnaam op dezelfde site (of, zonder adres, dezelfde naam en hetzelfde wachtwoord), per
+kluis. **Samenvoegen** houdt het item met bijlagen, anders het jongste, en neemt van de andere de
+adressen, extra velden, notities, passkeys, TOTP en wachtwoordgeschiedenis over; de andere gaan naar
+de prullenbak (terug te zetten). Items met bijlagen gaan nooit naar de prullenbak. Alles in de
+browser: de server ziet enkel gewone wijzigingen.
+
 ### Vanzelf controleren, onthouden en melden
 
 - De webkluis controleert **vanzelf hoogstens één keer per dag**, op de achtergrond nadat je de
@@ -1022,10 +1036,25 @@ openen, na ontgrendelen en periodiek.
 
 ## Master password vergeten
 
-Niemand kan het herstellen, ook een beheerder niet. Op **Mijn kluis** kan je de
-kluis verwijderen en opnieuw activeren; alle items gaan dan verloren en alle
-apparaten worden afgemeld. Had je [noodtoegang](#noodtoegang) met *overnemen* ingesteld, dan kan je
-vertrouwde persoon een nieuw master password zetten en blijven je items behouden.
+Niemand kan het herstellen, ook een beheerder niet. Maak daarom op tijd een **herstelsleutel**:
+*Mijn kluis > Apps, apparaten en beveiliging > Herstelsleutel*. Met je master password maakt de
+browser een sleutel van 52 tekens (32 willekeurige bytes in base32) die je één keer ziet en
+afdrukt. Uit die sleutel leidt de browser twee dingen af (HKDF-SHA256): een sleutel die je user key
+inpakt, en een bewijs. VaultX bewaart enkel de ingepakte user key en een SHA-256 van het bewijs
+(tabel `vault_recovery_keys`, migratie 0083); zonder het blad kan VaultX niets.
+
+Vergeten? Meld je aan bij VaultX, ga naar dezelfde kaart (of klik *Master password vergeten?* op
+het ontgrendelscherm) en typ de herstelsleutel en een nieuw master password. Dat kan enkel binnen
+10 minuten na het aanmelden; na 5 foute sleutels een kwartier wachten. Daarna zijn alle apparaten
+afgemeld, stuurt VaultX een ntfy-waarschuwing, en blijft de herstelsleutel geldig. Na een
+sleutelrotatie werkt een oude herstelsleutel niet meer: maak dan een nieuwe. Wie je herstelsleutel
+heeft én in je VaultX-account kan, kan je master password vervangen: bewaar hem dus apart van je
+computer.
+
+Zonder herstelsleutel kan je op **Mijn kluis** de kluis verwijderen en opnieuw activeren; alle
+items gaan dan verloren en alle apparaten worden afgemeld. Had je [noodtoegang](#noodtoegang) met
+*overnemen* ingesteld, dan kan je vertrouwde persoon een nieuw master password zetten en blijven je
+items behouden.
 
 ## Bekende beperkingen van deze versie
 
@@ -1033,8 +1062,15 @@ Bewust nog niet gebouwd, in deze volgorde voorgesteld:
 
 1. Tweestapsverificatie via e-mail, Duo of Yubico OTP (die laatste vraagt de cloud-API van
    Yubico; een YubiKey werkt wel als FIDO2-sleutel, zie hierboven).
-2. Bitwarden-**v2-accounts** (COSE, signing keys, security state): het datamodel
-   heeft er al een kolom voor, de endpoints nog niet.
+2. Bitwarden-**v2-accounts** (XAES-256-GCM, COSE, signing keys, security state). Sinds
+   Bitwarden 2026.11 krijgen *nieuwe* accounts op bitwarden.com die versleuteling; bestaande
+   accounts worden later automatisch omgezet, met een protocol dat Bitwarden nog niet uitbracht.
+   VaultX maakt kluizen zelf (v1) en zet geen feature flags aan (`featureStates` is leeg), dus de
+   apps registreren of upgraden hier niet naar v2. Staan er toch v2-sleutels in
+   `vault_accounts.account_keys_v2`, dan geeft VaultX ze volledig door in `accountKeys`
+   (`signatureKeyPair`, `signedPublicKey`, `securityState`), zoals Bitwarden. Een echte upgrade
+   vraagt ook XAES-256-GCM in de webkluis en de Invuller van VaultX; dat volgt zodra Bitwarden het
+   upgradeprotocol uitbrengt.
 
 De **sleutel van je kluis vervangen** (sleutelrotatie) kan sinds #329/#330 in de webkluis van
 VaultX, niet vanuit een Bitwarden-app: zie [sleutelrotatie.md](sleutelrotatie.md). Daarna zijn alle

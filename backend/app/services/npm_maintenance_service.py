@@ -7,6 +7,7 @@ from typing import Any
 from uuid import UUID
 
 from app.core.errors import InvalidOperationError, UpstreamError
+from app.core.i18n import _
 from app.models import NpmChange
 from app.services.audit import AuditService
 from app.services.npm_client import NPMError
@@ -53,7 +54,7 @@ class MaintenanceService:
         return {
             **asdict(read_state(host)),
             "vaultx_self": serves_vaultx(host, own_hosts(self.settings)),
-            "durations": [{"seconds": s, "label": label} for s, label in RETRY_AFTER.items()],
+            "durations": [{"seconds": s, "label": _(label)} for s, label in RETRY_AFTER.items()],
             "lan_networks": list(self.settings.lan_networks),
             "lan_possible": pattern is not None,
             "lan_skipped": skipped,
@@ -89,7 +90,7 @@ class MaintenanceService:
     async def preview(
         self, p: Principal, org_id: UUID, conn_id: UUID, npm_id: int, req: dict[str, Any]
     ) -> PreviewView:
-        _, plan = await self._plan(p, org_id, conn_id, npm_id, req)
+        _unused, plan = await self._plan(p, org_id, conn_id, npm_id, req)
         view = await self.manage.preview(
             p,
             org_id,

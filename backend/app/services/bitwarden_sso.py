@@ -40,6 +40,7 @@ from app import plugins
 from app.core.config import Settings
 from app.core.context import RequestMeta
 from app.core.errors import PermissionDeniedError
+from app.core.i18n import N_, _
 from app.core.security import hash_token, new_token
 from app.models import VaultAccount, VaultSsoCode
 from app.services.audit import AuditService
@@ -62,25 +63,26 @@ CODE_TTL = timedelta(minutes=10)
 _STATE_RE = re.compile(r"^[\x21-\x7e]{8,512}$")
 _CHALLENGE_RE = re.compile(r"^[A-Za-z0-9_-]{43,128}$")
 
-OFF = (
-    "Inloggen in de Bitwarden-apps via Authentik staat uit in VaultX. Een beheerder zet het aan bij "
-    "Instellingen > Plugins (Bitwarden-apps via Authentik). Inloggen met e-mail en master password "
-    "werkt altijd."
+OFF = N_(
+    "Logging in to the Bitwarden apps through Authentik is off in VaultX. An administrator turns "
+    "it on at Settings > Plugins (Bitwarden apps via Authentik). Logging in with email and master "
+    "password always works."
 )
-UNLINKED = (
-    "Dit Authentik-account hoort bij geen VaultX-account. Meld je één keer aan in de webinterface van "
-    "VaultX en koppel het bij je naam > Authentik-accounts, of log in met e-mail en master password."
+UNLINKED = N_(
+    "This Authentik account doesn't belong to any VaultX account. Sign in once in the VaultX web "
+    "interface and link it at your name > Authentik accounts, or log in with email and master "
+    "password."
 )
-NO_VAULT = (
-    "Je hebt nog geen kluis in VaultX. Activeer ze eerst in de webinterface (Mijn kluis) en log dan "
-    "opnieuw in."
+NO_VAULT = N_(
+    "You don't have a vault in VaultX yet. Activate it first in the web interface (My vault) and "
+    "then log in again."
 )
-DISABLED = "Je VaultX-account is gedeactiveerd."
+DISABLED = N_("Your VaultX account is deactivated.")
 # Wat de app toont als Authentik zelf weigerde of de terugkeer niet klopte (zie /auth/callback).
 CALLBACK_ERRORS = {
-    "idp_error": "Authentik weigerde de aanmelding",
-    "invalid_state": "De aanmelding bij Authentik kwam niet terug in dezelfde browser. Probeer opnieuw.",
-    "token_invalid": "Authentik gaf geen geldige aanmelding terug",
+    "idp_error": N_("Authentik refused the sign-in"),
+    "invalid_state": N_("The sign-in at Authentik didn't come back in the same browser. Try again."),
+    "token_invalid": N_("Authentik returned no valid sign-in"),
 }
 
 
@@ -173,9 +175,13 @@ async def fail(
     detail: str | None,
 ) -> str:
     """Authentik weigerde of de terugkeer klopte niet: de app krijgt een code met de foutmelding."""
-    message = CALLBACK_ERRORS.get(reason, CALLBACK_ERRORS["token_invalid"])
+    message = _(CALLBACK_ERRORS.get(reason, CALLBACK_ERRORS["token_invalid"]))
     if detail and reason != "invalid_state":
-        message = f"{message} ({detail[:120]}). Probeer opnieuw of log in met e-mail en master password."
+        message = _(
+            "{message} ({value}). Try again or log in with email and master password.",
+            message=message,
+            value=detail[:120],
+        )
     await AuditService(db).record(
         "vault.login",
         Actor.anonymous(meta),
@@ -197,7 +203,7 @@ async def finish(
 ) -> str:
     """Terug van Authentik met geldige claims: een code voor de app, of een code met de reden."""
     if not plugins.is_enabled(PLUGIN, settings):
-        return await issue(db, settings, pending, error=OFF)
+        return await issue(db, settings, pending, error=_(OFF))
     # Zoals de webinterface: twee gelijktijdige eerste aanmeldingen kunnen botsen op een unieke
     # sleutel (groepen, organisaties); dan één keer opnieuw.
     for attempt in range(2):
@@ -215,15 +221,15 @@ async def finish(
                 outcome="denied",
                 target_type="vault",
                 details={
-                    "reason": "Authentik-account niet gekoppeld",
+                    "reason": _("Authentik account not linked"),
                     "via": "authentik",
                     "client": pending["c"],
                 },
             )
-            return await issue(db, settings, pending, error=UNLINKED)
+            return await issue(db, settings, pending, error=_(UNLINKED))
         except PermissionDeniedError:
             # login_from_claims schreef de weigering al in de auditlog.
-            return await issue(db, settings, pending, error=DISABLED)
+            return await issue(db, settings, pending, error=_(DISABLED))
         except IntegrityError:
             await db.rollback()
             if attempt:
@@ -236,7 +242,7 @@ async def finish(
             outcome="denied",
             target_type="vault",
             target_id=user.id,
-            details={"reason": "nog geen kluis", "via": "authentik", "client": pending["c"]},
+            details={"reason": _("no vault yet"), "via": "authentik", "client": pending["c"]},
         )
-        return await issue(db, settings, pending, error=NO_VAULT)
+        return await issue(db, settings, pending, error=_(NO_VAULT))
     return await issue(db, settings, pending, user_id=user.id, idp_mfa=idp_mfa)

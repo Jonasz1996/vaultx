@@ -3,6 +3,7 @@
 
 import { textOf, type Note, type NoteDoc } from "./model";
 import type { NoteVersion } from "./store";
+import { t } from "../i18n";
 
 export interface VersionEntry {
   revision: number;
@@ -47,5 +48,5 @@ export function ordered(a: VersionEntry, b: VersionEntry): [VersionEntry, Versio
 
 /** "Titel was ..." als de titel tussen twee versies veranderde, anders "". */
 export function titleChange(older: VersionEntry, newer: VersionEntry): string {
-  return older.doc.title !== newer.doc.title ? ` De titel veranderde van "${older.doc.title}" naar "${newer.doc.title}".` : "";
+  return older.doc.title !== newer.doc.title ? t("notesUi.versions.theTitleChangedFromTitle", { title: older.doc.title, title2: newer.doc.title }) : "";
 }

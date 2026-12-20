@@ -7,7 +7,15 @@ from sqlalchemy import text
 from app.core.db import get_engine
 from app.services.npm_publish import PublishInput, plan_publish
 from tests.fake_npm import proxy_host
-from tests.test_app_publish import OUTPOST_URL, _cert, _codes, _preview, _publish, _setup, fast_probe  # noqa: F401
+from tests.test_app_publish import (  # noqa: F401
+    OUTPOST_URL,
+    _cert,
+    _codes,
+    _preview,
+    _publish,
+    _setup,
+    fast_probe,
+)
 
 
 def _le_certs(fake_npm) -> list[dict]:

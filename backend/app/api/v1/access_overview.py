@@ -12,7 +12,11 @@ from app.services.access_overview import AccessOverviewService, MyAppsService
 router = APIRouter(prefix="/organizations/{org_id}/access-overview", tags=["access"])
 
 
-@router.get("", response_model=AccessOverviewOut, summary="Wie kan in welke app, volgens Authentik en NPM")
+@router.get(
+    "",
+    response_model=AccessOverviewOut,
+    summary=("Who can get into which app, according to Authentik and NPM"),
+)
 async def access_overview(
     org_id: UUID, request: Request, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
 ) -> AccessOverviewOut:
@@ -30,7 +34,9 @@ my_router = APIRouter(prefix="/me/apps", tags=["access"])
 
 
 @my_router.get(
-    "", response_model=MyAppsOut, summary="Mijn apps: waar Authentik mij binnenlaat, en apps met eigen login"
+    "",
+    response_model=MyAppsOut,
+    summary=("My apps: where Authentik lets me in, and apps with their own login"),
 )
 async def my_apps(request: Request, p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> MyAppsOut:
     svc = MyAppsService(db, settings, getattr(request.app.state, "authentik_client_factory", None))

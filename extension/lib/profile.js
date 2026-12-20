@@ -225,11 +225,14 @@
     return failed;
   }
 
-  /** De hele boom toepassen op de hoofdmappen die de browser heeft. */
-  async function applyTree(api, tree, desired, ok) {
+  /**
+   * De hele boom toepassen op de hoofdmappen die de browser heeft. ``skip``: hoofdmappen die iets
+   * anders synct (de balk met de plugin links-bladwijzerbalk, bg/bar.js).
+   */
+  async function applyTree(api, tree, desired, ok, skip = []) {
     const roots = pickRoots(tree);
     const failed = [];
-    for (const kind of ROOTS) if (roots[kind]) await applyList(api, roots[kind].id, desired[kind] || [], ok, failed);
+    for (const kind of ROOTS) if (roots[kind] && !skip.includes(kind)) await applyList(api, roots[kind].id, desired[kind] || [], ok, failed);
     return failed;
   }
 
@@ -266,6 +269,7 @@
     rootKind,
     pickRoots,
     readTree,
+    keyed,
     mergeList,
     mergeTree,
     visible,

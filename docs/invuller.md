@@ -33,7 +33,11 @@ gebouwd met de webinterface naar `/extensies/`):
 3. **Uitgepakte extensie laden** en kies de map `vaultx-invuller`.
 4. Maak de extensie vast in de werkbalk (puzzelstukje → punaise).
 
-Bijwerken: de nieuwe zip uitpakken over dezelfde map en op ↻ klikken; je blijft aangemeld. De
+Bijwerken: de nieuwe zip uitpakken over dezelfde map en op ↻ klikken; je blijft aangemeld. Sinds
+0.9.17 heeft de uitgepakte extensie een vast ID (`cknibemnkmmjdcnbknddiffjahcfapea`, uit `key` in de
+manifest): laad je een nieuwe versie uit een andere map, dan vervangt Chrome de oude in plaats van er
+een tweede naast te zetten. Eén keer, bij de overstap naar 0.9.17, krijg je nog een nieuwe extensie:
+verwijder de oude en meld opnieuw aan. De
 extensie meldt zelf wanneer er een nieuwere is ([updatekanaal en melding](#bijwerken-updatekanaal-en-melding-097));
 uit de Chrome Web Store of Edge Add-ons werkt ze zichzelf bij ([invuller-store.md](invuller-store.md)).
 
@@ -316,8 +320,8 @@ Nieuw: `contextMenus` (het contextmenu). Firefox vraagt bij het bijwerken om die
 
 ### Bewust niet
 
-SSH-sleutels maken (118), e-mailaliassen via een externe dienst, wisselen tussen meerdere accounts
-en biometrie. Passkeys kwamen in 0.8.0.
+SSH-sleutels maken (118), e-mailaliassen via een externe dienst en wisselen tussen meerdere
+accounts. Passkeys kwamen in 0.8.0, passkeys aanmaken en ontgrendelen met je vingerafdruk in 0.9.16.
 
 ## Aanmelden met een passkey uit de kluis (0.8.0, plugin `passkeys`)
 
@@ -346,8 +350,8 @@ een beveiligingssleutel dat doet. De site ziet een gewone passkey-aanmelding.
   pagina enkel de handtekening. VaultX ziet niets nieuws; op **Mijn kluis > VaultX Invuller** telt
   een aanmelding met een passkey apart (id van het item en host, geen sleutel).
 
-Nieuwe passkeys aanmaken doet de Invuller (nog) niet: dat doen de Bitwarden-extensie en -apps, die
-ze in dezelfde kluis bewaren. In de webkluis zie je ze bij het item (**Passkeys**) en kan je er een
+Nieuwe passkeys aanmaken kan sinds 0.9.16 (zie [hieronder](#passkeys-aanmaken)); ook de
+Bitwarden-extensie en -apps bewaren ze in dezelfde kluis. In de webkluis zie je ze bij het item (**Passkeys**) en kan je er een
 verwijderen; bij delen met een gedeelde kluis en in de noodkit gaan ze mee.
 
 **Samen met de Bitwarden-extensie** in dezelfde browser: beide zien dezelfde passkeys (het is
@@ -532,6 +536,58 @@ aanmelden typ je de code weer.
 
 Geen nieuwe. Het keuzemenu, het VaultX-icoon en de vraag *Opslaan in VaultX?* staan in de top
 layer van de browser (zie [Veiligheidsregels](#veiligheidsregels)).
+
+## Wat 0.9.16 toevoegt
+
+### Generator volgt de regels van de site
+
+Een wachtwoord maken in een veld (sneltoets of contextmenu) houdt rekening met `maxlength`,
+`minlength`, `pattern` en `passwordrules` (zoals Safari: `required: upper; required: digit;
+allowed: lower, upper, digit; max-consecutive: 2`). Past een wachtwoordzin niet, dan wordt het een
+wachtwoord dat wel past. Een wachtwoordveld krijgt nooit een gebruikersnaam, ook als je die laatst
+in de generator koos.
+
+### Melding over een zwak, hergebruikt of gelekt wachtwoord
+
+Na het invullen toont de Invuller rechtsonder in de pagina een melding als het wachtwoord zwak is,
+ook bij een andere login hoort, of (plugin `wachtwoordgezondheid`) in een bekend datalek staat. Met
+**Wachtwoord wijzigen** opent de wijzigpagina van de site (`/.well-known/change-password`, die de
+meeste grote sites doorsturen naar de juiste pagina) in een tabblad ernaast. Eén keer per item per
+dag; na het aanmelden komt ze op de volgende pagina nog eens terug. In het popupvenster staat
+dezelfde waarschuwing bij het item. Uit te zetten: *Instellingen > Invullen* (`healthWarnings`).
+Welke items gelekt zijn, haalt de extensie bij elke sync op (`GET /api/vaultx/password-health/leaks`,
+enkel ids); de rest rekent ze zelf uit.
+
+### Waarschuwing bij een kluiswachtwoord op een andere site (phishing)
+
+Typ je zelf een wachtwoord dat in je kluis bij een **andere** site hoort, dan waarschuwt de Invuller
+meteen (*Let op: ander adres*), voor je verstuurt. **Wachtwoord wijzigen** opent de site van het
+item; **Dit is de juiste site** onthoudt de combinatie op deze browser. Het wachtwoord gaat nergens
+heen: de achtergrond vergelijkt het met de ontgrendelde kluis. Niet op het adres van VaultX zelf.
+Uit te zetten: *Instellingen > Invullen* (`phishWarnings`).
+
+### Passkeys aanmaken
+
+Vraagt een site een nieuwe passkey (`navigator.credentials.create`), dan opent het venster
+**Passkey bewaren**: bij een bestaande login (dezelfde gebruikersnaam eerst) of als nieuwe login. De
+sleutel (ES256) wordt in de achtergrond gemaakt en meteen in het item bewaard, zoals de
+Bitwarden-apps dat doen; de site krijgt een gewone registratie (attestation `none`). Heeft de kluis
+al een passkey die de site uitsluit (`excludeCredentials`), dan krijgt de site `InvalidStateError`.
+**Andere sleutel of dit apparaat** geeft de vraag terug aan de browser.
+
+### Ontgrendelen met je vingerafdruk, Windows Hello of Touch ID
+
+*Instellingen > Beveiliging > Ontgrendelen met vingerafdruk instellen* maakt een passkey op dit
+toestel met de uitbreiding PRF. Met de geheime uitvoer daarvan pakt de extensie je user key in en
+bewaart ze lokaal; VaultX ziet niets. Op het vergrendelde venster staat daarna **Vingerafdruk of
+Windows Hello**. Werkt ook na het opnieuw starten van de browser. Verander je je master password
+niet, maar wel de sleutel van je kluis (sleutelrotatie), dan staat het uit tot je het opnieuw
+instelt. Vraagt Chrome 122+ of Firefox 150+ (PRF in een extensie); met een IP-adres als
+VaultX-adres enkel Chromium.
+
+### Toestemmingen (0.9.16)
+
+Geen nieuwe.
 
 ## LDAP-apps: één login voor allemaal (ESSO)
 

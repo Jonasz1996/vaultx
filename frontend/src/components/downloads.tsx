@@ -3,7 +3,7 @@
 // Invuller heeft zijn eigen versie.json (extension/build.mjs). Zo kijk je na of wat je downloadde,
 // is wat deze VaultX aanbiedt.
 import { useQuery } from "@tanstack/react-query";
-import { useT } from "../i18n";
+import { t as tx, useT } from "../i18n";
 
 export interface ReleaseFile {
   sha256: string;
@@ -24,7 +24,7 @@ export function useRelease(dir: string, enabled = true) {
     queryFn: async () => {
       const r = await fetch(`${dir}/versie.json`, { cache: "no-cache" });
       const type = r.headers.get("content-type") ?? "";
-      if (!r.ok || !type.includes("json")) throw new Error("niet gebouwd");
+      if (!r.ok || !type.includes("json")) throw new Error(tx("ui.downloads.notBuilt"));
       return (await r.json()) as ReleaseInfo;
     },
     enabled,

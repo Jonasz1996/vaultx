@@ -15,14 +15,16 @@ def _service(request: Request, db: DbSession, settings: SettingsDep) -> Authenti
     )
 
 
-@router.get("", response_model=RecoveryStatus, summary="Kan Authentik een herstellink maken (herstelflow)?")
+@router.get(
+    "", response_model=RecoveryStatus, summary=("Can Authentik create a recovery link (recovery flow)?")
+)
 async def recovery_status(
     request: Request, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
 ) -> RecoveryStatus:
     return RecoveryStatus(**await _service(request, db, settings).status(p))
 
 
-@router.get("/users", response_model=list[RecoveryUser], summary="Gebruikers in Authentik zoeken")
+@router.get("/users", response_model=list[RecoveryUser], summary="Search users in Authentik")
 async def recovery_users(
     request: Request,
     p: CurrentPrincipal,
@@ -36,7 +38,7 @@ async def recovery_users(
 @router.post(
     "/users/{user_pk}",
     response_model=RecoveryLink,
-    summary="Eenmalige herstellink maken (enkel in dit antwoord, nergens bewaard)",
+    summary="Create a one-time recovery link (only in this answer, stored nowhere)",
 )
 async def recovery_link(
     request: Request,

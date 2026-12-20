@@ -25,6 +25,7 @@ from sqlalchemy.exc import IntegrityError
 from app.core.config import Settings
 from app.core.db import get_sessionmaker
 from app.core.errors import ConflictError, InvalidOperationError, NotFoundError, UpstreamError
+from app.core.i18n import _
 from app.models import AccessRequest, Application
 from app.repositories import MembershipRepository
 from app.services import job_runs
@@ -66,7 +67,7 @@ class AccessRequestService(MyAppsService):
         for row in await self._org_rows(org_id, directory):
             if row.application_id == app_id:
                 return row
-        raise NotFoundError("App niet gevonden")
+        raise NotFoundError(_("App not found"))
 
     async def _fresh(self, req_id: UUID) -> AccessRequest:
         req = await self.db.get(AccessRequest, req_id, populate_existing=True)
@@ -76,7 +77,7 @@ class AccessRequestService(MyAppsService):
     async def create(self, p: Principal, app_id: UUID, reason: str | None) -> AccessRequest:
         app = await self.db.get(Application, app_id)
         if app is None or app.organization_id not in p.org_roles:
-            raise NotFoundError("App niet gevonden")
+            raise NotFoundError(_("App not found"))
         req = AccessRequest(
             organization_id=app.organization_id,
             application_id=app.id,
@@ -90,7 +91,9 @@ class AccessRequestService(MyAppsService):
             await self.db.flush()
         except IntegrityError as exc:
             await self.db.rollback()
-            raise ConflictError("Je vroeg al toegang tot deze app; een beheerder bekijkt het.") from exc
+            raise ConflictError(
+                _("You already asked for access to this app; an administrator is looking at it.")
+            ) from exc
         await self.audit.record(
             "access_request.create",
             p.actor,
@@ -147,7 +150,7 @@ class AccessRequestService(MyAppsService):
     async def _get(self, org_id: UUID, req_id: UUID) -> AccessRequest:
         req = await self.db.get(AccessRequest, req_id)
         if req is None or req.organization_id != org_id:
-            raise NotFoundError("Aanvraag niet gevonden")
+            raise NotFoundError(_("Request not found"))
         return req
 
     async def decide(
@@ -163,7 +166,7 @@ class AccessRequestService(MyAppsService):
         await self._manage(p, org_id, "decide")
         req = await self._get(org_id, req_id)
         if req.status != "pending":
-            raise InvalidOperationError("Over deze aanvraag is al beslist.")
+            raise InvalidOperationError(_("This request has already been decided."))
         details: dict[str, Any] = {"application": req.application.name, "user": req.user.username}
         if not approve:
             req.status = "denied"
@@ -181,16 +184,21 @@ class AccessRequestService(MyAppsService):
         members = await MembershipRepository(self.db).for_user(req.user_id)
         if not req.user.is_active or all(m.organization_id != org_id for m in members):
             raise InvalidOperationError(
-                f"{req.user.username} is niet (meer) actief in deze organisatie: weiger de aanvraag."
+                _(
+                    "{username} is not (or no longer) active in this organization: decline the request.",
+                    username=req.user.username,
+                )
             )
         if days is not None and not 1 <= days <= MAX_DAYS:
-            raise InvalidOperationError(f"Kies een einddatum tussen 1 en {MAX_DAYS} dagen.")
+            raise InvalidOperationError(
+                _("Choose an end date between 1 and {MAX_DAYS} days.", MAX_DAYS=MAX_DAYS)
+            )
         user, app_id = req.user, req.application_id
         # Webcheck 13/12: ook een gekoppeld Authentik-account (eigen identiteit eerst).
         subjects = await subjects_of(self.db, user, self.settings.oidc_issuer)
         await self.db.commit()  # geen open transactie tijdens het netwerkverkeer
         if not self.settings.authentik_api_enabled:
-            raise InvalidOperationError("De Authentik-API is niet ingesteld (Integraties > Authentik-API).")
+            raise InvalidOperationError(_("The Authentik API is not set up (Integrations > Authentik API)."))
         directory, error = await self._directory()
         if directory is None:
             raise UpstreamError(f"Authentik: {error}")
@@ -200,16 +208,26 @@ class AccessRequestService(MyAppsService):
         )
         if ak_user is None:
             raise InvalidOperationError(
-                f"{user.username} logde nooit in via Authentik: VaultX kent geen Authentik-account "
-                "voor deze gebruiker."
+                _(
+                    (
+                        "{username} never logged in through Authentik: VaultX knows no Authentik account "
+                        "for this user."
+                    ),
+                    username=user.username,
+                )
             )
         options = app_groups(directory, await self._row(org_id, app_id, directory))
         chosen = next((o for o in options if o.name == group), None)
         if chosen is None:
-            names = ", ".join(o.name for o in options) or "geen"
+            names = ", ".join(o.name for o in options) or _("none")
             raise InvalidOperationError(
-                f"Kies een groep die aan de app gebonden is ({names}). Heeft de app geen groepsbinding, "
-                "bind dan eerst een groep in Authentik of via Teams naar Authentik."
+                _(
+                    (
+                        "Choose a group that is bound to the app ({names}). If the app has no group "
+                        "binding, first bind a group in Authentik or through Teams to Authentik."
+                    ),
+                    names=names,
+                )
             )
         g = directory.groups.get(chosen.pk) or {}
         direct = {str(u.get("username")) for u in g.get("users_obj") or [] if isinstance(u, dict)}
@@ -229,7 +247,11 @@ class AccessRequestService(MyAppsService):
         req.was_member = was_member
         req.expires_at = now + timedelta(days=days) if days else None
         req.decided_by, req.decided_at = p.actor.label, now
-        req.message = f"{username} zat al in {chosen.name}." if was_member else None
+        req.message = (
+            _("{username} was already in {name}.", username=username, name=chosen.name)
+            if was_member
+            else None
+        )
         await self.audit.record(
             "access_request.approve",
             p.actor,
@@ -250,7 +272,7 @@ class AccessRequestService(MyAppsService):
         await self._manage(p, org_id, "revoke")
         req = await self._get(org_id, req_id)
         if req.status != "approved":
-            raise InvalidOperationError("Deze toegang loopt niet (meer).")
+            raise InvalidOperationError(_("This access is not (or no longer) active."))
         await self.db.commit()
         await end_access(self.db, req_id, self._client, "revoked", p.actor)
         return await self._fresh(req_id)
@@ -283,7 +305,7 @@ async def end_access(db, req_id: UUID, client_factory, status: str, actor: Actor
     req = await db.get(AccessRequest, req_id)
     if error:
         req.status = "approved"  # opnieuw proberen bij de volgende ronde
-        req.message = f"Uit de groep halen lukte niet: {error}"
+        req.message = _("Removing from the group failed: {error}", error=error)
     else:
         req.status = status
         req.ended_at = datetime.now(UTC)
@@ -338,7 +360,7 @@ async def expire_due(settings: Settings, client_factory=None) -> int:  # type: i
                 if await end_access(db, req_id, factory, "expired", Actor.system("access-expiry")):
                     done += 1
             except Exception:
-                log.exception("Tijdelijke toegang %s afsluiten mislukt", req_id)
+                log.exception("Ending temporary access %s failed", req_id)
                 await db.rollback()
     return done
 
@@ -353,7 +375,7 @@ async def _run(settings: Settings, client_factory=None) -> None:  # type: ignore
                 async with job_runs.track("tijdelijke-toegang"):
                     await expire_due(settings, client_factory)
         except Exception:
-            log.exception("Tijdelijke toegang: ronde mislukt")
+            log.exception("Temporary access: round failed")
         await asyncio.sleep(CHECK_SECONDS)
 
 

@@ -40,9 +40,7 @@ class DeviceUnlockStatus(BaseModel):
 class DeviceUnlockRegister(BaseModel):
     device_identifier: str = Field(min_length=8, max_length=64)
     name: str = Field(min_length=1, max_length=128)
-    blob: str = Field(
-        min_length=20, max_length=1000, description="User key versleuteld met de apparaatsleutel"
-    )
+    blob: str = Field(min_length=20, max_length=1000, description="User key encrypted with the device key")
 
 
 class DeviceUnlockRegistered(BaseModel):
@@ -65,7 +63,7 @@ class DeviceUnlockSettings(BaseModel):
     enabled: bool
 
 
-@router.get("", response_model=DeviceUnlockStatus, summary="Apparaten die met Authentik ontgrendelen")
+@router.get("", response_model=DeviceUnlockStatus, summary="Devices that unlock with Authentik")
 async def device_unlock_status(
     p: CurrentPrincipal, db: DbSession, settings: SettingsDep
 ) -> DeviceUnlockStatus:
@@ -88,7 +86,7 @@ async def device_unlock_status(
     "",
     response_model=DeviceUnlockRegistered,
     status_code=status.HTTP_201_CREATED,
-    summary="Apparaat registreren (na ontgrendelen met het master password)",
+    summary="Register a device (after unlocking with the master password)",
 )
 async def device_unlock_register(
     data: DeviceUnlockRegister, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
@@ -97,7 +95,7 @@ async def device_unlock_register(
     return DeviceUnlockRegistered(id=str(row.id))
 
 
-@router.put("/settings", response_model=DeviceUnlockSettings, summary="Ontgrendelen met Authentik aan of uit")
+@router.put("/settings", response_model=DeviceUnlockSettings, summary="Unlock with Authentik on or off")
 async def device_unlock_settings(
     data: DeviceUnlockSettings, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
 ) -> DeviceUnlockSettings:
@@ -105,7 +103,7 @@ async def device_unlock_settings(
     return DeviceUnlockSettings(enabled=account.device_unlock_enabled)
 
 
-@router.get("/{unlock_id}", response_model=DeviceUnlockOne, summary="Is dit apparaat nog geldig?")
+@router.get("/{unlock_id}", response_model=DeviceUnlockOne, summary="Is this device still valid?")
 async def device_unlock_one(
     unlock_id: UUID, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
 ) -> DeviceUnlockOne:
@@ -117,7 +115,7 @@ async def device_unlock_one(
     )
 
 
-@router.post("/{unlock_id}/open", response_model=DeviceUnlockBlob, summary="Versleutelde user key ophalen")
+@router.post("/{unlock_id}/open", response_model=DeviceUnlockBlob, summary="Fetch the encrypted user key")
 async def device_unlock_open(
     unlock_id: UUID, p: CurrentPrincipal, db: DbSession, settings: SettingsDep, response: Response
 ) -> DeviceUnlockBlob:
@@ -125,7 +123,7 @@ async def device_unlock_open(
     return DeviceUnlockBlob(blob=await DeviceUnlockService(db, settings).open(p, unlock_id))
 
 
-@router.delete("/{unlock_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Apparaat intrekken")
+@router.delete("/{unlock_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Revoke a device")
 async def device_unlock_revoke(
     unlock_id: UUID, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
 ) -> Response:

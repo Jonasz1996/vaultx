@@ -26,7 +26,7 @@ router = APIRouter(prefix="/me/notes/publications", tags=["notes"])
 public_router = APIRouter(prefix="/gepubliceerd", tags=["notes"])
 
 
-@router.get("", response_model=list[PublicationOut], summary="Mijn gepubliceerde notities")
+@router.get("", response_model=list[PublicationOut], summary="My published notes")
 async def list_publications(p: CurrentPrincipal, db: DbSession) -> list[PublicationOut]:
     return await NotePublisher(db).list(p)
 
@@ -35,7 +35,7 @@ async def list_publications(p: CurrentPrincipal, db: DbSession) -> list[Publicat
     "",
     response_model=PublicationCreated,
     status_code=status.HTTP_201_CREATED,
-    summary="Een notitie publiceren (de link zie je enkel nu)",
+    summary="Publish a note (you only see the link now)",
 )
 async def publish(
     body: PublishCreate, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
@@ -44,7 +44,7 @@ async def publish(
     return PublicationCreated(publication=pub, url=url)
 
 
-@router.put("/{publication_id}", response_model=PublicationOut, summary="Bijwerken (zelfde link)")
+@router.put("/{publication_id}", response_model=PublicationOut, summary="Update (same link)")
 async def update_publication(
     publication_id: UUID, body: PublishIn, p: CurrentPrincipal, db: DbSession
 ) -> PublicationOut:
@@ -54,7 +54,7 @@ async def update_publication(
 @router.post(
     "/{publication_id}/link",
     response_model=PublicationCreated,
-    summary="Nieuwe link (de oude werkt niet meer)",
+    summary="New link (the old one stops working)",
 )
 async def new_link(
     publication_id: UUID, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
@@ -63,14 +63,14 @@ async def new_link(
     return PublicationCreated(publication=pub, url=url)
 
 
-@router.delete("/{publication_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Niet meer publiceren")
+@router.delete("/{publication_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Unpublish")
 async def unpublish(publication_id: UUID, p: CurrentPrincipal, db: DbSession) -> Response:
     await NotePublisher(db).unpublish(p, publication_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @public_router.post(
-    "", response_model=PublishedNote, summary="Gepubliceerde notitie openen (zonder login, token in de body)"
+    "", response_model=PublishedNote, summary="Open a published note (without login, token in the body)"
 )
 async def open_published(body: PublishedOpenIn, response: Response, db: DbSession) -> PublishedNote:
     response.headers.update(NOINDEX)

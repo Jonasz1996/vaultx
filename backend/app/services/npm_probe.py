@@ -19,6 +19,7 @@ from typing import Any
 
 import httpx
 
+from app.core.i18n import _
 from app.services.npm_protect import Action
 
 OUTPOST_START = "/outpost.goauthentik.io/start"
@@ -61,13 +62,17 @@ class ProbeResult:
 
     def summary(self) -> str:
         if self.error:
-            return f"niet bereikbaar ({self.error})"
+            return _("not reachable ({error})", error=self.error)
         if self.maintenance_page:
-            return f"{self.status}, onderhoudspagina (Retry-After {self.retry_after})"
+            return _(
+                "{status}, maintenance page (Retry-After {retry_after})",
+                status=self.status,
+                retry_after=self.retry_after,
+            )
         if self.authentik_redirect:
-            return f"{self.status}, doorverwezen naar Authentik"
+            return _("{status}, redirected to Authentik", status=self.status)
         if self.status in REDIRECTS:
-            return f"{self.status} naar {self.location}"
+            return _("{status} to {location}", status=self.status, location=self.location)
         return str(self.status)
 
     def as_dict(self) -> dict[str, Any]:
@@ -116,27 +121,37 @@ def judge(
     niet op een ontbrekende provider.
     """
     if after.error:
-        return f"De host is na de wijziging niet meer bereikbaar: {after.error}."
+        return _("The host is no longer reachable after the change: {error}.", error=after.error)
     if action == "protect":
         if after.authentik_redirect:
             return None
         if after.server_error and provider_by_vaultx:
-            return (
-                f"De host geeft {after.status} in plaats van door te verwijzen naar Authentik. "
-                "Waarschijnlijk bereikt nginx in NPM de outpost niet (controleer de outpost-URL), of laadde "
-                "de outpost de nieuwe provider niet op tijd."
+            return _(
+                (
+                    "The host returns {status} instead of redirecting to Authentik. Probably nginx in "
+                    "NPM doesn't reach the outpost (check the outpost URL), or the outpost didn't load "
+                    "the new provider in time."
+                ),
+                status=after.status,
             )
         if after.server_error:
-            return (
-                f"De host geeft {after.status} in plaats van door te verwijzen naar Authentik. "
-                "Waarschijnlijk bereikt nginx in NPM de outpost niet (controleer de outpost-URL), of kent "
-                "de outpost dit domein niet (maak in Authentik een Proxy Provider in forward-auth-modus)."
+            return _(
+                (
+                    "The host returns {status} instead of redirecting to Authentik. Probably nginx in "
+                    "NPM doesn't reach the outpost (check the outpost URL), or the outpost doesn't "
+                    "know this domain (create a Proxy Provider in forward-auth mode in Authentik)."
+                ),
+                status=after.status,
             )
-        return (
-            f"Verwacht: doorverwijzing naar Authentik voor een bezoeker zonder sessie. "
-            f"Gekregen: {after.summary()}."
+        return _(
+            "Expected: redirect to Authentik for a visitor without a session. Got: {value}.",
+            value=after.summary(),
         )
     if after.server_error and not (before and before.server_error):
         earlier = before.summary() if before else "?"
-        return f"De host geeft {after.status} na het weghalen van de bescherming (ervoor: {earlier})."
+        return _(
+            "The host returns {status} after removing the protection (before: {earlier}).",
+            status=after.status,
+            earlier=earlier,
+        )
     return None

@@ -13,7 +13,7 @@ router = APIRouter(prefix="/authentik-inactive", tags=["authentik"])
 @router.get(
     "",
     response_model=AuthentikInactiveOut,
-    summary="Actieve Authentik-gebruikers zonder aanmelding in 90 dagen (of nooit)",
+    summary="Active Authentik users without a sign-in in 90 days (or never)",
 )
 async def authentik_inactive(
     request: Request, p: CurrentPrincipal, db: DbSession, settings: SettingsDep

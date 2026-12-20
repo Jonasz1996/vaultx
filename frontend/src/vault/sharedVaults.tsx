@@ -22,7 +22,7 @@ import {
   wrapForPublicKey,
   type UserKey,
 } from "./crypto";
-import { labels, t, useT } from "../i18n";
+import { labels, t, t as tx, useT } from "../i18n";
 
 interface Member {
   user_id: string;
@@ -336,7 +336,7 @@ function OrgPanel({
   const title = (
     <h3 className="row wrap">
       {org.name}
-      <Badge tone={org.can_manage ? "info" : "neutral"}>{org.can_manage ? "beheerder" : "lid"}</Badge>
+      <Badge tone={org.can_manage ? "info" : "neutral"}>{org.can_manage ? tx("ui.sharedVaults.administrator") : "lid"}</Badge>
     </h3>
   );
 
@@ -379,7 +379,7 @@ function OrgPanel({
 
   const nameOf = (c: Collection) => names.data?.[c.id] ?? "…";
   const teamName = (id: string) => org.teams.find((t) => t.id === id)?.name ?? "(team)";
-  const memberName = (id: string) => org.members.find((m) => m.user_id === id)?.name ?? "(persoon)";
+  const memberName = (id: string) => org.members.find((m) => m.user_id === id)?.name ?? tx("ui.sharedVaults.person");
   const waiting = org.members.filter((m) => !m.confirmed);
 
   return (

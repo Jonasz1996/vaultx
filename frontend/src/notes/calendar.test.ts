@@ -1,6 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { addMonths, dayKey, dayLabel, dayName, daysWithNote, monthGrid, moveDay } from "./calendar";
 import { OBSIDIAN_DEFAULTS, VAULTX_DEFAULTS } from "./daily";
+import { setLocale } from "../i18n";
+
+// These tests check the Dutch texts.
+beforeAll(() => setLocale("nl"));
+afterAll(() => setLocale("en"));
 
 const day = new Date(2026, 11, 9); // woensdag 9 december 2026
 

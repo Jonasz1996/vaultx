@@ -52,7 +52,8 @@ handleidingen verder op deze pagina staan niet op de site). Engels in `pagina.md
 |-------------|----------|
 | [authentik.md](authentik.md) | Authentik koppelen (OIDC) en de kluis openen met Authentik |
 | [integraties.md](integraties.md) | Authentik-API, ntfy en HIBP instellen in VaultX zelf (zonder env-bestand) |
-| [over-updates.md](over-updates.md) | Beheer > Over & updates: versie, releases, ClusterForge-stappen, zelfupdate met back-up, healthcheck en rollback |
+| [over-updates.md](over-updates.md) | Beheer > Over & updates: versie, releases, ClusterForge-stappen, zelfupdate met live uitvoer, back-up, healthcheck en rollback, VaultX steunen |
+| [crashrapporten.md](crashrapporten.md) | Crashrapporten (plugin `crashrapporten`): fouten van server en webinterface verzamelen, exporteren en melden op GitHub |
 | [i18n.md](i18n.md) | Talen: vertaalbestanden, taal per gebruiker, standaardtaal per installatie, een taal toevoegen |
 | [releasing.md](releasing.md) | Een release publiceren: versie, release-notes, GHCR-images, installatiescripts, documentatiesite |
 | [ntfy.md](ntfy.md) | Meldingen naar je gsm via ntfy: wat VaultX meldt en wat ClusterForge, probleem-ID, prioriteitentabel, Opgelost |

@@ -113,3 +113,24 @@ async def test_leaks_need_the_plugin_and_hibp(admin, monkeypatch):
     assert (await _put(admin, {"wachtwoordgezondheid": False})).status_code == 200
     assert (await admin.get("/api/v1/password-health/leaks")).status_code == 404
     assert (await _report(admin, [nas])).status_code == 404
+
+
+async def test_invuller_reads_leaked_items_with_its_token(admin, make_client):
+    """De Invuller leest met het kluis-token welke items gelekt zijn (enkel ids), om te waarschuwen."""
+    account, h = await _vault(admin)
+    nas = await _cipher(admin, account, h, name="NAS")
+    ext = await make_client()
+    r = await ext.get("/api/vaultx/password-health/leaks", headers=h)
+    assert r.status_code == 200, r.text
+    assert r.json() == {"enabled": True, "checked_at": None, "items": []}
+
+    assert (await _report(admin, [nas])).status_code == 200
+    out = (await ext.get("/api/vaultx/password-health/leaks", headers=h)).json()
+    assert out["items"] == [nas] and out["checked_at"]
+
+    # Zonder token: niets.
+    assert (await ext.get("/api/vaultx/password-health/leaks")).status_code == 401
+    # Plugin uit: weg.
+    await _put(admin, {"wachtwoordgezondheid": False})
+    assert (await ext.get("/api/vaultx/password-health/leaks", headers=h)).status_code == 404
+    await _put(admin, {"wachtwoordgezondheid": True})

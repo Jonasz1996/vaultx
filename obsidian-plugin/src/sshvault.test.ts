@@ -3,7 +3,7 @@
 import { generateKeyPairSync } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { encodeOpenSsh, publicBlobOf } from "../../frontend/src/vault/sshkeys";
-import { MAX_ATTEMPTS, NO_TERMINAL, Passphrases, RESTART } from "./sshvault";
+import { MAX_ATTEMPTS, Passphrases, noTerminal, restart } from "./sshvault";
 
 const jwk = generateKeyPairSync("ed25519").privateKey.export({ format: "jwk" }) as JsonWebKey;
 const { type, blob } = publicBlobOf(jwk);
@@ -45,7 +45,7 @@ describe("Passphrases", () => {
       ["Server", 2],
     ]);
     // Bij het volgende ophalen niet opnieuw vragen, ook niet als er niet meer gevraagd mag worden.
-    p.stopAsking(RESTART);
+    p.stopAsking(restart());
     expect((await p.open(LOCKED, "Server")).publicBlob).toEqual(k.publicBlob);
     expect(a.calls).toHaveLength(2);
   });
@@ -63,11 +63,11 @@ describe("Passphrases", () => {
   });
 
   it("zonder terminal of na het starten: niet vragen, met een reden die zegt wat te doen", async () => {
-    await expect(new Passphrases().open(LOCKED, "A")).rejects.toThrow(NO_TERMINAL);
+    await expect(new Passphrases().open(LOCKED, "A")).rejects.toThrow(noTerminal());
     const a = asker(["geheim"]);
     const p = new Passphrases(a.ask);
-    p.stopAsking(RESTART);
-    await expect(p.open(LOCKED, "A")).rejects.toThrow(RESTART);
+    p.stopAsking(restart());
+    await expect(p.open(LOCKED, "A")).rejects.toThrow(restart());
     expect(a.calls).toEqual([]);
   });
 
@@ -82,7 +82,7 @@ describe("Passphrases", () => {
     await p.open(LOCKED, "A");
     expect(a.calls).toHaveLength(2);
     p.clear();
-    p.stopAsking(NO_TERMINAL);
-    await expect(p.open(LOCKED, "A")).rejects.toThrow(NO_TERMINAL);
+    p.stopAsking(noTerminal());
+    await expect(p.open(LOCKED, "A")).rejects.toThrow(noTerminal());
   });
 });

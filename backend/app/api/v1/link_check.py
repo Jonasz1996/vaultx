@@ -18,11 +18,11 @@ def _svc(request: Request, db: DbSession) -> LinkChecker:
     return LinkChecker(db, getattr(request.app.state, "link_prober", None))  # tests: nep-prober
 
 
-@router.get("", response_model=LinkCheckSummary, summary="Hoeveel van mijn links kapot zijn")
+@router.get("", response_model=LinkCheckSummary, summary="How many of my links are broken")
 async def summary(request: Request, p: CurrentPrincipal, db: DbSession) -> LinkCheckSummary:
     return LinkCheckSummary(**await _svc(request, db).summary(p))
 
 
-@router.post("/{link_id}", response_model=LinkOut, summary="Een link nu opnieuw nakijken (antwoordt ze nog?)")
+@router.post("/{link_id}", response_model=LinkOut, summary="Check a link again now (does it still answer?)")
 async def check_now(link_id: UUID, request: Request, p: CurrentPrincipal, db: DbSession) -> LinkOut:
     return (await _links_out(db, [await _svc(request, db).check_now(p, link_id)]))[0]

@@ -63,9 +63,9 @@
   }
 
   async function openOrgKey(encKey, privateKey) {
-    if (!String(encKey || "").startsWith("4.")) throw new Error("Onbekend sleuteltype");
+    if (!String(encKey || "").startsWith("4.")) throw new Error(t("Onbekend sleuteltype"));
     const raw = new Uint8Array(await subtle().decrypt(RSA_OAEP, privateKey, bw().fromB64(encKey.slice(2))));
-    if (raw.length !== 64) throw new Error("Onverwachte organisatiesleutel");
+    if (raw.length !== 64) throw new Error(t("Onverwachte organisatiesleutel"));
     return raw;
   }
 

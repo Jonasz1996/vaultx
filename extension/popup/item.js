@@ -36,6 +36,7 @@
     country: nl("Land"),
   };
   const LINKED = { 100: nl("Gebruikersnaam"), 101: nl("Wachtwoord") };
+  const HEALTH_LABELS = { gelekt: nl("gelekt"), zwak: nl("zwak"), hergebruikt: nl("hergebruikt") };
   VXP.MATCH_NAMES = MATCH_NAMES;
   VXP.IDENTITY_LABELS = IDENTITY_LABELS;
 
@@ -184,6 +185,18 @@
     if (deleted) sections.push(h("p", { class: "warn small" }, t("In de prullenbak sinds {date}.", { date: fmtDate(item.deletedDate) })));
     else if (item.archivedDate) sections.push(h("p", { class: "muted small" }, t("Gearchiveerd sinds {date}: VaultX vult het niet in.", { date: fmtDate(item.archivedDate) })));
     if (hidden) sections.push(h("p", { class: "muted small" }, t("Je mag het wachtwoord van dit item niet zien (gedeelde kluis), wel invullen.")));
+    // Wachtwoordgezondheid (bg/gezondheid.js): gelekt, zwak of hergebruikt, met Wachtwoord wijzigen.
+    if (item.type === 1 && !deleted && !hidden) {
+      const health = await call("vx-item-health", { id: item.id }).catch(() => null);
+      if (health?.problems?.length) {
+        const words = health.problems.map((p) => t(HEALTH_LABELS[p] || p)).join(", ");
+        sections.push(h("div", { class: "warn small health" },
+          h("p", {}, t("Wachtwoord: {problems}.", { problems: words })),
+          health.changeUrl
+            ? h("button", { type: "button", class: "small-btn", onclick: () => VXP.ext.tabs.create({ url: health.changeUrl }) }, icon("external", 14), " ", t("Wachtwoord wijzigen"))
+            : null));
+      }
+    }
 
     if (item.type === 1) {
       const l = item.login;

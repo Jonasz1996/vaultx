@@ -18,7 +18,14 @@
 //   - De private key verlaat de achtergrond nooit; het venster ziet enkel namen.
 
 /* global VXPasskey, VXVault, VXBw, t, ext, local, settings, handlers, POPUP_ONLY, lockHooks, withKey, vaultData,
-   orgKeysFor, vaultRev, findRaw, checkReprompt, storeCipher, api, reportFill, touch, userKey, unlockWithAuthentik */
+   orgKeysFor, vaultRev, findRaw, checkReprompt, storeCipher, api, reportFill, touch, userKey, unlockWithAuthentik,
+   items, candidatesFor */
+//
+// Aanmaken (grote update 18/12, punt 1): navigator.credentials.create. Het venster vraagt waar de
+// nieuwe passkey komt: bij een bestaande login voor deze site (dezelfde gebruikersnaam staat
+// bovenaan) of in een nieuwe login. Pas na *Bewaren* maakt de achtergrond het sleutelpaar, bewaart
+// het in de kluis en krijgt de site haar antwoord. Lukt bewaren niet, dan krijgt de site
+// "niet toegestaan" en staat er niets half in de kluis.
 
 const PASSKEY_WAIT_MIN_MS = 30_000;
 const PASSKEY_WAIT_MAX_MS = 180_000;
@@ -137,10 +144,100 @@ function passkeyAbort(msg, sender) {
   return { ok: true };
 }
 
+/** De pagina wil een nieuwe passkey (content script passkey/bridge.js). */
+async function passkeyCreate(msg, sender) {
+  const fallback = { fallback: true };
+  try {
+    if (!sender.tab || sender.frameId !== 0 || typeof msg.id !== "string" || !PASSKEY_ID.test(msg.id)) return fallback;
+    if (!VXPasskey.secureOrigin(sender.url) || !(await passkeysEnabled())) return fallback;
+    const url = new URL(sender.url);
+    const req = VXPasskey.cleanCreateRequest(msg.request, url.hostname);
+    if (!req) return fallback;
+    if ((passkeyCooldown.get(`${sender.tab.id}|${url.origin}`) || 0) > Date.now()) return fallback;
+    for (const r of passkeyRequests.values()) if (r.tabId === sender.tab.id) return { error: "NotAllowedError" };
+    // Vergrendeld (en Authentik opent niet): de browser doet het zelf, zoals bij aanmelden.
+    if (!(await userKey()) && !(await unlockWithAuthentik().catch(() => false))) return fallback;
+    // De site kent al een passkey uit deze kluis: niet nog eens (InvalidStateError, zoals de browser).
+    if (VXPasskey.excluded((await passkeyIndex()).map((p) => p.cred), req.rpId, req.exclude)) return { error: "InvalidStateError" };
+    const all = (await items()) || [];
+    const vault = await vaultData();
+    const { candidates } = await candidatesFor(all, sender.url, "password");
+    const user = String(req.user.name || "").toLowerCase();
+    const targets = candidates
+      .filter((i) => {
+        const raw = findRaw(vault, i.id);
+        return raw && raw.edit !== false && raw.viewPassword !== false;
+      })
+      .sort((a, b) => Number(String(b.username || "").toLowerCase() === user) - Number(String(a.username || "").toLowerCase() === user) || String(a.name).localeCompare(String(b.name)))
+      .slice(0, 20)
+      .map((i) => {
+        const raw = findRaw(vault, i.id);
+        const has = Array.isArray(raw.login?.fido2Credentials) && raw.login.fido2Credentials.length > 0;
+        return { itemId: i.id, name: i.name || "", username: i.username || "", reprompt: raw.reprompt === 1, hasPasskey: has };
+      });
+    return await askPasskey({ mode: "create", pageId: msg.id, tabId: sender.tab.id, tabWindowId: sender.tab.windowId, origin: url.origin, host: url.host, req, matches: [], targets, sender });
+  } catch {
+    return fallback;
+  }
+}
+
+/** De nieuwe passkey maken en bewaren: bij item itemId, of in een nieuwe login (itemId null). */
+async function savePasskey(r, itemId) {
+  const { cred, credential } = await VXPasskey.createPasskey({ req: r.req, origin: r.origin, userVerified: true });
+  try {
+    await withKey(async (key) => {
+      const vault = await vaultData();
+      const keys = await orgKeysFor(vault, key);
+      let res;
+      if (itemId) {
+        const raw = findRaw(vault, itemId);
+        if (!raw || raw.edit === false) throw new Error(t("Je mag dit item niet bewerken"));
+        const view = await VXVault.decryptCipher(raw, key, keys);
+        // Eén passkey per site in een item (zoals Bitwarden): een oude voor dezelfde site maakt plaats.
+        const existing = (await VXVault.decryptPasskeys(raw, key, keys, true)).filter((c) => String(c.rpId).toLowerCase() !== r.req.rpId);
+        view.login.fido2 = [...existing, cred];
+        res = await api("PUT", `/api/ciphers/${raw.id}`, await VXVault.encryptCipher(view, raw, key, keys));
+        for (const c of existing) c.keyValue = "";
+      } else {
+        const view = {
+          type: 1,
+          name: r.req.rpName || r.req.rpId,
+          notes: "",
+          favorite: false,
+          reprompt: false,
+          folderId: null,
+          organizationId: null,
+          fields: [],
+          passwordHistory: [],
+          login: { username: r.req.user.name || "", password: "", totp: "", uris: [{ uri: r.origin, match: null }], fido2: [cred] },
+        };
+        res = await api("POST", "/api/ciphers", await VXVault.encryptCipher(view, null, key, keys));
+      }
+      await storeCipher(res);
+      passkeyCache = null;
+      reportFill({ id: res.id }, r.sender, "passkey").catch(() => undefined);
+    });
+  } finally {
+    cred.keyValue = "";
+  }
+  return credential;
+}
+
 /** Het venster vraagt wat het moet tonen (en houdt zo de achtergrond wakker). */
 function passkeyRequest({ ref }) {
   const r = passkeyRequests.get(ref);
   if (!r) return { gone: true };
+  if (r.mode === "create") {
+    return {
+      mode: "create",
+      host: r.host,
+      rpId: r.req.rpId,
+      rpName: r.req.rpName,
+      userName: r.req.user.name || r.req.user.displayName || "",
+      expires: r.expires,
+      targets: r.targets.map((x, n) => ({ n, name: x.name || t("(zonder naam)"), username: x.username, reprompt: x.reprompt, hasPasskey: x.hasPasskey })),
+    };
+  }
   return {
     host: r.host,
     rpId: r.req.rpId,
@@ -202,6 +299,16 @@ async function passkeyAnswer({ ref, action, n, password }) {
     finishPasskey(r, { fallback: true });
     return { ok: true };
   }
+  if (r.mode === "create") {
+    if (action !== "save") throw new Error(t("Kies waar de passkey komt"));
+    const target = n === "new" || n == null ? null : r.targets[Number(n)];
+    if (n !== "new" && n != null && !target) throw new Error(t("Kies waar de passkey komt"));
+    if (target && target.reprompt && !(await checkReprompt(findRaw(await vaultData(), target.itemId), password))) return { needPassword: true };
+    const credential = await savePasskey(r, target ? target.itemId : null);
+    finishPasskey(r, { credential });
+    touch().catch(() => undefined);
+    return { ok: true };
+  }
   const m = r.matches[Number(n)];
   if (action !== "use" || !m) throw new Error(t("Kies een passkey"));
   const vault = await vaultData();
@@ -216,6 +323,7 @@ async function passkeyAnswer({ ref, action, n, password }) {
 Object.assign(handlers, {
   // content script (passkey/bridge.js)
   "vx-passkey-get": passkeyGet,
+  "vx-passkey-create": passkeyCreate,
   "vx-passkey-abort": passkeyAbort,
   // venster passkey.html
   "vx-passkey-request": (m) => passkeyRequest(m),

@@ -19,7 +19,7 @@ import { emptyItem, encryptCipher, type RawCipher } from "../vault/items";
 import { useWebVault } from "../vault/webSession";
 import { AccessPicker } from "./npmProtection";
 import { Badge, Card, ErrorBox, Loading, Modal } from "./ui";
-import { useT } from "../i18n";
+import { t as tx, useT } from "../i18n";
 
 function Checks({ plan }: { plan: LdapPlan }) {
   const t = useT();
@@ -437,9 +437,9 @@ function AddressForm({
 }
 
 const MFA_MODE: Record<LdapMfa["mode"], [string, "good" | "warn" | "bad"]> = {
-  required: ["verplicht", "good"],
-  optional: ["optioneel", "warn"],
-  none: ["geen", "bad"],
+  required: ["authentikUi.ldapOutpost.mfaRequired", "good"],
+  optional: ["authentikUi.ldapOutpost.mfaOptional", "warn"],
+  none: ["authentikUi.ldapOutpost.mfaNone", "bad"],
 };
 
 // MFA op de LDAP-outpost: code achter het wachtwoord (wachtwoord;123456) of een Duo-push.
@@ -459,8 +459,9 @@ function MfaBox({ base, onDone }: { base: string; onDone: () => void }) {
   if (mfa.isLoading) return <Loading />;
   if (!mfa.data) return <ErrorBox error={mfa.error} />;
   const m = mfa.data;
-  const [label, tone] = MFA_MODE[m.mode];
-  const ways = [m.code && t("ssoMigration.mfaBox.codeAfterThePassword"), m.push && t("ssoMigration.mfaBox.duoPush")].filter(Boolean).join(" of ");
+  const [labelKey, tone] = MFA_MODE[m.mode];
+  const label = t(labelKey);
+  const ways = [m.code && t("ssoMigration.mfaBox.codeAfterThePassword"), m.push && t("ssoMigration.mfaBox.duoPush")].filter(Boolean).join(` ${tx("authentikUi.ldapOutpost.or")} `);
   return (
     <div className="form">
       <div>
@@ -478,7 +479,7 @@ function MfaBox({ base, onDone }: { base: string; onDone: () => void }) {
         </ul>
       )}
       <p className="small muted">
-        {t("ssoMigration.mfaBox.withACodePassword")}<code>wachtwoord;123456</code>{t("ssoMigration.mfaBox.withDuoOnlyThe")}
+        {t("ssoMigration.mfaBox.withACodePassword")}<code>{t("authentikUi.ldapOutpost.passwordCodeExample")}</code>{t("ssoMigration.mfaBox.withDuoOnlyThe")}
       </p>
       {confirm && !m.managed && (
         <>
@@ -608,7 +609,7 @@ export function LdapOutpostCard({
             ) : (
               <>
                 <Badge tone={s.last_test_ok ? "good" : "bad"}>
-                  {s.last_test_ok ? "gelukt" : "mislukt"}
+                  {s.last_test_ok ? tx("authentikUi.ldapOutpost.succeeded") : tx("authentikUi.ldapOutpost.failed")}
                 </Badge>{" "}
                 <span className="small muted">
                   {formatDate(s.last_test_at)} · {s.last_test_message}
@@ -627,7 +628,7 @@ export function LdapOutpostCard({
             ) : (
               <>
                 <Badge tone={s.last_check_ok ? "good" : "bad"}>
-                  {s.last_check_ok ? "antwoordt" : t("ssoMigration.ldapOutpostCard.doesntAnswer")}
+                  {s.last_check_ok ? tx("authentikUi.ldapOutpost.answers") : t("ssoMigration.ldapOutpostCard.doesntAnswer")}
                 </Badge>{" "}
                 <span className="small muted">
                   {s.failing_since && !s.last_check_ok

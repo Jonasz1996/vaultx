@@ -12,22 +12,24 @@ class MfaUserOut(BaseModel):
     name: str
     is_superuser: bool
     last_login: datetime | None = None
-    recovery_only: bool = Field(description="Heeft enkel herstelcodes (telt niet als tweede factor)")
-    unconfirmed: bool = Field(description="Heeft een toestel waarvan de inschrijving niet afgemaakt is")
-    link: str | None = Field(None, description="De gebruiker in de beheerinterface van Authentik")
+    recovery_only: bool = Field(description="Only has recovery codes (doesn't count as a second factor)")
+    unconfirmed: bool = Field(description="Has a device whose enrollment wasn't finished")
+    link: str | None = Field(None, description="The user in the Authentik admin interface")
 
 
 class AuthentikMfaOut(BaseModel):
-    authentik: bool = Field(description="De Authentik-API is ingesteld en antwoordde")
+    authentik: bool = Field(description="The Authentik API is set up and answered")
     error: str | None = None
     missing_rights: list[str] = Field(
-        default_factory=list, description="Rechten die het Authentik-token mist om dit na te kijken"
+        default_factory=list, description="Rights the Authentik token is missing to check this"
     )
-    checked: int = Field(0, description="Actieve gebruikers (zonder serviceaccounts)")
+    checked: int = Field(0, description="Active users (without service accounts)")
     with_mfa: int = 0
-    without: list[MfaUserOut] = Field(default_factory=list, description="Beheerders eerst")
-    kinds: dict[str, int] = Field(default_factory=dict, description="Per soort tweede factor: hoeveel mensen")
-    truncated: bool = Field(False, description="Meer dan 500 gebruikers: enkel de eerste 500 nagekeken")
+    without: list[MfaUserOut] = Field(default_factory=list, description="Administrators first")
+    kinds: dict[str, int] = Field(
+        default_factory=dict, description=("Per kind of second factor: how many people")
+    )
+    truncated: bool = Field(False, description="More than 500 users: only the first 500 checked")
 
 
 # ------------------------------------------------------------ backlog 228: per app
@@ -39,22 +41,28 @@ class FlowMfaOut(BaseModel):
     slug: str
     name: str
     verdict: Verdict = Field(
-        description="none: een wachtwoord volstaat; optional: enkel wie een toestel heeft; conditional: een "
-        "beleid op de MFA-stap beslist; required: verplicht; unknown: niet te bepalen"
+        description=(
+            "none: a password is enough; optional: only whoever has a device; conditional: a "
+            "policy on the MFA stage decides; required: mandatory; unknown: can't be "
+            "determined"
+        )
     )
-    classes: list[str] = Field(
-        default_factory=list, description="Soorten toestellen die de MFA-stap aanvaardt"
-    )
+    classes: list[str] = Field(default_factory=list, description="Kinds of devices the MFA stage accepts")
 
 
 class DefaultFlowOut(FlowMfaOut):
     fallback: bool = Field(
-        False, description="De brand heeft geen aanmeldflow: Authentik neemt de eerste aanmeldflow op slug"
+        False,
+        description=(
+            "The brand has no authentication flow: Authentik takes the first authentication flow by slug"
+        ),
     )
 
 
 class WeakestFlowOut(FlowMfaOut):
-    apps: list[str] = Field(default_factory=list, description="Apps die deze aanmeldflow zelf gebruiken")
+    apps: list[str] = Field(
+        default_factory=list, description=("Apps that use this authentication flow themselves")
+    )
 
 
 class AppMfaOut(BaseModel):
@@ -62,28 +70,30 @@ class AppMfaOut(BaseModel):
     name: str
     kind: str = Field(description="oauth2, proxy, saml, ldap, radius, rac, ...")
     kind_label: str
-    flow: str | None = Field(None, description="Slug van de aanmeldflow (LDAP/RADIUS: de bindflow)")
+    flow: str | None = Field(
+        None, description=("Slug of the authentication flow (LDAP/RADIUS: the bind flow)")
+    )
     own_flow: bool = Field(
-        False, description="De provider heeft een eigen aanmeldflow (niet die van de brand)"
+        False, description="The provider has its own authentication flow (not the brand's)"
     )
     verdict: Verdict
     every_visit: bool = Field(
-        False, description="De autorisatieflow vraagt de tweede factor bij elke toegang"
+        False, description="The authorization flow asks for the second factor on every access"
     )
     classes: list[str] = Field(default_factory=list)
     notes: list[str] = Field(default_factory=list)
-    link: str | None = Field(None, description="De applicatie in de beheerinterface van Authentik")
+    link: str | None = Field(None, description="The application in the Authentik admin interface")
 
 
 class AuthentikAppMfaOut(BaseModel):
-    authentik: bool = Field(description="De Authentik-API is ingesteld en antwoordde")
+    authentik: bool = Field(description="The Authentik API is set up and answered")
     error: str | None = None
     missing_rights: list[str] = Field(
-        default_factory=list, description="Rechten die het Authentik-token mist om dit na te kijken"
+        default_factory=list, description="Rights the Authentik token is missing to check this"
     )
-    default_flow: DefaultFlowOut | None = Field(None, description="De aanmeldflow van de brand")
+    default_flow: DefaultFlowOut | None = Field(None, description="The brand's authentication flow")
     weakest_flow: WeakestFlowOut | None = Field(
-        None, description="Een aanmeldflow van een app die minder vraagt dan die van de brand"
+        None, description="An app's authentication flow that asks less than the brand's"
     )
-    apps: list[AppMfaOut] = Field(default_factory=list, description="Waar een wachtwoord volstaat eerst")
-    counts: dict[str, int] = Field(default_factory=dict, description="Aantal apps per uitkomst")
+    apps: list[AppMfaOut] = Field(default_factory=list, description="Where a password is enough first")
+    counts: dict[str, int] = Field(default_factory=dict, description="Number of apps per outcome")

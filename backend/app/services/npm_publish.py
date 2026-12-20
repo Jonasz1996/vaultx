@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from app.core.i18n import _
 from app.services.npm_client import parse_npm_time
 from app.services.npm_protect import Check, plan_protect, sanitize_location
 
@@ -51,7 +52,7 @@ SECURITY_HEADERS = (
     'add_header Referrer-Policy "no-referrer";',
     "add_header Content-Security-Policy \"frame-ancestors 'self'\";",
 )
-APP_MARK_BEGIN = "# >>> vaultx:app (thema en headers, ingesteld bij publiceren)"
+APP_MARK_BEGIN = "# >>> vaultx:app (theme and headers, set when publishing)"
 APP_MARK_END = "# <<< vaultx:app"
 
 
@@ -142,7 +143,7 @@ def label_lines(data: PublishInput) -> str:
     def clean(v: str) -> str:
         return LABEL_VALUE_RE.sub(" ", v).strip()[:200]
 
-    lines = ["# Gepubliceerd door VaultX", f"# vaultx.app = {clean(data.name)}"]
+    lines = ["# Published by VaultX", f"# vaultx.app = {clean(data.name)}"]
     if data.description:
         lines.append(f"# vaultx.description = {clean(data.description)}")
     return "\n".join(lines) + "\n"
@@ -179,30 +180,36 @@ def plan_publish(
     now = now or datetime.now(UTC)
 
     if not DOMAIN_RE.fullmatch(domain):
-        plan.block("domain_invalid", "Geef een volledige domeinnaam op, bv. app.example.be (geen wildcard).")
+        plan.block("domain_invalid", _("Give a full domain name, e.g. app.example.be (no wildcard)."))
     elif (other := domain_in_use(existing_hosts, domain)) is not None:
         plan.block(
             "domain_in_use",
-            f"{domain} staat al in NPM (proxy host #{other.get('id')}). Kies een ander domein, of bescherm "
-            "die host vanuit de lijst met hosts.",
+            _(
+                (
+                    "{domain} is already in NPM (proxy host #{value}). Choose another domain, or protect "
+                    "that host from the list of hosts."
+                ),
+                domain=domain,
+                value=other.get("id"),
+            ),
         )
     if data.forward_scheme not in ("http", "https"):
-        plan.block("upstream_scheme", "Het schema van de app moet http of https zijn.")
+        plan.block("upstream_scheme", _("The app's scheme must be http or https."))
     if not UPSTREAM_HOST_RE.fullmatch(data.forward_host or ""):
-        plan.block("upstream_host", "Geef de app op als hostnaam of IPv4-adres, zonder schema of poort.")
+        plan.block("upstream_host", _("Give the app as a host name or IPv4 address, without scheme or port."))
     if not 0 < data.forward_port < 65536:
-        plan.block("upstream_port", "Ongeldige poort voor de app.")
+        plan.block("upstream_port", _("Invalid port for the app."))
     if data.theme_css_url and not THEME_URL_RE.fullmatch(data.theme_css_url):
         plan.block(
             "theme_invalid",
-            "Het CSS-thema moet een gewone http(s)-URL zijn, zonder spaties of aanhalingstekens.",
+            _("The CSS theme must be a plain http(s) URL, without spaces or quotes."),
         )
     if not data.name.strip():
-        plan.block("name_missing", "Geef de app een naam.")
+        plan.block("name_missing", _("Give the app a name."))
 
     cert: dict[str, Any] | None = None
     if data.letsencrypt and data.certificate_id:
-        plan.block("certificate_choice", "Kies een bestaand certificaat of een nieuw, niet allebei.")
+        plan.block("certificate_choice", _("Choose an existing certificate or a new one, not both."))
     elif data.letsencrypt:
         existing = next(
             (
@@ -216,8 +223,14 @@ def plan_publish(
         if existing is not None:
             plan.warn(
                 "certificate_exists",
-                f"Certificaat '{existing.get('nice_name') or existing.get('id')}' dekt {domain} al. Kies "
-                "dat liever: Let's Encrypt beperkt het aantal nieuwe certificaten per domein.",
+                _(
+                    (
+                        "Certificate '{value}' already covers {domain}. Better choose that one: Let's "
+                        "Encrypt limits the number of new certificates per domain."
+                    ),
+                    value=existing.get("nice_name") or existing.get("id"),
+                    domain=domain,
+                ),
             )
         plan.certificate = {"id": 0, "nice_name": domain, "provider": "letsencrypt", "domain_names": [domain]}
         plan.certificate_request = {
@@ -228,13 +241,19 @@ def plan_publish(
         }
         plan.info(
             "http_challenge",
-            f"Let's Encrypt controleert via http://{domain}/.well-known/acme-challenge/: {domain} moet van "
-            "op het internet op poort 80 bij deze NPM uitkomen. Lukt dat niet, dan publiceert VaultX niets.",
+            _(
+                (
+                    "Let's Encrypt checks through http://{domain}/.well-known/acme-challenge/: {domain} "
+                    "must reach this NPM from the internet on port 80. If that fails, VaultX publishes "
+                    "nothing."
+                ),
+                domain=domain,
+            ),
         )
     elif data.certificate_id:
         cert = next((c for c in certificates if c.get("id") == data.certificate_id), None)
         if cert is None:
-            plan.block("certificate_missing", "Dat certificaat bestaat niet (meer) in NPM.")
+            plan.block("certificate_missing", _("That certificate doesn't exist (any more) in NPM."))
         else:
             plan.certificate = {
                 k: cert.get(k) for k in ("id", "nice_name", "provider", "domain_names", "expires_on")
@@ -244,22 +263,32 @@ def plan_publish(
             if DOMAIN_RE.fullmatch(domain) and not covers(names, domain):
                 plan.block(
                     "certificate_mismatch",
-                    f"Certificaat '{cert.get('nice_name') or cert.get('id')}' geldt voor {', '.join(names)}, "
-                    f"niet voor {domain}.",
+                    _(
+                        "Certificate '{value}' applies to {value2}, not to {domain}.",
+                        value=cert.get("nice_name") or cert.get("id"),
+                        value2=", ".join(names),
+                        domain=domain,
+                    ),
                 )
             if expires and expires <= now:
-                plan.block("certificate_expired", f"Het certificaat is verlopen op {cert.get('expires_on')}.")
+                plan.block(
+                    "certificate_expired",
+                    _("The certificate expired on {value}.", value=cert.get("expires_on")),
+                )
             elif expires and expires - now < EXPIRY_WARN:
                 plan.warn(
-                    "certificate_expiring", f"Het certificaat verloopt binnenkort ({cert.get('expires_on')})."
+                    "certificate_expiring",
+                    _("The certificate expires soon ({value}).", value=cert.get("expires_on")),
                 )
     https = cert is not None or bool(plan.certificate_request)
 
     if not data.protect:
         plan.warn(
             "unprotected",
-            "Zonder Authentik komt iedereen die de host bereikt meteen bij de app, tenzij de app zelf een "
-            "login heeft.",
+            _(
+                "Without Authentik anyone who reaches the host gets straight to the app, unless the "
+                "app itself has a login."
+            ),
         )
     if plan.blocked:
         return plan
@@ -286,22 +315,33 @@ def plan_publish(
     }
     if plan.certificate_request:
         plan.steps.append(
-            f"NPM: Let's Encrypt-certificaat voor {domain} aanvragen (HTTP-challenge) en wachten tot het er "
-            "is. Lukt het niet, dan stopt VaultX hier en maakt het niets anders aan."
+            _(
+                (
+                    "NPM: request a Let's Encrypt certificate for {domain} (HTTP challenge) and wait until "
+                    "it's there. If that fails, VaultX stops here and creates nothing else."
+                ),
+                domain=domain,
+            )
         )
     if plan.certificate_request:
-        cert_label = "het nieuwe certificaat"
+        cert_label = _("the new certificate")
     elif cert:
-        cert_label = f"certificaat '{cert.get('nice_name') or cert['id']}'"
+        cert_label = _("certificate '{value}'", value=cert.get("nice_name") or cert["id"])
     else:
         cert_label = ""
     plan.steps.append(
-        f"NPM: proxy host {domain} aanmaken naar {data.forward_scheme}://{data.forward_host}:"
-        f"{data.forward_port}"
+        _(
+            "NPM: create proxy host {domain} to {forward_scheme}://{forward_host}:{forward_port}",
+            domain=domain,
+            forward_scheme=data.forward_scheme,
+            forward_host=data.forward_host,
+            forward_port=data.forward_port,
+        )
         + (
-            f", met {cert_label}" + (", TLS afgedwongen, HSTS" if data.ssl_forced else "")
+            _(", with {cert_label}", cert_label=cert_label)
+            + (", TLS afgedwongen, HSTS" if data.ssl_forced else "")
             if https
-            else ", zonder certificaat (enkel http)"
+            else _(", without certificate (http only)")
         )
         + "."
     )
@@ -338,10 +378,10 @@ def plan_publish(
             for x, on in (("CSS-thema", data.theme_css_url), ("beveiligingsheaders", data.security_headers))
             if on
         ]
-        plan.steps.append(f"NPM: {' en '.join(what)} in de custom location '/'.")
+        plan.steps.append(_("NPM: {value} in the custom location '/'.", value=" en ".join(what)))
     if not https and not data.protect:
-        plan.warn("no_tls", "Zonder certificaat is de app enkel over http bereikbaar.")
-    plan.steps.append("VaultX: de app in de catalogus zetten.")
+        plan.warn("no_tls", _("Without a certificate the app is only reachable over http."))
+    plan.steps.append(_("VaultX: put the app in the catalog."))
     plan.body = {k: v for k, v in host.items() if k not in ("id", "meta")}
     plan.body["meta"] = {"letsencrypt_agree": False, "dns_challenge": False}
     return plan

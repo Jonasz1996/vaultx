@@ -61,6 +61,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app import __version__
 from app.core.config import Settings
 from app.core.deadline import TestTimeout, within
+from app.core.i18n import N_, _
 from app.core.security import open_secret
 from app.models import AuditChainCheck, AuditLog, LdapSetup, NpmConnection, Organization, User
 from app.services import live_sync, oidc_provider, proxy_check
@@ -72,7 +73,7 @@ from app.services.npm_protect import has_forward_auth, own_hosts, serves_vaultx
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 OK, WARN, FAIL, INFO = "ok", "warn", "fail", "info"
-LABELS = {OK: "OK", WARN: "LET OP", FAIL: "FOUT", INFO: "INFO"}
+LABELS = {OK: "OK", WARN: N_("ATTENTION"), FAIL: N_("ERROR"), INFO: "INFO"}
 
 
 @dataclass(slots=True)
@@ -119,16 +120,20 @@ async def _database(db: AsyncSession, heads: set[str]) -> list[Finding]:
     try:
         await db.execute(text("SELECT 1"))
     except Exception as exc:  # noqa: BLE001 - elke fout is hier "niet bereikbaar"
-        return [Finding("database", FAIL, f"Niet bereikbaar: {type(exc).__name__}")]
-    out = [Finding("database", OK, "Bereikbaar")]
+        return [Finding("database", FAIL, _("Not reachable: {name__}", name__=type(exc).__name__))]
+    out = [Finding("database", OK, _("Reachable"))]
     try:
         current = {r[0] for r in (await db.execute(text("SELECT version_num FROM alembic_version"))).all()}
     except Exception:  # noqa: BLE001
         await db.rollback()
         current = set()
-    _, known = known_migrations()
+    _unused, known = known_migrations()
     if current == heads:
-        out.append(Finding("migraties", OK, f"Schema op de nieuwste migratie ({', '.join(sorted(heads))})"))
+        out.append(
+            Finding(
+                "migraties", OK, _("Schema at the newest migration ({value})", value=", ".join(sorted(heads)))
+            )
+        )
     elif current and not current <= (known | heads):
         # Rollende update: een andere node heeft de database al bijgewerkt. Deze node draait nog
         # de oude code en wordt zo ook bijgewerkt; geen fout.
@@ -136,8 +141,11 @@ async def _database(db: AsyncSession, heads: set[str]) -> list[Finding]:
             Finding(
                 "migraties",
                 WARN,
-                f"Database staat al op {', '.join(sorted(current))}, nieuwer dan deze code "
-                f"({', '.join(sorted(heads))}). Werk deze node bij.",
+                _(
+                    "The database is already at {value}, newer than this code ({value2}). Update this node.",
+                    value=", ".join(sorted(current)),
+                    value2=", ".join(sorted(heads)),
+                ),
             )
         )
     else:
@@ -145,9 +153,14 @@ async def _database(db: AsyncSession, heads: set[str]) -> list[Finding]:
             Finding(
                 "migraties",
                 FAIL,
-                f"Schema staat op {', '.join(sorted(current)) or 'niets'}, de code verwacht "
-                f"{', '.join(sorted(heads))}. Voer `alembic upgrade head` uit (ClusterForge doet dat bij "
-                "een update).",
+                _(
+                    (
+                        "The schema is at {value}, the code expects {value2}. Run `alembic upgrade head` "
+                        "(ClusterForge does this on an update)."
+                    ),
+                    value=", ".join(sorted(current)) or _("nothing"),
+                    value2=", ".join(sorted(heads)),
+                ),
             )
         )
     return out
@@ -155,28 +168,28 @@ async def _database(db: AsyncSession, heads: set[str]) -> list[Finding]:
 
 # Backlog 245: wat er in de grote tabellen zit, in gewone woorden.
 TABLE_LABELS = {
-    "link_archives": "kopieën en archieven van Links",
-    "links": "links, met de tekst van bewaarde pagina's",
-    "link_highlights": "markeringen in Links",
-    "link_upload_parts": "stukken van bestanden die nog naar Links opgeladen worden",
-    "vault_attachments": "bijlagen in de kluis",
+    "link_archives": N_("copies and archives of Links"),
+    "links": N_("links, with the text of saved pages"),
+    "link_highlights": N_("highlights in Links"),
+    "link_upload_parts": N_("pieces of files still being uploaded to Links"),
+    "vault_attachments": N_("attachments in the vault"),
     "vault_ciphers": "kluisitems",
-    "vault_cipher_versions": "versies van kluisitems",
-    "vault_cipher_archives": "gearchiveerde kluisitems",
-    "vault_note_files": "bijlagen van notities",
+    "vault_cipher_versions": N_("versions of vault items"),
+    "vault_cipher_archives": N_("archived vault items"),
+    "vault_note_files": N_("note attachments"),
     "vault_notes": "notities",
-    "vault_note_versions": "versies van notities",
+    "vault_note_versions": N_("note versions"),
     "vault_sends": "Sends",
-    "vault_config_versions": "versies in de configs-kluis",
-    "audit_logs": "auditlog",
-    "browser_extension_packages": "pakketten van de browserextensies",
+    "vault_config_versions": N_("versions in the configs vault"),
+    "audit_logs": N_("audit log"),
+    "browser_extension_packages": N_("browser extension packages"),
 }
 ARCHIVE_LABELS = {
-    "readable": "leesbaar",
+    "readable": N_("readable"),
     "pdf": "pdf",
-    "screenshot": "screenshot of afbeelding",
-    "page": "volledige pagina",
-    "preview": "voorbeeld",
+    "screenshot": N_("screenshot or image"),
+    "page": N_("full page"),
+    "preview": N_("preview"),
 }
 TOP_TABLES = 5
 
@@ -208,7 +221,7 @@ async def _database_size(db: AsyncSession) -> list[Finding]:
             )
         ).all()
         kinds: list[Any] = []
-        if any(name == "link_archives" for name, _ in rows):
+        if any(name == "link_archives" for name, _unused in rows):
             kinds = list(
                 (
                     await db.execute(
@@ -223,14 +236,14 @@ async def _database_size(db: AsyncSession) -> list[Finding]:
             )
     except Exception as exc:  # noqa: BLE001 - enkel informatie: de rest van doctor gaat gewoon door
         await db.rollback()
-        return [Finding("databasegrootte", INFO, f"Niet gelezen: {type(exc).__name__}")]
+        return [Finding("databasegrootte", INFO, _("Not read: {name__}", name__=type(exc).__name__))]
 
     def table(name: str, size: int) -> str:
-        label = f" ({TABLE_LABELS[name]})" if name in TABLE_LABELS else ""
+        label = f" ({_(TABLE_LABELS[name])})" if name in TABLE_LABELS else ""
         extra = ""
         if name == "link_archives" and kinds:
-            extra = " waarvan " + ", ".join(
-                f"{ARCHIVE_LABELS.get(kind, kind)} {_size(int(n or 0))}" for kind, n in kinds
+            extra = _(" of which ") + ", ".join(
+                f"{_(ARCHIVE_LABELS.get(kind, kind))} {_size(int(n or 0))}" for kind, n in kinds
             )
         return f"{name}{label} {_size(size)}{extra}"
 
@@ -239,7 +252,8 @@ async def _database_size(db: AsyncSession) -> list[Finding]:
         Finding(
             "databasegrootte",
             INFO,
-            f"{_size(total)} in totaal" + (f". Grootste tabellen: {biggest}" if biggest else ""),
+            _("{value} in total", value=_size(total))
+            + (_(". Largest tables: {biggest}", biggest=biggest) if biggest else ""),
         )
     ]
 
@@ -247,7 +261,7 @@ async def _database_size(db: AsyncSession) -> list[Finding]:
 def _settings(settings: Settings) -> list[Finding]:
     problems = settings.insecure_settings()
     if not problems:
-        return [Finding("instellingen", OK, "Geen testinstellingen actief")]
+        return [Finding("instellingen", OK, _("No test settings active"))]
     return [Finding("instellingen", WARN, p) for p in problems]
 
 
@@ -271,14 +285,26 @@ def _ak_factory(
 
 async def _authentik(settings: Settings, factory: Callable[[], AuthentikClient] | None) -> list[Finding]:
     if not settings.authentik_api_enabled:
-        return [Finding("authentik", INFO, "Geen API-token ingesteld: de Authentik-automatisering staat uit")]
+        return [Finding("authentik", INFO, _("No API token set: the Authentik automation is off"))]
     try:
         async with _ak_factory(settings, factory)() as client:
             outposts = await client.outposts()
     except Exception as exc:  # noqa: BLE001
         msg = getattr(exc, "message", None) or type(exc).__name__
-        return [Finding("authentik", FAIL, f"API van {settings.authentik_base_url} faalt: {msg}")]
-    return [Finding("authentik", OK, f"API bereikbaar, token geldig, {len(outposts)} outpost(s)")]
+        return [
+            Finding(
+                "authentik",
+                FAIL,
+                _(
+                    "API of {authentik_base_url} fails: {msg}",
+                    authentik_base_url=settings.authentik_base_url,
+                    msg=msg,
+                ),
+            )
+        ]
+    return [
+        Finding("authentik", OK, _("API reachable, token valid, {value} outpost(s)", value=len(outposts)))
+    ]
 
 
 async def _authentik_provider(
@@ -288,7 +314,7 @@ async def _authentik_provider(
     Nooit een fout: lokaal inloggen werkt ook als hier iets mis staat."""
     name = "authentik-provider"
     if not settings.authentik_api_enabled:
-        return [Finding(name, INFO, "Niet nagekeken: geen API-token (Integraties > Authentik-API)")]
+        return [Finding(name, INFO, _("Not checked: no API token (Integrations > Authentik API)"))]
     client_id = settings.oidc_client_id
     try:
         async with _ak_factory(settings, factory)() as client:
@@ -299,20 +325,28 @@ async def _authentik_provider(
                 Finding(
                     name,
                     INFO,
-                    "Niet nagekeken: het API-token mag de OAuth2-providers niet lezen. Geef het "
-                    "serviceaccount leesrecht op providers en scope-mappings (zie docs/authentik.md).",
+                    _(
+                        "Not checked: the API token may not read the OAuth2 providers. Give the "
+                        "service account read permission on providers and scope mappings (see "
+                        "docs/authentik.md)."
+                    ),
                 )
             ]
-        return [Finding(name, INFO, f"Niet nagekeken: {exc.message}")]
+        return [Finding(name, INFO, _("Not checked: {message}", message=exc.message))]
     except Exception as exc:  # noqa: BLE001 - de controle authentik meldt een kapotte API al
-        return [Finding(name, INFO, f"Niet nagekeken: {type(exc).__name__}")]
+        return [Finding(name, INFO, _("Not checked: {name__}", name__=type(exc).__name__))]
     if provider is None:
         return [
             Finding(
                 name,
                 INFO,
-                f"Geen OAuth2-provider met client-id {client_id} zichtbaar voor het API-token: geen "
-                "leesrecht op providers, of VAULTX_OIDC_CLIENT_ID hoort bij een andere Authentik.",
+                _(
+                    (
+                        "No OAuth2 provider with client id {client_id} visible to the API token: no read "
+                        "permission on providers, or VAULTX_OIDC_CLIENT_ID belongs to another Authentik."
+                    ),
+                    client_id=client_id,
+                ),
             )
         ]
     result = oidc_provider.check(provider, mappings, settings)
@@ -345,17 +379,25 @@ async def _ldap(
     if not plugins.is_enabled("ldap", settings):
         return []
     if not settings.ldap_login_enabled:
-        return [Finding(name, INFO, "LDAP-login staat uit (VAULTX_LDAP_LOGIN_ENABLED of Integraties > LDAP)")]
+        return [
+            Finding(name, INFO, _("LDAP login is off (VAULTX_LDAP_LOGIN_ENABLED or Integrations > LDAP)"))
+        ]
     out: list[Finding] = []
     if settings.ldap_url and not (settings.ldap_base_dn and ldap_probe.valid_ldap_url(settings.ldap_url)):
         valid = ldap_probe.valid_ldap_url(settings.ldap_url)
-        why = "VAULTX_LDAP_BASE_DN ontbreekt" if valid else "geen geldig ldap:// of ldaps://-adres"
+        why = _("VAULTX_LDAP_BASE_DN is missing") if valid else _("not a valid ldap:// or ldaps:// address")
         out.append(
             Finding(
                 name,
                 WARN,
-                f"VAULTX_LDAP_URL ({settings.ldap_url}) wordt genegeerd: {why}. VaultX gebruikt de "
-                "geteste outpost van de SSO-migratiepagina, als die er is.",
+                _(
+                    (
+                        "VAULTX_LDAP_URL ({ldap_url}) is ignored: {why}. VaultX uses the tested outpost "
+                        "from the SSO migration page, if there is one."
+                    ),
+                    ldap_url=settings.ldap_url,
+                    why=why,
+                ),
             )
         )
     source = await ldap_login.ldap_source(db, settings)
@@ -364,15 +406,20 @@ async def _ldap(
             Finding(
                 name,
                 INFO,
-                "LDAP-login wordt niet gebruikt: geen VAULTX_LDAP_URL en nog geen geteste LDAP-outpost "
-                "op de SSO-migratiepagina",
+                _(
+                    "LDAP login is not used: no VAULTX_LDAP_URL and no tested LDAP outpost on the SSO "
+                    "migration page yet"
+                ),
             )
         ]
     setup = await _ldap_setup(db) if source.origin == "sso-migratie" else None
     factory = ldap_factory or ldap_probe.default_connection
-    down = (
-        "; LDAP-login lukt nu niet, inloggen via Authentik en met e-mail en master password wel "
-        f"(zie {LDAP_RUNBOOK})"
+    down = _(
+        (
+            "; LDAP login doesn't work now, logging in through Authentik and with email and master "
+            "password does (see {LDAP_RUNBOOK})"
+        ),
+        LDAP_RUNBOOK=LDAP_RUNBOOK,
     )
     if source.bind_dn and source.bind_password:
         try:
@@ -399,9 +446,14 @@ async def _ldap(
                 Finding(
                     name,
                     WARN,
-                    f"Bind als {source.bind_dn} gelukt, maar het bind-account ziet geen gebruikers "
-                    "(zoekrechten op de LDAP-provider?): via LDAP aanmelden met een e-mailadres lukt niet, "
-                    "met de gebruikersnaam van Authentik wel",
+                    _(
+                        (
+                            "Bind as {bind_dn} worked, but the bind account sees no users (search "
+                            "permissions on the LDAP provider?): signing in over LDAP with an e-mail "
+                            "address fails, with the Authentik username it works"
+                        ),
+                        bind_dn=source.bind_dn,
+                    ),
                 )
             )
         else:
@@ -421,9 +473,11 @@ async def _ldap(
                 Finding(
                     name,
                     WARN,
-                    "Het bindwachtwoord van de outpost is niet te ontsleutelen (VAULTX_SECRET_KEY "
-                    "gewijzigd?): aanmelden met een e-mailadres via LDAP lukt niet. Zet de outpost op de "
-                    "SSO-migratiepagina opnieuw op.",
+                    _(
+                        "The bind password of the outpost cannot be decrypted (VAULTX_SECRET_KEY "
+                        "changed?): signing in with an e-mail address over LDAP fails. Set up the "
+                        "outpost again on the SSO migration page."
+                    ),
                 )
             )
         else:
@@ -431,8 +485,10 @@ async def _ldap(
                 Finding(
                     name,
                     INFO,
-                    "Geen bind-account: via LDAP aanmelden kan enkel met de gebruikersnaam van Authentik, "
-                    "niet met het e-mailadres",
+                    _(
+                        "No bind account: signing in over LDAP only works with the Authentik username, "
+                        "not with the e-mail address"
+                    ),
                 )
             )
     if source.url.startswith("ldap://"):
@@ -440,12 +496,14 @@ async def _ldap(
             Finding(
                 name,
                 INFO,
-                "ldap:// zonder TLS: wachtwoorden en codes gaan leesbaar over het netwerk. Gebruik "
-                "ldaps:// (636) als het verkeer niet enkel op een vertrouwd LAN blijft.",
+                _(
+                    "ldap:// without TLS: passwords and codes go over the network in plain text. Use "
+                    "ldaps:// (636) if the traffic does not stay on a trusted LAN only."
+                ),
             )
         )
     elif not source.verify_tls:
-        out.append(Finding(name, INFO, "Het certificaat van de outpost wordt niet gecontroleerd"))
+        out.append(Finding(name, INFO, _("The certificate of the outpost is not verified")))
     return out + await _ldap_outpost_health(settings, authentik_factory, setup)
 
 
@@ -468,7 +526,7 @@ async def _ldap_outpost_health(
     Met een adres uit de instellingen kent VaultX de outpost niet en kijkt het naar elke LDAP-outpost."""
     name = "ldap"
     if not settings.authentik_api_enabled:
-        return [Finding(name, INFO, "Gezondheid volgens Authentik niet nagekeken: geen API-token")]
+        return [Finding(name, INFO, _("Health according to Authentik not checked: no API token"))]
     try:
         async with _ak_factory(settings, authentik_factory)() as client:
             if setup is not None and setup.outpost_pk:
@@ -477,21 +535,24 @@ async def _ldap_outpost_health(
                 outposts = await client.ldap_outposts()
             if not outposts:
                 return [
-                    Finding(name, INFO, "Authentik heeft geen LDAP-outpost, of het API-token ziet ze niet")
+                    Finding(name, INFO, _("Authentik has no LDAP outpost, or the API token doesn't see them"))
                 ]
             healths = [(o, await client.outpost_health(str(o["pk"]))) for o in outposts]
     except AuthentikError as exc:
         if exc.status == 404:
             which = (
-                f"De outpost {setup.outpost_name}"
+                _("The outpost {outpost_name}", outpost_name=setup.outpost_name)
                 if setup is not None and setup.outpost_name
-                else "De outpost"
+                else _("The outpost")
             )
             return [
                 Finding(
                     name,
                     WARN,
-                    f"{which} bestaat niet meer in Authentik: zet hem op de SSO-migratiepagina opnieuw op",
+                    _(
+                        "{which} no longer exists in Authentik: set it up again on the SSO migration page",
+                        which=which,
+                    ),
                 )
             ]
         if exc.status == 403:
@@ -499,12 +560,22 @@ async def _ldap_outpost_health(
                 Finding(
                     name,
                     INFO,
-                    "Gezondheid volgens Authentik niet nagekeken: het API-token mag de outposts niet lezen",
+                    _("Health according to Authentik not checked: the API token may not read the outposts"),
                 )
             ]
-        return [Finding(name, INFO, f"Gezondheid volgens Authentik niet nagekeken: {exc.message}")]
+        return [
+            Finding(
+                name, INFO, _("Health according to Authentik not checked: {message}", message=exc.message)
+            )
+        ]
     except Exception as exc:  # noqa: BLE001 - de controle authentik meldt een kapotte API al
-        return [Finding(name, INFO, f"Gezondheid volgens Authentik niet nagekeken: {type(exc).__name__}")]
+        return [
+            Finding(
+                name,
+                INFO,
+                _("Health according to Authentik not checked: {name__}", name__=type(exc).__name__),
+            )
+        ]
     out: list[Finding] = []
     now = datetime.now(UTC)
     for outpost, states in healths:
@@ -514,8 +585,14 @@ async def _ldap_outpost_health(
                 Finding(
                     name,
                     WARN,
-                    f"{label}: Authentik ziet geen draaiende instantie. De container draait niet of bereikt "
-                    f"Authentik niet (AUTHENTIK_HOST, token); zie {LDAP_RUNBOOK}, stap 3.",
+                    _(
+                        (
+                            "{label}: Authentik sees no running instance. The container isn't running or "
+                            "doesn't reach Authentik (AUTHENTIK_HOST, token); see {LDAP_RUNBOOK}, step 3."
+                        ),
+                        label=label,
+                        LDAP_RUNBOOK=LDAP_RUNBOOK,
+                    ),
                 )
             )
             continue
@@ -528,20 +605,36 @@ async def _ldap_outpost_health(
                 Finding(
                     name,
                     WARN,
-                    f"{label} ({hosts}) meldde zich laatst om {latest:%Y-%m-%d %H:%M} UTC bij Authentik; "
-                    f"zie {LDAP_RUNBOOK}, stap 3.",
+                    _(
+                        (
+                            "{label} ({hosts}) last reported to Authentik at {latest} UTC; see "
+                            "{LDAP_RUNBOOK}, step 3."
+                        ),
+                        label=label,
+                        hosts=hosts,
+                        latest=f"{latest:%Y-%m-%d %H:%M}",
+                        LDAP_RUNBOOK=LDAP_RUNBOOK,
+                    ),
                 )
             )
             continue
         old = [s for s in states if s.get("version_outdated")]
         if old:
-            should = old[0].get("version_should") or "de versie van Authentik"
+            should = old[0].get("version_should") or _("the Authentik version")
             out.append(
                 Finding(
                     name,
                     INFO,
-                    f"{label} ({hosts}) draait versie {versions}, Authentik verwacht {should}: zet het "
-                    "image van de container op die versie (docker compose pull en up -d).",
+                    _(
+                        (
+                            "{label} ({hosts}) runs version {versions}, Authentik expects {should}: set "
+                            "the container image to that version (docker compose pull and up -d)."
+                        ),
+                        label=label,
+                        hosts=hosts,
+                        versions=versions,
+                        should=should,
+                    ),
                 )
             )
             continue
@@ -549,7 +642,13 @@ async def _ldap_outpost_health(
             Finding(
                 name,
                 OK,
-                f"{label}: Authentik ziet {len(states)} draaiende instantie(s) ({hosts}, versie {versions})",
+                _(
+                    "{label}: Authentik sees {value} running instance(s) ({hosts}, version {versions})",
+                    label=label,
+                    value=len(states),
+                    hosts=hosts,
+                    versions=versions,
+                ),
             )
         )
     return out
@@ -564,7 +663,7 @@ async def _outposts(settings: Settings, factory: Callable[[], AuthentikClient] |
     als een outpost plat ligt. Hoogstens 15 seconden."""
     name = "outposts"
     if not settings.authentik_api_enabled:
-        return [Finding(name, INFO, "Niet nagekeken: geen API-token voor Authentik")]
+        return [Finding(name, INFO, _("Not checked: no API token for Authentik"))]
 
     async def collect() -> list[tuple[dict[str, Any], list[dict[str, Any]]]]:
         async with _ak_factory(settings, factory)() as client:
@@ -573,22 +672,24 @@ async def _outposts(settings: Settings, factory: Callable[[], AuthentikClient] |
     try:
         healths = await within(collect(), settings.authentik_base_url, 15)
     except TestTimeout as exc:
-        return [Finding(name, INFO, f"Niet nagekeken: {exc}")]
+        return [Finding(name, INFO, _("Not checked: {exc}", exc=exc))]
     except AuthentikError as exc:
         if exc.status == 403:
             return [
                 Finding(
                     name,
                     INFO,
-                    "Niet nagekeken: het API-token mag de outposts niet lezen "
-                    "(authentik_outposts.view_outpost)",
+                    _(
+                        "Not checked: the API token may not read the outposts "
+                        "(authentik_outposts.view_outpost)"
+                    ),
                 )
             ]
-        return [Finding(name, INFO, f"Niet nagekeken: {exc.message}")]
+        return [Finding(name, INFO, _("Not checked: {message}", message=exc.message))]
     except Exception as exc:  # noqa: BLE001 - de controle authentik meldt een kapotte API al
-        return [Finding(name, INFO, f"Niet nagekeken: {type(exc).__name__}")]
+        return [Finding(name, INFO, _("Not checked: {name__}", name__=type(exc).__name__))]
     if not healths:
-        return [Finding(name, INFO, "Authentik toont geen enkele outpost (ook de ingebouwde niet)")]
+        return [Finding(name, INFO, _("Authentik shows no outpost at all (not even the embedded one)"))]
     now = datetime.now(UTC)
     return [_outpost(o, states, now) for o, states in healths]
 
@@ -601,13 +702,19 @@ def _outpost(outpost: dict[str, Any], states: list[dict[str, Any]], now: datetim
     if not states:
         if not providers:
             return Finding(
-                name, INFO, f"{label}: geen providers en geen draaiende instantie (niet in gebruik)"
+                name, INFO, _("{label}: no providers and no running instance (not in use)", label=label)
             )
         return Finding(
             name,
             WARN,
-            f"{label}: Authentik ziet geen draaiende instantie, terwijl er {providers} provider(s) aan "
-            "hangen. De container draait niet of bereikt Authentik niet (AUTHENTIK_HOST, token).",
+            _(
+                (
+                    "{label}: Authentik sees no running instance, while {providers} provider(s) use it. "
+                    "The container isn't running or doesn't reach Authentik (AUTHENTIK_HOST, token)."
+                ),
+                label=label,
+                providers=providers,
+            ),
         )
     seen = [_when(s.get("last_seen")) for s in states]
     hosts = ", ".join(sorted({str(s.get("hostname") or "?") for s in states}))
@@ -619,26 +726,50 @@ def _outpost(outpost: dict[str, Any], states: list[dict[str, Any]], now: datetim
     ]
     if len(stale) == len(states):
         latest = max((t for t in seen if t is not None), default=None)
-        when = f"om {latest:%Y-%m-%d %H:%M} UTC" if latest else "nooit"
+        when = _("at {latest} UTC", latest=f"{latest:%Y-%m-%d %H:%M}") if latest else _("never")
         return Finding(
-            name, WARN, f"{label} ({hosts}) meldde zich laatst {when} bij Authentik: draait de container nog?"
+            name,
+            WARN,
+            _(
+                ("{label} ({hosts}) last reported to Authentik {when}: is the container still running?"),
+                label=label,
+                hosts=hosts,
+                when=when,
+            ),
         )
     problems = []
     if stale:
         problems.append(
-            f"{len(stale)} van {len(states)} instanties meldden zich meer dan 10 minuten niet "
-            f"({', '.join(stale)})"
+            _(
+                "{value} of {value2} instances didn't report in for more than 10 minutes ({value3})",
+                value=len(stale),
+                value2=len(states),
+                value3=", ".join(stale),
+            )
         )
     old = [s for s in states if s.get("version_outdated")]
     if old:
-        should = old[0].get("version_should") or "de versie van Authentik"
+        should = old[0].get("version_should") or _("the Authentik version")
         problems.append(
-            f"draait versie {versions}, Authentik verwacht {should}: zet het image van de outpost op "
-            "die versie"
+            _(
+                "runs version {versions}, Authentik expects {should}: set the outpost image to that version",
+                versions=versions,
+                should=should,
+            )
         )
     if problems:
         return Finding(name, WARN, f"{label} ({hosts}): " + "; ".join(problems))
-    return Finding(name, OK, f"{label}: {len(states)} instantie(s) ({hosts}, versie {versions})")
+    return Finding(
+        name,
+        OK,
+        _(
+            "{label}: {value} instance(s) ({hosts}, version {versions})",
+            label=label,
+            value=len(states),
+            hosts=hosts,
+            versions=versions,
+        ),
+    )
 
 
 def _when(value: Any) -> datetime | None:
@@ -670,13 +801,13 @@ async def _npm(
     van VaultX wat de WebSocket-upgrade tegenhoudt (None = niets), voor de controle live-sync."""
     conns = (await db.execute(select(NpmConnection).order_by(NpmConnection.name))).scalars().all()
     if not conns:
-        return [Finding("npm", INFO, "Geen NPM-koppelingen")]
+        return [Finding("npm", INFO, _("No NPM connections"))]
     factory = factory or default_client_factory(settings)
     out = []
     for conn in conns:
         name = f"npm {conn.name}"
         if not conn.enabled:
-            out.append(Finding(name, INFO, "Uitgeschakeld"))
+            out.append(Finding(name, INFO, _("Switched off")))
             continue
         try:
             secret = open_secret(
@@ -687,8 +818,10 @@ async def _npm(
                 Finding(
                     name,
                     FAIL,
-                    "Wachtwoord niet te ontsleutelen: VAULTX_SECRET_KEY is anders dan toen de koppeling "
-                    "werd gemaakt. Zet dezelfde sleutel op elke node.",
+                    _(
+                        "Password cannot be decrypted: VAULTX_SECRET_KEY differs from when the "
+                        "connection was made. Set the same key on every node."
+                    ),
                 )
             )
             continue
@@ -701,7 +834,17 @@ async def _npm(
             msg = getattr(exc, "message", None) or type(exc).__name__
             out.append(Finding(name, FAIL, f"{conn.base_url}: {msg}"))
             continue
-        out.append(Finding(name, OK, f"{conn.base_url} aangemeld (NPM {version or 'onbekende versie'})"))
+        out.append(
+            Finding(
+                name,
+                OK,
+                _(
+                    "{base_url} signed in (NPM {value})",
+                    base_url=conn.base_url,
+                    value=version or _("unknown version"),
+                ),
+            )
+        )
         own = own_hosts(settings)
         for h in hosts:
             if not serves_vaultx(h, own) or not h.get("enabled", True):
@@ -712,9 +855,16 @@ async def _npm(
                     Finding(
                         f"{name} forward-auth",
                         FAIL,
-                        f"Proxy host {domains} (NPM-id {h.get('id')}) zet Authentik forward-auth voor VaultX "
-                        "zelf: de Bitwarden-extensie en het ontgrendelen van de kluis geven dan 'Failed to "
-                        "fetch'. Haal de auth_request-regels weg bij die host in NPM (zie docs/npm.md).",
+                        _(
+                            (
+                                "Proxy host {domains} (NPM id {value}) puts Authentik forward-auth in "
+                                "front of VaultX itself: the Bitwarden extension and unlocking the vault "
+                                "then give 'Failed to fetch'. Remove the auth_request lines from that host "
+                                "in NPM (see docs/npm.md)."
+                            ),
+                            domains=domains,
+                            value=h.get("id"),
+                        ),
                     )
                 )
             gap = live_sync.npm_gap(h) if settings.vault_enabled else None
@@ -725,17 +875,24 @@ async def _npm(
                     Finding(
                         f"{name} websockets",
                         WARN,
-                        f"Proxy host {domains} (NPM-id {h.get('id')}): {gap} Zonder WebSocket krijgen "
-                        "de Bitwarden-apps geen live sync (in de log van VaultX: 404 op GET "
-                        "/notifications/hub).",
+                        _(
+                            (
+                                "Proxy host {domains} (NPM id {value}): {gap} Without WebSocket the "
+                                "Bitwarden apps get no live sync (in the VaultX log: 404 on GET "
+                                "/notifications/hub)."
+                            ),
+                            domains=domains,
+                            value=h.get("id"),
+                            gap=gap,
+                        ),
                     )
                 )
     return out
 
 
-LIVE_NODES = (
-    "de nginx op de nodes heeft een location /notifications/ met proxy_set_header Upgrade en Connection "
-    "nodig (zie deploy/debian/nginx-vaultx.conf; bij ClusterForge in de template van VaultX)."
+LIVE_NODES = N_(
+    "nginx on the nodes needs a location /notifications/ with proxy_set_header Upgrade and "
+    "Connection (see deploy/debian/nginx-vaultx.conf; with ClusterForge in the VaultX template)."
 )
 
 
@@ -743,13 +900,17 @@ async def _live_sync(settings: Settings, npm_gaps: list[str | None] | None) -> l
     """Backlog 160: komt een WebSocket-upgrade via de publieke URL tot bij de hub? ``npm_gaps`` is wat
     de controle npm per host van VaultX vond (None als die niet liep), voor een gerichter advies."""
     if not settings.vault_enabled:
-        return [Finding("live-sync", INFO, "De kluis staat uit: geen live sync voor de Bitwarden-apps")]
+        return [Finding("live-sync", INFO, _("The vault is off: no live sync for the Bitwarden apps"))]
     base = settings.public_url
     result = await live_sync.probe(base)
     url = live_sync.hub_url(base)
     if result.outcome == "ok":
         return [
-            Finding("live-sync", OK, f"De WebSocket-upgrade via {url} komt aan: de apps krijgen live sync"),
+            Finding(
+                "live-sync",
+                OK,
+                _("The WebSocket upgrade through {url} arrives: the apps get live sync", url=url),
+            ),
             *await _anonymous_hub(base),
         ]
     if result.outcome == "unreachable":
@@ -757,37 +918,61 @@ async def _live_sync(settings: Settings, npm_gaps: list[str | None] | None) -> l
             Finding(
                 "live-sync",
                 INFO,
-                f"Deze node bereikt {base} niet ({result.detail}); de proef via de publieke URL is "
-                "overgeslagen",
+                _(
+                    "This node doesn't reach {base} ({detail}); the test through the public URL was skipped",
+                    base=base,
+                    detail=result.detail,
+                ),
             )
         ]
     if result.outcome == "redirect":
-        msg = (
-            f"{url} stuurt door ({result.status} naar {result.detail}) in plaats van de WebSocket aan te "
-            "nemen: staat er forward-auth of een redirect voor VaultX? De apps krijgen zo geen live sync."
+        msg = _(
+            (
+                "{url} redirects ({status} to {detail}) instead of accepting the WebSocket: is there "
+                "forward-auth or a redirect in front of VaultX? The apps get no live sync this way."
+            ),
+            url=url,
+            status=result.status,
+            detail=result.detail,
         )
     elif result.outcome == "refused":
-        msg = (
-            f"{url} weigert de WebSocket ({result.status}) zonder dat VaultX antwoordt: een access list of "
-            "forward-auth op de host, of een node met oudere code (tijdens een update). De apps krijgen zo "
-            "geen live sync."
+        msg = _(
+            (
+                "{url} refuses the WebSocket ({status}) without VaultX answering: an access list or "
+                "forward-auth on the host, or a node with older code (during an update). The apps get "
+                "no live sync this way."
+            ),
+            url=url,
+            status=result.status,
         )
     elif result.outcome == "error":
-        msg = f"{url} antwoordt {result.status}: de proxy bereikt VaultX niet voor de WebSocket."
+        msg = _(
+            "{url} answers {status}: the proxy doesn't reach VaultX for the WebSocket.",
+            url=url,
+            status=result.status,
+        )
     else:
-        what = "een gewone pagina" if result.status == 200 else f"een {result.status}"
+        what = _("a normal page") if result.status == 200 else _("a {status}", status=result.status)
         if npm_gaps and any(npm_gaps):
-            fix = "Los eerst de melding 'websockets' bij npm op. Blijft het daarna, dan: " + LIVE_NODES
-        elif npm_gaps:
-            fix = "NPM geeft de upgrade door, dus valt hij weg op de nodes: " + LIVE_NODES
-        else:
-            fix = (
-                "Zet in NPM Websockets Support aan op de host van VaultX (met een eigen location / in "
-                "Advanced: zie docs/bitwarden.md, Live synchronisatie). Staat dat goed, dan: " + LIVE_NODES
+            fix = _("First resolve the 'websockets' finding of npm. If it persists after that: ") + _(
+                LIVE_NODES
             )
-        msg = (
-            f"Via {url} komt de WebSocket-upgrade niet aan bij VaultX ({what} in plaats van de hub): de "
-            f"Bitwarden-apps krijgen geen live sync en VaultX logt 404 op GET /notifications/hub. {fix}"
+        elif npm_gaps:
+            fix = _("NPM passes the upgrade on, so it gets lost on the nodes: ") + _(LIVE_NODES)
+        else:
+            fix = _(
+                "Turn on Websockets Support in NPM on the VaultX host (with your own location / in "
+                "Advanced: see docs/bitwarden.md, Live sync). If that's set correctly: "
+            ) + _(LIVE_NODES)
+        msg = _(
+            (
+                "Through {url} the WebSocket upgrade doesn't reach VaultX ({what} instead of the hub): "
+                "the Bitwarden apps get no live sync and VaultX logs 404 on GET /notifications/hub. "
+                "{fix}"
+            ),
+            url=url,
+            what=what,
+            fix=fix,
         )
     return [Finding("live-sync", WARN, msg)]
 
@@ -805,11 +990,18 @@ async def _anonymous_hub(base: str) -> list[Finding]:
         Finding(
             "live-sync",
             WARN,
-            f"Inloggen met apparaat: via {url} komt de WebSocket-upgrade niet aan bij VaultX ("
-            f"{result.status or result.outcome}). Het nieuwe toestel hoort dan niet dat je de aanmelding "
-            "goedkeurde: de Bitwarden-extensie, de desktop-app en de webkluis van Bitwarden blijven wachten "
-            "(de gsm-apps vragen het zelf op en werken wel). Zet in NPM Websockets Support aan, of gebruik "
-            "Herstellen bij de melding 'websockets' van npm. Op de nodes: " + LIVE_NODES,
+            _(
+                (
+                    "Log in with device: through {url} the WebSocket upgrade doesn't reach VaultX "
+                    "({value}). The new device then doesn't hear that you approved the sign-in: the "
+                    "Bitwarden extension, the desktop app and the Bitwarden web vault keep waiting (the "
+                    "mobile apps ask for it themselves and do work). Turn on Websockets Support in NPM, or "
+                    "use Repair on the 'websockets' finding of npm. On the nodes: "
+                ),
+                url=url,
+                value=result.status or result.outcome,
+            )
+            + _(LIVE_NODES),
         )
     ]
 
@@ -825,7 +1017,7 @@ async def _proxy(settings: Settings) -> list[Finding]:
 async def _api_keys(db: AsyncSession) -> list[Finding]:
     flagged = await ApiKeyService(db).flagged()
     if not flagged:
-        return [Finding("api-sleutels", OK, "Alle sleutels verlopen en worden gebruikt")]
+        return [Finding("api-sleutels", OK, _("All keys expire and are in use"))]
     out = []
     for key, warnings in flagged:
         owner = await db.get(User, key.user_id)
@@ -834,8 +1026,16 @@ async def _api_keys(db: AsyncSession) -> list[Finding]:
             Finding(
                 "api-sleutels",
                 WARN,
-                f"{key.name} ({key.prefix}…, van {who}): {', '.join(warnings)}. Trek hem in op je "
-                "gebruikerspagina als je hem niet meer nodig hebt.",
+                _(
+                    (
+                        "{name} ({prefix}…, of {who}): {value}. Revoke it on your user page if you no "
+                        "longer need it."
+                    ),
+                    name=key.name,
+                    prefix=key.prefix,
+                    who=who,
+                    value=", ".join(warnings),
+                ),
             )
         )
     return out
@@ -872,14 +1072,17 @@ async def _plugins(db: AsyncSession, settings: Settings) -> list[Finding]:
                 Finding(
                     "plugins",
                     INFO,
-                    f"{r['name']} staat aan maar werkt niet: wacht op {', '.join(r['blocked_by'])} "
-                    "(Instellingen > Plugins)",
+                    _(
+                        "{name} is on but doesn't work: waiting for {value} (Settings > Plugins)",
+                        name=r["name"],
+                        value=", ".join(r["blocked_by"]),
+                    ),
                 )
             )
     # Een plugin die standaard uit staat (push) en nooit aangezet werd, is geen keuze om te melden.
     off = [r["key"] for r in rows if not r["switched_on"] and r["source"] != "standaard"]
     if off:
-        out.append(Finding("plugins", INFO, f"Uitgeschakeld: {', '.join(off)}"))
+        out.append(Finding("plugins", INFO, _("Switched off: {value}", value=", ".join(off))))
     # Backlog 110: VaultX Sync-toestellen die de laatste 24 uur tegen de limiet liepen.
     try:
         throttled = await _sync_throttled_devices(db)
@@ -891,15 +1094,21 @@ async def _plugins(db: AsyncSession, settings: Settings) -> list[Finding]:
             Finding(
                 "plugins",
                 INFO,
-                f"VaultX Sync: {throttled} toestel(len) liepen de laatste 24 uur tegen de limiet van "
-                f"{settings.notes_sync_rate_per_minute} aanvragen per minuut (sync-interval nakijken)",
+                _(
+                    (
+                        "VaultX Sync: {throttled} device(s) hit the limit of {notes_sync_rate_per_minute} "
+                        "requests per minute in the last 24 hours (check the sync interval)"
+                    ),
+                    throttled=throttled,
+                    notes_sync_rate_per_minute=settings.notes_sync_rate_per_minute,
+                ),
             )
         )
     if not out:
         default_off = [r["key"] for r in rows if not r["switched_on"]]
         on = len(rows) - len(default_off)
-        rest = f" (standaard uit: {', '.join(default_off)})" if default_off else ""
-        out.append(Finding("plugins", OK, f"Alle {on} plugins staan aan{rest}"))
+        rest = _(" (off by default: {value})", value=", ".join(default_off)) if default_off else ""
+        out.append(Finding("plugins", OK, _("All {on} plugins are on{rest}", on=on, rest=rest)))
     return out
 
 
@@ -914,34 +1123,63 @@ async def _media(db: AsyncSession, settings: Settings) -> list[Finding]:
     if not h["enabled"] or not h["configured"]:
         return []
     if h["last_ok"] is False:
-        out = [Finding("media-sync", WARN, f"Laatste snapshot naar media mislukt: {h['last_error']}")]
+        out = [
+            Finding(
+                "media-sync",
+                WARN,
+                _("Last snapshot to media failed: {last_error}", last_error=h["last_error"]),
+            )
+        ]
     elif h["stale"]:
-        when = "nog nooit" if h["age_hours"] is None else f"{h['age_hours']:.0f} uur geleden"
-        out = [Finding("media-sync", WARN, f"Laatste gelukte snapshot naar media: {when}")]
+        when = (
+            _("never yet")
+            if h["age_hours"] is None
+            else _("{age_hours} hours ago", age_hours=f"{h['age_hours']:.0f}")
+        )
+        out = [Finding("media-sync", WARN, _("Last successful snapshot to media: {when}", when=when))]
     elif h["age_hours"] is None:
-        out = [Finding("media-sync", INFO, "Nog geen snapshot naar media (geen interval ingesteld)")]
+        out = [Finding("media-sync", INFO, _("No snapshot to media yet (no interval set)"))]
     else:
-        out = [Finding("media-sync", OK, f"Laatste snapshot naar media {h['age_hours']:.0f} uur geleden")]
+        out = [
+            Finding(
+                "media-sync",
+                OK,
+                _("Last snapshot to media {age_hours} hours ago", age_hours=f"{h['age_hours']:.0f}"),
+            )
+        ]
     if h["too_big"]:
         mb = h["size_bytes"] / 1024 / 1024
         out.append(
             Finding(
                 "media-sync",
                 WARN,
-                f"Snapshot is {mb:.0f} MB (grens VAULTX_MEDIA_SYNC_WARN_MB = "
-                f"{h['size_warn_bytes'] // 1048576}); "
-                "kijk naar grote bijlagen",
+                _(
+                    (
+                        "Snapshot is {mb} MB (limit VAULTX_MEDIA_SYNC_WARN_MB = {value}); look at large "
+                        "attachments"
+                    ),
+                    mb=f"{mb:.0f}",
+                    value=h["size_warn_bytes"] // 1048576,
+                ),
             )
         )
     # Backlog 83: werkt de snapshot echt? (python -m app.cli media-verify, timer)
     if h["last_verify_at"] is None:
         out.append(
-            Finding("media-sync", INFO, "Snapshot nog nooit gecontroleerd (python -m app.cli media-verify)")
+            Finding("media-sync", INFO, _("Snapshot never checked yet (python -m app.cli media-verify)"))
         )
     elif h["last_verify_level"] in ("fail", "warn"):
-        what = "mislukt" if h["last_verify_level"] == "fail" else "met opmerkingen"
+        what = _("failed") if h["last_verify_level"] == "fail" else _("with remarks")
         out.append(
-            Finding("media-sync", WARN, f"Laatste controle van de snapshot {what}: {h['last_verify_error']}")
+            Finding(
+                "media-sync",
+                WARN,
+                _(
+                    "Last check of the snapshot {what}: {last_verify_error}",
+                    what=what,
+                    last_verify_error=h["last_verify_error"],
+                ),
+            )
         )
     else:
         age = (datetime.now(UTC) - h["last_verify_at"]).total_seconds() / 3600
@@ -951,14 +1189,21 @@ async def _media(db: AsyncSession, settings: Settings) -> list[Finding]:
                 Finding(
                     "media-sync",
                     WARN,
-                    f"Laatste controle van de snapshot is {age / 24:.0f} dagen oud: draait "
-                    "vaultx-media-verify.timer nog? (systemctl list-timers)",
+                    _(
+                        (
+                            "Last check of the snapshot is {value} days old: is vaultx-media-verify.timer "
+                            "still running? (systemctl list-timers)"
+                        ),
+                        value=f"{age / 24:.0f}",
+                    ),
                 )
             )
         else:
             out.append(
                 Finding(
-                    "media-sync", OK, f"Snapshot gecontroleerd {age:.0f} uur geleden (geopend en vergeleken)"
+                    "media-sync",
+                    OK,
+                    _("Snapshot checked {age} hours ago (opened and compared)", age=f"{age:.0f}"),
                 )
             )
     return out
@@ -985,8 +1230,10 @@ async def _push(db: AsyncSession, settings: Settings) -> list[Finding]:
             Finding(
                 "push",
                 WARN,
-                "Pushmeldingen staan aan, maar zonder installatie-id en -sleutel (Integraties > "
-                "Pushmeldingen op gsm): er gaat niets naar de gsm's",
+                _(
+                    "Push notifications are on, but without installation id and key (Integrations > "
+                    "Push notifications on phones): nothing goes to the phones"
+                ),
             )
         ]
     try:
@@ -1012,8 +1259,14 @@ async def _push(db: AsyncSession, settings: Settings) -> list[Finding]:
         Finding(
             "push",
             OK,
-            f"Relay van Bitwarden ({cfg.region_label}): installatie-id en -sleutel geldig; "
-            f"{done} gsm('s) aangemeld voor pushmeldingen",
+            _(
+                (
+                    "Bitwarden relay ({region_label}): installation id and key valid; {done} phone(s) "
+                    "registered for push notifications"
+                ),
+                region_label=cfg.region_label,
+                done=done,
+            ),
         )
     ]
     if waiting:
@@ -1021,7 +1274,10 @@ async def _push(db: AsyncSession, settings: Settings) -> list[Finding]:
             Finding(
                 "push",
                 INFO,
-                f"{waiting} gsm('s) met een pushtoken nog niet aangemeld (bij de volgende wijziging)",
+                _(
+                    "{waiting} phone(s) with a push token not registered yet (at the next change)",
+                    waiting=waiting,
+                ),
             )
         )
     elif not done:
@@ -1029,13 +1285,17 @@ async def _push(db: AsyncSession, settings: Settings) -> list[Finding]:
             Finding(
                 "push",
                 INFO,
-                "Nog geen gsm aangemeld: log op je gsm uit en opnieuw in in de Bitwarden-app "
-                "(docs/bitwarden-gsm.md)",
+                _(
+                    "No phone registered yet: log out and back in to the Bitwarden app on your phone "
+                    "(docs/bitwarden-gsm.md)"
+                ),
             )
         )
     last = push_relay.last_result()
     if last and not last["ok"]:
-        out.append(Finding("push", WARN, f"Laatste poging op deze node mislukt: {last['message']}"))
+        out.append(
+            Finding("push", WARN, _("Last attempt on this node failed: {message}", message=last["message"]))
+        )
     return out
 
 
@@ -1059,15 +1319,27 @@ async def _ntfy(db: AsyncSession, settings: Settings) -> list[Finding]:
         return []
     t = ntfy.target(settings)
     if t is None:
-        return [Finding("ntfy", INFO, "Melden staat uit: geen NTFY_TOKEN (of in Integraties > Meldingen)")]
-    level = ntfy.PRIORITY_LABELS.get(settings.ntfy_min_priority, str(settings.ntfy_min_priority))
+        return [
+            Finding(
+                "ntfy", INFO, _("Notifications are off: no NTFY_TOKEN (or in Integrations > Notifications)")
+            )
+        ]
+    level = _(ntfy.PRIORITY_LABELS.get(settings.ntfy_min_priority, str(settings.ntfy_min_priority)))
     out = [
         Finding(
             "ntfy",
             OK,
-            f"Meldingen naar topic {t.topic} op {t.base} ({'met' if t.token else 'zonder'} token, "
-            f"vanaf prioriteit {level}; infra: "
-            f"{'ook VaultX (VAULTX_NTFY_INFRA)' if ntfy.infra_on(settings) else 'ClusterForge'})",
+            _(
+                (
+                    "Notifications to topic {topic} on {base} ({value} token, from priority {level}; "
+                    "infra: {value2})"
+                ),
+                topic=t.topic,
+                base=t.base,
+                value="met" if t.token else "zonder",
+                level=level,
+                value2=_("VaultX too (VAULTX_NTFY_INFRA)") if ntfy.infra_on(settings) else "ClusterForge",
+            ),
         )
     ]
     # Een oude waarde in Integraties wint van wat ClusterForge zet: dat valt anders niet op.
@@ -1083,19 +1355,36 @@ async def _ntfy(db: AsyncSession, settings: Settings) -> list[Finding]:
                 Finding(
                     "ntfy",
                     WARN,
-                    f"Integraties > Meldingen (ntfy) overschrijft {name} uit de omgeving; klik daar *Wissen* "
-                    "als ClusterForge de juiste waarde zet",
+                    _(
+                        (
+                            "Integrations > Notifications (ntfy) overrides {name} from the environment; "
+                            "click *Clear* there if ClusterForge sets the right value"
+                        ),
+                        name=name,
+                    ),
                 )
             )
     try:
         async with httpx.AsyncClient(timeout=ntfy.TIMEOUT, transport=ntfy.TRANSPORT) as client:
             r = await client.get(f"{t.base}/v1/health")
         if r.status_code >= 500:
-            out.append(Finding("ntfy", WARN, f"ntfy op {t.base} antwoordt {r.status_code}"))
+            out.append(
+                Finding(
+                    "ntfy",
+                    WARN,
+                    _("ntfy on {base} answers {status_code}", base=t.base, status_code=r.status_code),
+                )
+            )
         elif r.status_code == 200 and r.json().get("healthy") is False:
-            out.append(Finding("ntfy", WARN, f"ntfy op {t.base} meldt zichzelf ongezond"))
+            out.append(Finding("ntfy", WARN, _("ntfy on {base} reports itself unhealthy", base=t.base)))
     except Exception as exc:  # noqa: BLE001
-        out.append(Finding("ntfy", WARN, f"ntfy op {t.base} niet bereikbaar ({type(exc).__name__})"))
+        out.append(
+            Finding(
+                "ntfy",
+                WARN,
+                _("ntfy on {base} not reachable ({name__})", base=t.base, name__=type(exc).__name__),
+            )
+        )
     try:
         status = await ntfy.outbox_status()
     except Exception:  # noqa: BLE001 - tabel nog niet gemigreerd
@@ -1106,8 +1395,11 @@ async def _ntfy(db: AsyncSession, settings: Settings) -> list[Finding]:
             Finding(
                 "ntfy",
                 WARN,
-                f"{status['waiting']} melding(en) wachten om opnieuw verstuurd te worden "
-                f"(laatste fout: {status['last_error'] or 'onbekend'})",
+                _(
+                    "{waiting} notification(s) waiting to be sent again (last error: {value})",
+                    waiting=status["waiting"],
+                    value=status["last_error"] or _("unknown"),
+                ),
             )
         )
     return out
@@ -1138,8 +1430,13 @@ async def _bitwarden_sso(db: AsyncSession, settings: Settings) -> list[Finding]:
             Finding(
                 name,
                 WARN,
-                f"VAULTX_PUBLIC_URL is {settings.public_url}: de Bitwarden-apps willen https, dus "
-                "aanmelden via Authentik lukt daar niet",
+                _(
+                    (
+                        "VAULTX_PUBLIC_URL is {public_url}: the Bitwarden apps want https, so signing in "
+                        "through Authentik doesn't work there"
+                    ),
+                    public_url=settings.public_url,
+                ),
             )
         )
     linked = or_(User.oidc_issuer.is_not(None), exists().where(UserIdentity.user_id == User.id))
@@ -1157,15 +1454,24 @@ async def _bitwarden_sso(db: AsyncSession, settings: Settings) -> list[Finding]:
         )
     except Exception:  # noqa: BLE001 - kolom login_via nog niet gemigreerd (0060)
         await db.rollback()
-        return out + [Finding(name, INFO, "Niet nagekeken: de database staat nog niet op migratie 0060")]
-    where = f"server-URL {settings.public_url}, SSO-identificatie {bitwarden_sso.IDENTIFIER}"
+        return out + [Finding(name, INFO, _("Not checked: the database is not at migration 0060 yet"))]
+    where = _(
+        "server URL {public_url}, SSO identifier {IDENTIFIER}",
+        public_url=settings.public_url,
+        IDENTIFIER=bitwarden_sso.IDENTIFIER,
+    )
     if not ready:
         out.append(
             Finding(
                 name,
                 INFO,
-                "Aan, maar nog geen enkel actief account met kluis hangt aan een Authentik-account "
-                f"(gebruikersmenu > Authentik-accounts); {where}",
+                _(
+                    (
+                        "On, but no active account with a vault is linked to an Authentik account yet "
+                        "(user menu > Authentik accounts); {where}"
+                    ),
+                    where=where,
+                ),
             )
         )
     else:
@@ -1173,8 +1479,15 @@ async def _bitwarden_sso(db: AsyncSession, settings: Settings) -> list[Finding]:
             Finding(
                 name,
                 OK,
-                f"{ready} account(s) met kluis kunnen via Authentik aanmelden in de Bitwarden-apps, "
-                f"{used} app(s) deden dat al; {where}",
+                _(
+                    (
+                        "{ready} account(s) with a vault can sign in through Authentik in the Bitwarden "
+                        "apps, {used} app(s) already did; {where}"
+                    ),
+                    ready=ready,
+                    used=used,
+                    where=where,
+                ),
             )
         )
     return out
@@ -1207,20 +1520,36 @@ async def _bitwarden(db: AsyncSession, settings: Settings) -> list[Finding]:
             Finding(
                 "bitwarden",
                 OK,
-                f"{len(apps)} Bitwarden-app(s) actief, geen enkele ouder dan de geteste versie "
-                f"{BITWARDEN_TESTED}",
+                _(
+                    "{value} Bitwarden app(s) active, none older than the tested version {BITWARDEN_TESTED}",
+                    value=len(apps),
+                    BITWARDEN_TESTED=BITWARDEN_TESTED,
+                ),
             )
         ]
     names = "; ".join(
-        f"{d.name} ({device_type_name(d.type)} {d.client_version}, van {email or username or '?'})"
+        _(
+            "{name} ({value} {client_version}, of {value2})",
+            name=d.name,
+            value=device_type_name(d.type),
+            client_version=d.client_version,
+            value2=email or username or "?",
+        )
         for d, email, username in old
     )
     return [
         Finding(
             "bitwarden",
             INFO,
-            f"{len(old)} Bitwarden-app(s) ouder dan de geteste versie {BITWARDEN_TESTED}: {names}. "
-            "Ze werken meestal nog; werk ze bij (Mijn kluis > apparaten toont het per toestel).",
+            _(
+                (
+                    "{value} Bitwarden app(s) older than the tested version {BITWARDEN_TESTED}: {names}. "
+                    "They usually still work; update them (My vault > devices shows it per device)."
+                ),
+                value=len(old),
+                BITWARDEN_TESTED=BITWARDEN_TESTED,
+                names=names,
+            ),
         )
     ]
 
@@ -1237,8 +1566,7 @@ async def _nodes(db: AsyncSession) -> list[Finding]:
             Finding(
                 "nodes",
                 INFO,
-                "Nog geen enkele node gemeld: de service meldt zich bij het opstarten en daarna om de "
-                "5 minuten",
+                _("No node has reported yet: the service reports at startup and then every 5 minutes"),
             )
         )
     elif st.mixed:
@@ -1246,15 +1574,25 @@ async def _nodes(db: AsyncSession) -> list[Finding]:
             Finding(
                 "nodes",
                 WARN,
-                f"Niet alle nodes draaien dezelfde commit: {st.describe()}. Pas de update toe op elke "
-                "node (ClusterForge > Wijzigen > Toepassen) of herstart cf-vaultx.service op de node "
-                "die achterloopt.",
+                _(
+                    (
+                        "Not all nodes run the same commit: {value}. Apply the update to every node "
+                        "(ClusterForge > Change > Apply) or restart cf-vaultx.service on the node that is "
+                        "behind."
+                    ),
+                    value=st.describe(),
+                ),
             )
         )
     else:
         [sha] = st.commits
         names = ", ".join(r.name for r in st.active)
-        msg = f"{len(st.active)} node(s) actief, allemaal commit {nodes.short(sha)}: {names}"
+        msg = _(
+            "{value} node(s) active, all on commit {value2}: {names}",
+            value=len(st.active),
+            value2=nodes.short(sha),
+            names=names,
+        )
         out.append(Finding("nodes", OK, msg))
     # Na een update staat de nieuwe code op schijf; meldt de service hier de oude, dan herstartte hij niet.
     here = next((r for r in st.active if r.name == nodes.node_name()), None)
@@ -1264,47 +1602,61 @@ async def _nodes(db: AsyncSession) -> list[Finding]:
             Finding(
                 "nodes",
                 WARN,
-                f"De service op deze node ({here.name}) draait nog commit {nodes.short(here.commit_sha)}, "
-                f"maar de code hier is {nodes.short(disk)}: herstart cf-vaultx.service.",
+                _(
+                    (
+                        "The service on this node ({name}) still runs commit {value}, but the code here is "
+                        "{value2}: restart cf-vaultx.service."
+                    ),
+                    name=here.name,
+                    value=nodes.short(here.commit_sha),
+                    value2=nodes.short(disk),
+                ),
             )
         )
     if st.stale:
         gone = "; ".join(
-            f"{r.name} (laatst {r.last_seen_at.astimezone(UTC):%Y-%m-%d %H:%M} UTC, "
-            f"commit {nodes.short(r.commit_sha)})"
+            _(
+                "{name} (last {value} UTC, commit {value2})",
+                name=r.name,
+                value=f"{r.last_seen_at.astimezone(UTC):%Y-%m-%d %H:%M}",
+                value2=nodes.short(r.commit_sha),
+            )
             for r in st.stale
         )
-        out.append(Finding("nodes", INFO, f"Meldt zich niet meer (gestopt of verwijderd?): {gone}"))
+        out.append(Finding("nodes", INFO, _("No longer reports (stopped or removed?): {gone}", gone=gone)))
     return out
 
 
 def clock_advice(names: list[str], every_node: bool) -> str:
     """Wat te doen als de klok van een node afwijkt (doctor en dashboard, backlog 254)."""
     if every_node:
-        return (
-            "Alle nodes wijken evenveel af: waarschijnlijk loopt de klok van de databaseserver zelf fout. "
-            "Kijk daar of de tijd gesynchroniseerd wordt"
+        return _(
+            "All nodes are off by the same amount: the clock of the database server itself is "
+            "probably wrong. Check there whether the time is synchronized"
         )
     which = " en ".join(names)
-    return (
-        f"Zet tijdsynchronisatie aan voor {which}: in een LXC-container komt de klok van de Proxmox-host "
-        "(chronyc tracking op die host), op een VM of server moet timedatectl status "
-        "'System clock synchronized: yes' tonen (anders timedatectl set-ntp true of chrony)"
+    return _(
+        (
+            "Turn on time synchronization for {which}: in an LXC container the clock comes from the "
+            "Proxmox host (chronyc tracking on that host), on a VM or server timedatectl status must "
+            "show 'System clock synchronized: yes' (otherwise timedatectl set-ntp true or chrony)"
+        ),
+        which=which,
     )
 
 
 _SCOPE_NAMES = {
-    "login": "voor het VaultX-login",
-    "vault": "voor de kluis",
-    "unlock": "om de kluis te ontgrendelen",
+    "login": N_("for the VaultX login"),
+    "vault": N_("for the vault"),
+    "unlock": N_("to unlock the vault"),
 }
 _LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1")
 
 
 def _keys_text(counts: dict[str, int]) -> str:
     total = sum(counts.values())
-    parts = ", ".join(f"{n} {_SCOPE_NAMES.get(scope, scope)}" for scope, n in sorted(counts.items()) if n)
-    return f"{total} beveiligingssleutel(s) en passkey(s) ({parts})"
+    parts = ", ".join(f"{n} {_(_SCOPE_NAMES.get(scope, scope))}" for scope, n in sorted(counts.items()) if n)
+    return _("{total} security key(s) and passkey(s) ({parts})", total=total, parts=parts)
 
 
 def _is_ip(host: str) -> bool:
@@ -1331,23 +1683,36 @@ async def _passkeys(db: AsyncSession, settings: Settings) -> list[Finding]:
     rows = await db.execute(select(WebAuthnCredential.scope, func.count()).group_by(WebAuthnCredential.scope))
     counts = {str(scope): int(n) for scope, n in rows.all()}
     total = sum(counts.values())
-    have = f" Er zijn al {_keys_text(counts)}: die werken dan niet." if total else ""
+    have = _(" There are already {value}: those then don't work.", value=_keys_text(counts)) if total else ""
     public = urlsplit(settings.public_url)
     host = (public.hostname or "").lower()
     rp = webauthn.rp_id(settings)
     if rp is None:
         why = (
-            f"VAULTX_WEBAUTHN_RP_ID is een IP-adres ({settings.webauthn_rp_id})"
+            _(
+                "VAULTX_WEBAUTHN_RP_ID is an IP address ({webauthn_rp_id})",
+                webauthn_rp_id=settings.webauthn_rp_id,
+            )
             if settings.webauthn_rp_id
-            else f"VaultX heeft enkel een IP-adres als adres ({settings.public_origin})"
+            else _(
+                "VaultX only has an IP address as its address ({public_origin})",
+                public_origin=settings.public_origin,
+            )
         )
         return [
             Finding(
                 name,
                 WARN if total else INFO,
-                f"{why}: beveiligingssleutels en passkeys werken enkel op een domeinnaam. De tweede stap "
-                "loopt dan via de authenticator-app of de herstelcode. Wil je ze wel: geef VaultX een "
-                "domeinnaam (bv. via NPM) en zet die in VAULTX_PUBLIC_URL." + have,
+                _(
+                    (
+                        "{why}: security keys and passkeys only work on a domain name. The second step "
+                        "then goes through the authenticator app or the recovery code. If you do want "
+                        "them: give VaultX a domain name (e.g. through NPM) and set it in "
+                        "VAULTX_PUBLIC_URL."
+                    ),
+                    why=why,
+                )
+                + have,
             )
         ]
     out: list[Finding] = []
@@ -1356,9 +1721,16 @@ async def _passkeys(db: AsyncSession, settings: Settings) -> list[Finding]:
             Finding(
                 name,
                 WARN,
-                f"VAULTX_PUBLIC_URL is {settings.public_origin}: browsers geven beveiligingssleutels en "
-                "passkeys enkel over https (of op localhost). Zet https vóór VaultX (bv. NPM met een "
-                f"certificaat) en VAULTX_PUBLIC_URL op https://{host}." + have,
+                _(
+                    (
+                        "VAULTX_PUBLIC_URL is {public_origin}: browsers only offer security keys and "
+                        "passkeys over https (or on localhost). Put https in front of VaultX (e.g. NPM "
+                        "with a certificate) and set VAULTX_PUBLIC_URL to https://{host}."
+                    ),
+                    public_origin=settings.public_origin,
+                    host=host,
+                )
+                + have,
             )
         )
     if host and not _under(host, rp):
@@ -1366,9 +1738,16 @@ async def _passkeys(db: AsyncSession, settings: Settings) -> list[Finding]:
             Finding(
                 name,
                 WARN,
-                f"De rp-id {rp} (VAULTX_WEBAUTHN_RP_ID) past niet bij het adres van VaultX ({host}): de "
-                f"browser weigert dan elke sleutel. Laat VAULTX_WEBAUTHN_RP_ID leeg (dan geldt {host}) of "
-                f"zet er {host} of een hoger domein van in." + have,
+                _(
+                    (
+                        "The rp-id {rp} (VAULTX_WEBAUTHN_RP_ID) doesn't match the address of VaultX "
+                        "({host}): the browser then refuses every key. Leave VAULTX_WEBAUTHN_RP_ID empty "
+                        "(then {host} applies) or set it to {host} or a parent domain of it."
+                    ),
+                    rp=rp,
+                    host=host,
+                )
+                + have,
             )
         )
     if "." not in rp and rp != "localhost":
@@ -1376,9 +1755,15 @@ async def _passkeys(db: AsyncSession, settings: Settings) -> list[Finding]:
             Finding(
                 name,
                 WARN,
-                f"De rp-id {rp} heeft geen punt: browsers weigeren zo'n naam (enkel localhost mag). Gebruik "
-                "een volledige domeinnaam, bv. vaultx.example.com, in VAULTX_PUBLIC_URL of "
-                "VAULTX_WEBAUTHN_RP_ID." + have,
+                _(
+                    (
+                        "The rp-id {rp} has no dot: browsers refuse such a name (only localhost is "
+                        "allowed). Use a full domain name, e.g. vaultx.example.com, in VAULTX_PUBLIC_URL "
+                        "or VAULTX_WEBAUTHN_RP_ID."
+                    ),
+                    rp=rp,
+                )
+                + have,
             )
         )
     works = [
@@ -1387,13 +1772,20 @@ async def _passkeys(db: AsyncSession, settings: Settings) -> list[Finding]:
         if urlsplit(o).scheme == "https" or (urlsplit(o).hostname or "") in _LOCAL_HOSTS
     ]
     if not out:
-        keys = _keys_text(counts) if total else "nog geen beveiligingssleutels of passkeys"
+        keys = _keys_text(counts) if total else _("no security keys or passkeys yet")
         out.append(
             Finding(
                 name,
                 OK,
-                f"Beveiligingssleutels en passkeys hangen aan {rp} en werken op {', '.join(works)}; {keys}. "
-                "Verander je die domeinnaam, dan moet iedereen ze opnieuw registreren",
+                _(
+                    (
+                        "Security keys and passkeys are tied to {rp} and work on {value}; {keys}. If you "
+                        "change that domain name, everyone has to register them again"
+                    ),
+                    rp=rp,
+                    value=", ".join(works),
+                    keys=keys,
+                ),
             )
         )
     elsewhere = []
@@ -1401,19 +1793,25 @@ async def _passkeys(db: AsyncSession, settings: Settings) -> list[Finding]:
         u = urlsplit(origin)
         h = (u.hostname or "").lower()
         if _is_ip(h):
-            elsewhere.append(f"{origin} (een IP-adres)")
+            elsewhere.append(_("{origin} (an IP address)", origin=origin))
         elif not _under(h, rp):
-            elsewhere.append(f"{origin} (valt niet onder {rp})")
+            elsewhere.append(_("{origin} (not under {rp})", origin=origin, rp=rp))
         elif u.scheme != "https" and h not in _LOCAL_HOSTS:
-            elsewhere.append(f"{origin} (geen https)")
+            elsewhere.append(_("{origin} (no https)", origin=origin))
     if elsewhere:
         out.append(
             Finding(
                 name,
                 INFO,
-                "Op deze extra adressen (VAULTX_EXTRA_ORIGINS) werken beveiligingssleutels en passkeys niet: "
-                f"{'; '.join(elsewhere)}. Daar loopt de tweede stap via de authenticator-app of de "
-                f"herstelcode; gebruik een https-adres onder {rp} als je ze daar ook wil",
+                _(
+                    (
+                        "On these extra addresses (VAULTX_EXTRA_ORIGINS) security keys and passkeys don't "
+                        "work: {value}. There the second step goes through the authenticator app or the "
+                        "recovery code; use an https address under {rp} if you want them there too"
+                    ),
+                    value="; ".join(elsewhere),
+                    rp=rp,
+                ),
             )
         )
     return out
@@ -1437,8 +1835,10 @@ async def _clock(db: AsyncSession) -> list[Finding]:
             Finding(
                 "klok",
                 INFO,
-                "Nog geen meting: elke node meet zijn klok tegenover de database bij zijn melding (om de "
-                "5 minuten)",
+                _(
+                    "No measurement yet: every node measures its clock against the database when it "
+                    "reports (every 5 minutes)"
+                ),
             )
         ]
     worst_name, worst = max(sorted(offsets.items()), key=lambda kv: abs(kv[1]))
@@ -1448,15 +1848,22 @@ async def _clock(db: AsyncSession) -> list[Finding]:
             Finding(
                 "klok",
                 OK,
-                f"De klok van {len(offsets)} node(s) loopt gelijk met de database (grootste verschil "
-                f"{nodes.format_offset(worst)} op {worst_name})",
+                _(
+                    (
+                        "The clock of {value} node(s) is in sync with the database (largest difference "
+                        "{value2} on {worst_name})"
+                    ),
+                    value=len(offsets),
+                    value2=nodes.format_offset(worst),
+                    worst_name=worst_name,
+                ),
             )
         ]
     listed = ", ".join(f"{name} {nodes.format_offset(ms)}" for name, ms in off.items())
     effect = (
-        "Codes van tweestapsverificatie en aanmeldingen van de Bitwarden-apps mislukken nu op die node(s)"
+        _("Two-step login codes and sign-ins of the Bitwarden apps now fail on that node(s)")
         if abs(worst) >= nodes.CLOCK_BREAKS_MS
-        else "Vanaf 30 s mislukken codes van tweestapsverificatie en aanmeldingen van de Bitwarden-apps"
+        else _("From 30 s on, two-step login codes and sign-ins of the Bitwarden apps fail")
     )
     spread = max(off.values()) - min(off.values())
     every = len(offsets) > 1 and len(off) == len(offsets) and spread < nodes.CLOCK_WARN_MS
@@ -1464,8 +1871,12 @@ async def _clock(db: AsyncSession) -> list[Finding]:
         Finding(
             "klok",
             WARN,
-            f"De klok wijkt af van die van de database: {listed}. {effect}. "
-            f"{clock_advice(list(off), every)}.",
+            _(
+                "The clock differs from the database's: {listed}. {effect}. {value}.",
+                listed=listed,
+                effect=effect,
+                value=clock_advice(list(off), every),
+            ),
         )
     ]
 
@@ -1480,8 +1891,8 @@ async def _jobs(db: AsyncSession, settings: Settings, now: datetime | None = Non
     now = now or datetime.now(UTC)
     data = await job_runs.overview(db, settings, now)
     if not data["table"]:
-        return [Finding(name, INFO, "Nog geen gegevens: de tabel komt met migratie 0081")]
-    log_hint = "De log van de node zegt waarom (journalctl -u cf-vaultx.service)."
+        return [Finding(name, INFO, _("No data yet: the table comes with migration 0081"))]
+    log_hint = _("The node's log says why (journalctl -u cf-vaultx.service).")
     out: list[Finding] = []
     counts = {"ok": 0, "waiting": 0, "off": 0}
     for job in data["jobs"]:
@@ -1489,30 +1900,54 @@ async def _jobs(db: AsyncSession, settings: Settings, now: datetime | None = Non
         every = job_runs.age(timedelta(seconds=job["period_seconds"] or 0))
         newest = max(runs, key=lambda r: r["finished_at"], default=None)
         if state == "late" and newest is None:
-            out.append(Finding(name, WARN, f"{label} liep nog nooit (verwacht om de {every}). {log_hint}"))
+            out.append(
+                Finding(
+                    name,
+                    WARN,
+                    _(
+                        "{label} never ran (expected every {every}). {log_hint}",
+                        label=label,
+                        every=every,
+                        log_hint=log_hint,
+                    ),
+                )
+            )
         elif state == "late":
             ago = job_runs.age(now - newest["finished_at"])
             out.append(
                 Finding(
                     name,
                     WARN,
-                    f"{label} liep al {ago} niet meer (verwacht om de {every}; laatst op {newest['node']}). "
-                    f"{log_hint}",
+                    _(
+                        "{label} hasn't run for {ago} (expected every {every}; last on {node}). {log_hint}",
+                        label=label,
+                        ago=ago,
+                        every=every,
+                        node=newest["node"],
+                        log_hint=log_hint,
+                    ),
                 )
             )
         elif state == "failing":
             assert newest is not None
             last_ok = (
-                f"laatst gelukt {job_runs.age(now - newest['last_ok_at'])} geleden"
+                _("last succeeded {value} ago", value=job_runs.age(now - newest["last_ok_at"]))
                 if newest["last_ok_at"]
-                else "nog nooit gelukt"
+                else _("never succeeded yet")
             )
             out.append(
                 Finding(
                     name,
                     WARN,
-                    f"{label} mislukte {newest['failures']} keer na elkaar op {newest['node']} "
-                    f"({newest['error'] or 'fout'}; {last_ok}). {log_hint}",
+                    _(
+                        "{label} failed {failures} times in a row on {node} ({value}; {last_ok}). {log_hint}",
+                        label=label,
+                        failures=newest["failures"],
+                        node=newest["node"],
+                        value=newest["error"] or "fout",
+                        last_ok=last_ok,
+                        log_hint=log_hint,
+                    ),
                 )
             )
         else:
@@ -1523,16 +1958,23 @@ async def _jobs(db: AsyncSession, settings: Settings, now: datetime | None = Non
                 Finding(
                     name,
                     WARN,
-                    f"{label} loopt niet meer op {' en '.join(stuck)} (wel op een andere node). Blijft dat "
-                    f"zo, herstart dan cf-vaultx.service op die node. {log_hint}",
+                    _(
+                        (
+                            "{label} no longer runs on {value} (it does on another node). If that stays "
+                            "so, restart cf-vaultx.service on that node. {log_hint}"
+                        ),
+                        label=label,
+                        value=" en ".join(stuck),
+                        log_hint=log_hint,
+                    ),
                 )
             )
     if not out:
-        parts = [f"{counts['ok']} taken liepen op tijd"]
+        parts = [_("{ok} tasks ran on time", ok=counts["ok"])]
         if counts["waiting"]:
-            parts.append(f"{counts['waiting']} nog niet aan de beurt na het starten")
+            parts.append(_("{waiting} not yet due after starting", waiting=counts["waiting"]))
         if counts["off"]:
-            parts.append(f"{counts['off']} staan uit (plugin of instelling)")
+            parts.append(_("{off} are off (plugin or setting)", off=counts["off"]))
         out.append(Finding(name, OK, ", ".join(parts)))
     return out
 
@@ -1546,9 +1988,9 @@ async def _audit(db: AsyncSession, now: datetime | None = None) -> list[Finding]
     rows = list(await db.scalars(select(AuditChainCheck).order_by(AuditChainCheck.chain)))
     if not rows:
         if await db.scalar(select(AuditLog.id).limit(1)) is None:
-            return [Finding("audit", OK, "Nog geen auditregels")]
-        first = "de eerste dagelijkse controle volgt 10 minuten na de start van een node"
-        return [Finding("audit", INFO, f"Nog niet nagerekend: {first}")]
+            return [Finding("audit", OK, _("No audit lines yet"))]
+        first = _("the first daily check follows 10 minutes after a node starts")
+        return [Finding("audit", INFO, _("Not verified yet: {first}", first=first))]
     ids = [UUID(r.chain) for r in rows if r.chain != "instance"]
     names: dict[UUID, str] = {}
     if ids:
@@ -1557,12 +1999,14 @@ async def _audit(db: AsyncSession, now: datetime | None = None) -> list[Finding]
 
     def label(chain: str) -> str:
         if chain == "instance":
-            return "van de instantie"
+            return _("of the instance")
         name = names.get(UUID(chain))
-        return f"van organisatie {name}" if name else f"van organisatie {chain[:8]}"
+        return (
+            _("of organization {name}", name=name) if name else _("of organization {value}", value=chain[:8])
+        )
 
     def hours(when: datetime) -> str:
-        return f"{(now - when).total_seconds() / 3600:.0f} uur geleden"
+        return _("{value} hours ago", value=f"{(now - when).total_seconds() / 3600:.0f}")
 
     out: list[Finding] = []
     for r in rows:
@@ -1571,19 +2015,36 @@ async def _audit(db: AsyncSession, now: datetime | None = None) -> list[Finding]
                 Finding(
                     "audit",
                     WARN,
-                    f"Keten {label(r.chain)} gebroken bij regel #{r.broken_at_id} ({r.reason}), vastgesteld "
-                    f"{hours(r.checked_at)}: iemand wijzigde of wiste regels buiten VaultX om. Bewaar een "
-                    "dump (docs/runbook-server-overgenomen.md)",
+                    _(
+                        (
+                            "Chain {value} broken at entry #{broken_at_id} ({reason}), found {value2}: "
+                            "someone changed or deleted entries outside VaultX. Keep a dump "
+                            "(docs/runbook-server-overgenomen.md)"
+                        ),
+                        value=label(r.chain),
+                        broken_at_id=r.broken_at_id,
+                        reason=r.reason,
+                        value2=hours(r.checked_at),
+                    ),
                 )
             )
     newest = max(r.checked_at for r in rows)
     if now - newest > STALE:
         out.append(
-            Finding("audit", WARN, f"Laatste controle van de auditketen {hours(newest)} (ouder dan 48 uur)")
+            Finding(
+                "audit",
+                WARN,
+                _("Last check of the audit chain {value} (older than 48 hours)", value=hours(newest)),
+            )
         )
     if not out:
         total = sum(r.checked for r in rows)
-        summary = f"{len(rows)} keten(s) kloppen ({total} regels), nagerekend {hours(newest)}"
+        summary = _(
+            "{value} chain(s) correct ({total} entries), verified {value2}",
+            value=len(rows),
+            total=total,
+            value2=hours(newest),
+        )
         out.append(Finding("audit", OK, summary))
     return out
 
@@ -1596,17 +2057,26 @@ async def _secret_key(db: AsyncSession, settings: Settings) -> list[Finding]:
     tallies = await secret_check.scan(db, settings)
     total = sum(t.total for t in tallies)
     if not total:
-        return [
-            Finding("geheime-sleutel", INFO, "Nog niets met VAULTX_SECRET_KEY versleuteld om na te kijken")
-        ]
+        return [Finding("geheime-sleutel", INFO, _("Nothing encrypted with VAULTX_SECRET_KEY to check yet"))]
     bad = [t for t in tallies if t.unreadable]
     if not bad:
-        return [Finding("geheime-sleutel", OK, f"{total} versleutelde geheimen gaan open met deze sleutel")]
+        return [
+            Finding("geheime-sleutel", OK, _("{total} encrypted secrets open with this key", total=total))
+        ]
     unreadable = sum(t.unreadable for t in bad)
-    parts = "; ".join(f"{t.kind.label}: {t.unreadable} van {t.total}, {t.kind.fix}" for t in bad)
+    parts = "; ".join(
+        _(
+            "{label}: {unreadable} of {total}, {fix}",
+            label=_(t.kind.label),
+            unreadable=t.unreadable,
+            total=t.total,
+            fix=_(t.kind.fix),
+        )
+        for t in bad
+    )
     sends = await secret_check.password_sends(db)
     also = (
-        f" Ook Sends met een wachtwoord ({sends}) gaan dan niet open: zet hun wachtwoord opnieuw."
+        _(" Sends with a password ({sends}) then don't open either: set their password again.", sends=sends)
         if sends
         else ""
     )
@@ -1614,8 +2084,16 @@ async def _secret_key(db: AsyncSession, settings: Settings) -> list[Finding]:
         Finding(
             "geheime-sleutel",
             WARN,
-            f"{unreadable} van {total} geheimen gaan niet open met deze VAULTX_SECRET_KEY: de sleutel is "
-            f"veranderd, of verschilt tussen de nodes ({parts}).{also} Zie docs/backup.md.",
+            _(
+                (
+                    "{unreadable} of {total} secrets don't open with this VAULTX_SECRET_KEY: the key "
+                    "changed, or differs between the nodes ({parts}).{also} See docs/backup.md."
+                ),
+                unreadable=unreadable,
+                total=total,
+                parts=parts,
+                also=also,
+            ),
         )
     ]
 
@@ -1631,19 +2109,31 @@ def _packages() -> list[Finding]:
 
     result = requirements_check.check()
     if result is None:
-        return [Finding("pakketten", INFO, "Geen backend/requirements.txt naast de code: niet nagekeken")]
+        return [Finding("pakketten", INFO, _("No backend/requirements.txt next to the code: not checked"))]
     total, problems = result
     if not problems:
-        return [Finding("pakketten", OK, f"De {total} pakketten uit requirements.txt kloppen met deze venv")]
+        return [
+            Finding(
+                "pakketten", OK, _("The {total} packages from requirements.txt match this venv", total=total)
+            )
+        ]
     pip = Path(sys.executable).with_name("pip")
     listed = ", ".join(p.describe() for p in problems)
     return [
         Finding(
             "pakketten",
             WARN,
-            f"{len(problems)} van {total} pakketten op deze node niet zoals requirements.txt: {listed}. "
-            f"Draai {pip} install -r {requirements_check.REQUIREMENTS} en herstart VaultX (systemctl "
-            "restart cf-vaultx).",
+            _(
+                (
+                    "{value} of {total} packages on this node don't match requirements.txt: {listed}. Run "
+                    "{pip} install -r {REQUIREMENTS} and restart VaultX (systemctl restart cf-vaultx)."
+                ),
+                value=len(problems),
+                total=total,
+                listed=listed,
+                pip=pip,
+                REQUIREMENTS=requirements_check.REQUIREMENTS,
+            ),
         )
     ]
 
@@ -1686,7 +2176,13 @@ def parse_only(values: list[str] | str | None) -> set[str] | None:
     names = {n.strip() for v in raw for n in v.split(",") if n.strip()}
     unknown = sorted(names - set(CHECKS))
     if unknown:
-        raise ValueError(f"Onbekende controle: {', '.join(unknown)} (kies uit {', '.join(CHECKS)})")
+        raise ValueError(
+            _(
+                "Unknown check: {value} (choose from {value2})",
+                value=", ".join(unknown),
+                value2=", ".join(CHECKS),
+            )
+        )
     return names or None
 
 
@@ -1764,9 +2260,9 @@ async def run_checks(
 
 def render(findings: list[Finding]) -> str:
     if not findings:
-        return "Geen meldingen voor deze controle(s)."
+        return _("No findings for this check(s).")
     width = max(len(f.check) for f in findings)
-    return "\n".join(f"{LABELS[f.level]:<7} {f.check:<{width}}  {f.message}" for f in findings)
+    return "\n".join(f"{_(LABELS[f.level]):<7} {f.check:<{width}}  {f.message}" for f in findings)
 
 
 def status(findings: list[Finding]) -> str:

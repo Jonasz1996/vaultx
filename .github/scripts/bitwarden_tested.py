@@ -33,9 +33,8 @@ BAD = frozenset({"2026.4.0"})
 # Waar de docs de geteste versie noemen. Enkel deze plaatsen: een historische vermelding (zoals
 # "CLI 2026.9.1 weigert in te loggen zonder dat endpoint") blijft staan.
 _V = r"(20\d\d\.\d{1,2}\.\d{1,3})"
+# De README's noemen sinds de publieke versie geen versienummer meer ("getest met de officiële bw-CLI").
 DOCS = {
-    "README.md": re.compile(r"(Bitwarden CLI )" + _V),
-    "README.nl.md": re.compile(r"(Bitwarden CLI )" + _V),
     "docs/bitwarden.md": re.compile(r"(CI, nu |Getest met: \*\*Bitwarden CLI )" + _V),
     "e2e/README.md": re.compile(r"(CI draait dit met CLI |@bitwarden/cli@)" + _V),
 }

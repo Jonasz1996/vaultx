@@ -550,3 +550,163 @@ export function archiveCard(body: string, board: KanbanBoard, ref: CardRef, now 
 export function cardMarkdown(text: string): string {
   return text.replace(/@@\{([^}\n]+)\}/g, "🕓 $1").replace(/(^|[\s(])@\{([^}\n]+)\}/g, "$1📅 $2");
 }
+
+// ------------------------------------------------------------------ kolommen
+
+/**
+ * Waar het stuk van een kolom ophoudt: de kop van de volgende kolom, anders de `***` voor het archief,
+ * de instellingen of het einde van de notitie.
+ */
+function laneEnd(lines: string[], board: KanbanBoard, lane: KanbanLane): number {
+  const i = board.lanes.indexOf(lane);
+  if (i >= 0 && i < board.lanes.length - 1) return board.lanes[i + 1].heading;
+  return tailStart(lines, board);
+}
+
+/** Eerste regel na de laatste kolom: de `***` voor het archief, de instellingen of het einde. */
+function tailStart(lines: string[], board: KanbanBoard): number {
+  if (board.archive) {
+    let k = board.archive.heading - 1;
+    while (k > 0 && BLANK.test(lines[k])) k--;
+    return THEMATIC.test(lines[k] ?? "") ? k : board.archive.heading;
+  }
+  return board.settingsLine >= 0 ? board.settingsLine : lines.length;
+}
+
+/**
+ * Houdt `list-collapse` in de instellingen gelijk met de kolommen: de plugin bewaart daar per kolom (op
+ * volgorde) of ze ingeklapt is. `fn` krijgt de oude lijst en geeft de nieuwe. Past `lines` ter plaatse aan;
+ * roep dit op vóór je regels boven de instellingen toevoegt of weghaalt.
+ */
+function updateCollapse(lines: string[], board: KanbanBoard, fn: (list: unknown[]) => unknown[]): void {
+  if (board.settingsLine < 0 || !Array.isArray(board.settings["list-collapse"])) return;
+  let open = -1;
+  for (let i = board.settingsLine + 1; i < lines.length; i++) {
+    if (!/^```/.test(lines[i])) continue;
+    if (open < 0) {
+      open = i;
+      continue;
+    }
+    try {
+      const v = JSON.parse(lines.slice(open + 1, i).join("\n")) as Record<string, unknown>;
+      const list = v["list-collapse"];
+      if (!Array.isArray(list)) return;
+      // Zo lang als er kolommen zijn (de plugin vult zelf aan of kort in).
+      const padded = Array.from({ length: Math.max(list.length, board.lanes.length) }, (_, k) => list[k] ?? false);
+      v["list-collapse"] = fn(padded);
+      lines.splice(open + 1, i - open - 1, JSON.stringify(v));
+    } catch {
+      /* geen geldige JSON: niets aanraken */
+    }
+    return;
+  }
+}
+
+/** Kopregel met hetzelfde niveau (`##`) en het maximum (`(3)`) van de kolom. */
+function headingLine(lines: string[], lane: KanbanLane, title: string, max = lane.max): string {
+  const hashes = HEADING.exec(lines[lane.heading])?.[1] ?? "##";
+  const clean = title.replace(/[\r\n]+/g, " ").trim();
+  return `${hashes} ${clean}${max > 0 ? ` (${max})` : ""}`;
+}
+
+/** Geldige naam voor een kolom: niet leeg, geen kop die de plugin als archief zou lezen. */
+export function laneTitleOk(title: string): boolean {
+  const t = title.trim();
+  return t.length > 0 && !ARCHIVE_NAMES.includes(t);
+}
+
+/**
+ * Nieuwe kolom achteraan (vóór het archief en de instellingen), zoals de plugin ze schrijft:
+ * `## Naam` met twee lege regels erachter. Met `max` krijgt de kop `(max)` erbij.
+ */
+export function addLane(body: string, board: KanbanBoard, title: string, max = 0): string {
+  if (!laneTitleOk(title)) return body;
+  return edit(body, (lines) => {
+    const tail = tailStart(lines, board);
+    let at = tail;
+    while (at > 0 && BLANK.test(lines[at - 1])) at--;
+    const level = board.lanes[0] ? (HEADING.exec(lines[board.lanes[0].heading])?.[1] ?? "##") : "##";
+    const head = `${level} ${title.replace(/[\r\n]+/g, " ").trim()}${max > 0 ? ` (${max})` : ""}`;
+    // De lege regels ervoor en erna zoals de plugin: drie tussen kolommen, één na de frontmatter.
+    const before = at === 0 ? [] : at === frontmatterEnd(lines) ? [""] : ["", "", ""];
+    const after = tail >= lines.length ? [""] : ["", "", ""];
+    const out = lines.slice();
+    updateCollapse(out, board, (list) => [...list.slice(0, board.lanes.length), false, ...list.slice(board.lanes.length)]);
+    out.splice(at, tail - at, ...before, head, ...after);
+    return out;
+  });
+}
+
+/** Andere naam en/of maximum voor een kolom; enkel de kopregel verandert. */
+export function renameLane(body: string, lane: KanbanLane, title: string, max = lane.max): string {
+  if (!laneTitleOk(title)) return body;
+  return edit(body, (lines) => {
+    const next = headingLine(lines, lane, title, max);
+    if (lines[lane.heading] === next) return lines;
+    const out = lines.slice();
+    out[lane.heading] = next;
+    return out;
+  });
+}
+
+/** `**Complete**` onder de kop aan of uit: kaarten die in de kolom komen, worden afgevinkt. */
+export function setLaneComplete(body: string, lane: KanbanLane, on: boolean): string {
+  if (lane.complete === on) return body;
+  return edit(body, (lines) => {
+    const out = lines.slice();
+    if (on) out.splice(lane.heading + 1, 0, "", "**Complete**");
+    else {
+      // De regel weg, met de lege regel ervoor als die tussen kop en marker stond.
+      const from = lane.marker - 1 > lane.heading && BLANK.test(out[lane.marker - 1]) ? lane.marker - 1 : lane.marker;
+      out.splice(from, lane.marker - from + 1);
+    }
+    return out;
+  });
+}
+
+/** Haalt een kolom weg, met haar kaarten (de versiegeschiedenis van de notitie houdt ze bij). */
+export function removeLane(body: string, board: KanbanBoard, lane: KanbanLane): string {
+  if (!board.lanes.includes(lane)) return body;
+  return edit(body, (lines) => {
+    const out = lines.slice();
+    const i = board.lanes.indexOf(lane);
+    updateCollapse(out, board, (list) => list.filter((_, k) => k !== i));
+    out.splice(lane.heading, laneEnd(lines, board, lane) - lane.heading);
+    return out;
+  });
+}
+
+/** Verplaatst een kolom een plaats naar links (-1) of rechts (1). De regels zelf blijven gelijk. */
+export function moveLane(body: string, board: KanbanBoard, lane: KanbanLane, step: -1 | 1): string {
+  const i = board.lanes.indexOf(lane);
+  const j = i + step;
+  if (i < 0 || j < 0 || j >= board.lanes.length) return body;
+  const [a, b] = step < 0 ? [board.lanes[j], board.lanes[i]] : [board.lanes[i], board.lanes[j]];
+  return edit(body, (lines) => {
+    const aEnd = b.heading;
+    const bEnd = laneEnd(lines, board, b);
+    const first = lines.slice(a.heading, aEnd);
+    const second = lines.slice(b.heading, bEnd);
+    // Het laatste stuk eindigt soms zonder lege regel (einde notitie): zo'n stuk krijgt er een, anders
+    // plakt de kop van de andere kolom eraan.
+    const tail = (part: string[]) => {
+      let k = part.length;
+      while (k > 1 && BLANK.test(part[k - 1])) k--;
+      return { content: part.slice(0, k), blanks: part.length - k };
+    };
+    const ta = tail(first);
+    const tb = tail(second);
+    // De lege regels blijven op hun plaats: wat tussen de twee kolommen stond, komt weer tussen.
+    const middle = Array(Math.max(ta.blanks, 1)).fill("");
+    const end = Array(tb.blanks).fill("");
+    const out = lines.slice();
+    const ia = board.lanes.indexOf(a);
+    updateCollapse(out, board, (list) => {
+      const next = list.slice();
+      [next[ia], next[ia + 1]] = [next[ia + 1], next[ia]];
+      return next;
+    });
+    out.splice(a.heading, bEnd - a.heading, ...tb.content, ...middle, ...ta.content, ...end);
+    return out;
+  });
+}

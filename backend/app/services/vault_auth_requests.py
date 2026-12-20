@@ -46,6 +46,7 @@ from app import plugins
 from app.core.config import Settings
 from app.core.context import RequestMeta
 from app.core.errors import NotFoundError, TooManyAttemptsError, VaultXError
+from app.core.i18n import N_, _
 from app.core.security import hash_token
 from app.models import User, VaultAuthRequest, VaultDevice
 from app.repositories import VaultAccountRepository, VaultDeviceRepository
@@ -70,14 +71,13 @@ AUTHENTICATE_AND_UNLOCK = 0
 # Het via-label in de apparatenlijst en de auditlog.
 LOGIN_VIA = "toestel"
 
-OFF = "Inloggen met apparaat staat uit op deze server (Instellingen > Plugins)."
-UNKNOWN = (
-    "Inloggen met apparaat kan enkel op een toestel waar je al eens aanmeldde bij deze kluis. Meld je "
-    "hier eerst één keer aan met je master password."
+OFF = N_("Log in with device is off on this server (Settings > Plugins).")
+UNKNOWN = N_(
+    "Log in with device only works on a device where you signed in to this vault before. Sign in "
+    "here once with your master password first."
 )
-LEGACY = (
-    "Deze app keurt goed op de oude manier (met de master key). Werk de app bij, of keur goed in de "
-    "webkluis van VaultX."
+LEGACY = N_(
+    "This app approves the old way (with the master key). Update the app, or approve in the VaultX web vault."
 )
 _ENC_TYPE_4 = re.compile(r"4\.[A-Za-z0-9+/]+={0,2}")
 
@@ -101,9 +101,9 @@ def public_key_bytes(value: str) -> int:
         der = base64.b64decode(value, validate=True)
         key = serialization.load_der_public_key(der)
     except (binascii.Error, ValueError, TypeError):
-        raise VaultXError("publicKey is geen publieke sleutel (SPKI, base64).") from None
+        raise VaultXError(_("publicKey is not a public key (SPKI, base64).")) from None
     if not isinstance(key, rsa.RSAPublicKey) or not 2048 <= key.key_size <= 4096:
-        raise VaultXError("publicKey moet een RSA-sleutel van 2048 tot 4096 bits zijn.")
+        raise VaultXError(_("publicKey must be an RSA key of 2048 to 4096 bits."))
     return key.key_size // 8
 
 
@@ -111,9 +111,9 @@ def check_key(key: str, public_key: str) -> None:
     """De user key, versleuteld voor de publieke sleutel van de aanvraag: EncString type 4 met precies
     één RSA-blok van die sleutel. Wat VaultX niet kan openen, kan het zo toch nakijken."""
     if len(key) > KEY_MAX or not _ENC_TYPE_4.fullmatch(key):
-        raise VaultXError("key moet een EncString van type 4 zijn (RSA-OAEP met de publieke sleutel).")
+        raise VaultXError(_("key must be an EncString of type 4 (RSA-OAEP with the public key)."))
     if len(base64.b64decode(key[2:])) != public_key_bytes(public_key):
-        raise VaultXError("key is niet versleuteld met de publieke sleutel van deze aanvraag.")
+        raise VaultXError(_("key is not encrypted with the public key of this request."))
 
 
 def auth_request_json(row: VaultAuthRequest, settings: Settings, request_device_id: UUID | None) -> dict:
@@ -197,13 +197,21 @@ class AuthRequestService:
     ) -> VaultAuthRequest:
         if request_type != AUTHENTICATE_AND_UNLOCK:
             raise VaultXError(
-                "VaultX kent enkel aanmelden met een ander toestel van jezelf, geen goedkeuring door een "
-                "beheerder (Trusted Device Encryption)."
+                _(
+                    "VaultX only knows signing in with another device of your own, no approval by an "
+                    "administrator (Trusted Device Encryption)."
+                )
             )
         if not ACCESS_CODE_MIN <= len(access_code) <= ACCESS_CODE_MAX:
-            raise VaultXError(f"accessCode moet {ACCESS_CODE_MIN} tot {ACCESS_CODE_MAX} tekens hebben.")
+            raise VaultXError(
+                _(
+                    "accessCode must have {ACCESS_CODE_MIN} to {ACCESS_CODE_MAX} characters.",
+                    ACCESS_CODE_MIN=ACCESS_CODE_MIN,
+                    ACCESS_CODE_MAX=ACCESS_CODE_MAX,
+                )
+            )
         if len(public_key) > PUBLIC_KEY_MAX:
-            raise VaultXError("publicKey is te lang.")
+            raise VaultXError(_("publicKey is too long."))
         public_key_bytes(public_key)
         now = datetime.now(UTC)
         account = await self.accounts.by_email(normalize_email(email))
@@ -211,13 +219,13 @@ class AuthRequestService:
         user = await self.db.get(User, account.user_id) if account else None
         reason = None
         if account is None or user is None:
-            reason = "onbekend e-mailadres"
+            reason = _("unknown email address")
         elif device is None or device.revoked_at is not None:
-            reason = "onbekend of ingetrokken toestel"
+            reason = _("unknown or revoked device")
         elif device_type is not None and device_type != device.type:
-            reason = "ander soort toestel dan bij de vorige aanmelding"
+            reason = _("different kind of device than at the previous sign-in")
         elif not user.is_active:
-            reason = "gebruiker gedeactiveerd"
+            reason = _("user deactivated")
         if reason is not None:
             await self.audit.record(
                 "vault.auth_request.create",
@@ -227,11 +235,11 @@ class AuthRequestService:
                 target_id=account.user_id if account else None,
                 details={
                     "reason": reason,
-                    "client": device_type_name(device_type) if device_type is not None else "onbekend",
+                    "client": device_type_name(device_type) if device_type is not None else _("unknown"),
                 },
             )
             await self.db.commit()
-            raise VaultXError(UNKNOWN)
+            raise VaultXError(_(UNKNOWN))
         assert account is not None and device is not None and user is not None
 
         # Opruimen: oude aanvragen van deze kluis, en een open aanvraag van dit toestel (opnieuw
@@ -260,8 +268,13 @@ class AuthRequestService:
         if (still_open or 0) >= MAX_OPEN:
             await self.db.rollback()
             raise TooManyAttemptsError(
-                f"Er staan al {MAX_OPEN} aanvragen open voor deze kluis. Keur ze goed of weiger ze op een "
-                "ander toestel, of probeer het over een kwartier opnieuw.",
+                _(
+                    (
+                        "There are already {MAX_OPEN} open requests for this vault. Approve or deny them "
+                        "on another device, or try again in a quarter of an hour."
+                    ),
+                    MAX_OPEN=MAX_OPEN,
+                ),
                 retry_after=int(LIFETIME.total_seconds()),
             )
         row = VaultAuthRequest(
@@ -313,7 +326,7 @@ class AuthRequestService:
     async def get(self, user_id: UUID, request_id: UUID) -> VaultAuthRequest:
         row = await self.db.get(VaultAuthRequest, request_id)
         if row is None or row.user_id != user_id:
-            raise NotFoundError("Deze aanmeldaanvraag bestaat niet (meer).")
+            raise NotFoundError(_("This login request doesn't exist (any more)."))
         return row
 
     async def respond(
@@ -334,23 +347,23 @@ class AuthRequestService:
             .with_for_update()
         )
         if row is None:
-            raise NotFoundError("Deze aanmeldaanvraag bestaat niet (meer).")
+            raise NotFoundError(_("This login request doesn't exist (any more)."))
         if device_identifier != c.device.identifier:
-            raise VaultXError("deviceIdentifier hoort niet bij het toestel dat antwoordt.")
+            raise VaultXError(_("deviceIdentifier doesn't belong to the device that answers."))
         if row.approved is not None:
-            raise VaultXError("Deze aanmeldaanvraag is al beantwoord.")
+            raise VaultXError(_("This sign-in request has already been answered."))
         now = datetime.now(UTC)
         if is_expired(row, now):
             raise VaultXError(
-                "Deze aanmeldaanvraag is verlopen (15 minuten). Vraag op het nieuwe toestel opnieuw aan."
+                _("This sign-in request has expired (15 minutes). Request again on the new device.")
             )
         if row.device_identifier == c.device.identifier:
-            raise VaultXError("Een toestel keurt zijn eigen aanvraag niet goed.")
+            raise VaultXError(_("A device doesn't approve its own request."))
         if approve:
             if master_password_hash:
-                raise VaultXError(LEGACY)
+                raise VaultXError(_(LEGACY))
             if not key:
-                raise VaultXError("key ontbreekt: de user key, versleuteld voor het nieuwe toestel.")
+                raise VaultXError(_("key is missing: the user key, encrypted for the new device."))
             check_key(key, row.public_key)
             row.key = key
         else:

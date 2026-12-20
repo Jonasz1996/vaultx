@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.errors import InvalidOperationError, NotFoundError, UpstreamError
+from app.core.i18n import N_, _
 from app.services.audit import AuditService
 from app.services.authentik_client import AuthentikClient, AuthentikError
 from app.services.principal import Principal
@@ -31,9 +32,9 @@ VIEW_RIGHT = "authentik_policies_reputation.view_reputation"
 DELETE_RIGHT = "authentik_policies_reputation.delete_reputation"
 # Hoogstens zoveel pagina's (laagste score eerst): genoeg om een aanval te zien.
 MAX_PAGES = 10
-NOT_SET = "De Authentik-API is niet ingesteld (Integraties > Authentik-API)."
-NO_VIEW = f"Het Authentik-token mag de reputatiescores niet lezen ({VIEW_RIGHT})."
-NO_DELETE = f"Het Authentik-token mag geen reputatiescore wissen ({DELETE_RIGHT})."
+NOT_SET = N_("The Authentik API is not set up (Integrations > Authentik API).")
+NO_VIEW = N_("The Authentik token may not read the reputation scores ({right}).")
+NO_DELETE = N_("The Authentik token may not delete a reputation score ({right}).")
 
 
 def _text(value: Any, limit: int = 200) -> str:
@@ -90,7 +91,7 @@ async def collect(client: AuthentikClient, public_base: str) -> dict[str, Any]:
     except AuthentikError as exc:
         if exc.status != 403:
             raise
-        return {"authentik": True, "missing_rights": [VIEW_RIGHT], "error": NO_VIEW}
+        return {"authentik": True, "missing_rights": [VIEW_RIGHT], "error": _(NO_VIEW, right=VIEW_RIGHT)}
     base = public_base.rstrip("/")
     return {
         "authentik": True,
@@ -138,7 +139,7 @@ class AuthentikReputationService:
             "link": None,
         }
         if not self.settings.authentik_api_enabled:
-            return out | {"error": NOT_SET}
+            return out | {"error": _(NOT_SET)}
         try:
             async with self.authentik_factory() as client:
                 return out | await collect(client, self.settings.authentik_public_base)
@@ -151,7 +152,7 @@ class AuthentikReputationService:
             raise await self.audit.deny("authentik.reputation.clear", p.actor)
         await self.db.commit()
         if not self.settings.authentik_api_enabled:
-            raise InvalidOperationError(NOT_SET)
+            raise InvalidOperationError(_(NOT_SET))
         try:
             async with self.authentik_factory() as client:
                 try:
@@ -159,18 +160,18 @@ class AuthentikReputationService:
                 except AuthentikError as exc:
                     if exc.status == 404:
                         raise NotFoundError(
-                            "Deze score bestaat niet meer in Authentik (al gewist of opgeruimd)"
+                            _("This score no longer exists in Authentik (already deleted or cleaned up)")
                         ) from exc
                     if exc.status == 403:
-                        raise InvalidOperationError(NO_VIEW) from exc
+                        raise InvalidOperationError(_(NO_VIEW, right=VIEW_RIGHT)) from exc
                     raise
                 try:
                     await client.delete_reputation_score(pk)
                 except AuthentikError as exc:
                     if exc.status == 404:
-                        raise NotFoundError("Deze score bestaat niet meer in Authentik") from exc
+                        raise NotFoundError(_("This score no longer exists in Authentik")) from exc
                     if exc.status == 403:
-                        raise InvalidOperationError(NO_DELETE) from exc
+                        raise InvalidOperationError(_(NO_DELETE, right=DELETE_RIGHT)) from exc
                     raise
         except AuthentikError as exc:
             raise UpstreamError(f"Authentik: {exc.message}") from exc

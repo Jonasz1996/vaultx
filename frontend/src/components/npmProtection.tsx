@@ -14,6 +14,7 @@ import type {
 } from "../api/types";
 import { actionLabels, changeStatusInfo, formatDate, relative } from "../format";
 import { Badge, Empty, ErrorBox, Loading, Modal } from "./ui";
+import { t as tx } from "../i18n";
 
 export function ChangeStatusBadge({ status }: { status: string }) {
   const s = changeStatusInfo[status] ?? { label: status, tone: "neutral" as const, hint: "" };
@@ -26,11 +27,11 @@ export function ChangeStatusBadge({ status }: { status: string }) {
 
 // Zoals de config in NPM staat: eerst Advanced van de host, dan elke custom location.
 export function renderConfig(cfg: Partial<HostConfig>): string {
-  const parts = [`# Advanced van de host\n${cfg.advanced_config?.trim() || "(leeg)"}`];
+  const parts = [tx("npmUi.npmProtection.advancedOfTheHostV", { v: cfg.advanced_config?.trim() || tx("npmUi.npmProtection.empty") })];
   for (const loc of (cfg.locations ?? []) as NpmLocation[]) {
     const target = `${loc.forward_scheme}://${loc.forward_host}:${loc.forward_port}${loc.forward_path ?? ""}`;
     const advanced = String(loc.advanced_config ?? "").trim();
-    parts.push(`# Custom location ${loc.path} -> ${target}\n${advanced || "(geen eigen config)"}`);
+    parts.push(`# Custom location ${loc.path} -> ${target}\n${advanced || tx("npmUi.npmProtection.noOwnConfig")}`);
   }
   return parts.join("\n\n");
 }
@@ -39,12 +40,12 @@ export function ConfigDiff({ before, after }: { before: Partial<HostConfig>; aft
   return (
     <div className="config-diff">
       <div>
-        <div className="muted small">Nu in NPM</div>
+        <div className="muted small">{tx("npmUi.npmProtection.nowInNpm")}</div>
         <pre>{renderConfig(before)}</pre>
       </div>
       {after && (
         <div>
-          <div className="muted small">Na de wijziging</div>
+          <div className="muted small">{tx("npmUi.npmProtection.afterTheChange")}</div>
           <pre>{renderConfig(after)}</pre>
         </div>
       )}
@@ -70,21 +71,21 @@ function AuthentikLines({ ak }: { ak: AuthentikChange | null }) {
   const s = ak.state ?? ak.remove;
   if (!s) return null;
   const made = [
-    s.provider_name && `provider '${s.provider_name}'${s.provider_created ? " (door VaultX)" : ""}`,
-    s.application_slug && `applicatie ${s.application_slug}${s.application_created ? " (door VaultX)" : ""}`,
+    s.provider_name && `provider '${s.provider_name}'${s.provider_created ? tx("npmUi.npmProtection.byVaultx") : ""}`,
+    s.application_slug && tx("npmUi.npmProtection.applicationApplicationSlugWord", { application_slug: s.application_slug, word: s.application_created ? tx("npmUi.npmProtection.byVaultx") : "" }),
     s.outpost_name && `outpost '${s.outpost_name}'`,
   ].filter(Boolean);
   let outcome: string | null = null;
-  if (ak.undo_error) outcome = `terugdraaien mislukt: ${ak.undo_error}`;
-  else if (ak.cleanup_error) outcome = `opruimen mislukt: ${ak.cleanup_error}`;
+  if (ak.undo_error) outcome = tx("npmUi.npmProtection.rollingBackFailedUndoError", { undo_error: ak.undo_error });
+  else if (ak.cleanup_error) outcome = tx("npmUi.npmProtection.cleaningUpFailedCleanupError", { cleanup_error: ak.cleanup_error });
   else if (ak.undone) outcome = "teruggedraaid";
-  else if (ak.removed) outcome = "opgeruimd";
+  else if (ak.removed) outcome = tx("npmUi.npmProtection.cleanedUp");
   return (
     <>
       <dt>Authentik</dt>
       <dd>
         <span>{made.join(", ") || "—"}</span>
-        {s.groups.length > 0 && <span className="muted small">toegang: {s.groups.join(", ")}</span>}
+        {s.groups.length > 0 && <span className="muted small">{tx("npmUi.npmProtection.access")} {s.groups.join(", ")}</span>}
         {outcome && <span className="muted small">{outcome}</span>}
       </dd>
     </>
@@ -99,19 +100,19 @@ export function ChangeResult({ change }: { change: NpmChange }) {
         <ChangeStatusBadge status={change.status} /> {change.message}
       </div>
       <dl className="kv">
-        <ProbeLine label="Controle vooraf" probe={change.probe_before} />
-        <ProbeLine label="Controle achteraf" probe={change.probe_after} />
+        <ProbeLine label={tx("npmUi.npmProtection.checkBefore")} probe={change.probe_before} />
+        <ProbeLine label={tx("npmUi.npmProtection.checkAfter")} probe={change.probe_after} />
         <AuthentikLines ak={change.authentik} />
         {change.nginx_error && (
           <>
-            <dt>nginx-fout</dt>
+            <dt>{tx("npmUi.npmProtection.nginxError")}</dt>
             <dd className="mono small">{change.nginx_error}</dd>
           </>
         )}
       </dl>
       {change.status === "rollback_failed" && (
         <details open>
-          <summary>Config om met de hand terug te zetten in NPM</summary>
+          <summary>{tx("npmUi.npmProtection.configToRestoreByHand")}</summary>
           <ConfigDiff before={change.before} after={null} />
         </details>
       )}
@@ -124,7 +125,7 @@ export function AccessPicker({
   orgId,
   value,
   onChange,
-  label = "Wie mag de applicatie openen na de Authentik-aanmelding?",
+  label = tx("npmUi.npmProtection.whoMayOpenTheApplication"),
 }: {
   orgId: string;
   value: string;
@@ -139,17 +140,17 @@ export function AccessPicker({
     <label className="field">
       <span>{label}</span>
       <select value={value} onChange={(e) => onChange(e.target.value)}>
-        <option value="organization">Leden van deze organisatie</option>
+        <option value="organization">{tx("npmUi.npmProtection.membersOfThisOrganization")}</option>
         {(teams.data ?? []).map((t) => (
           <option key={t.id} value={`team:${t.slug}`}>
-            Leden van team {t.name}
+            {tx("npmUi.npmProtection.membersOfTeam")} {t.name}
           </option>
         ))}
-        <option value="all">Alle Authentik-gebruikers</option>
+        <option value="all">{tx("npmUi.npmProtection.allAuthentikUsers")}</option>
       </select>
       <small className="muted">
-        VaultX bindt de Authentik-groepen volgens de groepconventie (bv. <code>vaultx:organisatie</code> of{" "}
-        <code>vaultx:organisatie/team</code>) aan de applicatie.
+        {tx("npmUi.npmProtection.vaultxBindsTheAuthentikGroups")} <code>vaultx:organisatie</code> {tx("npmUi.npmProtection.or")}{" "}
+        <code>vaultx:organisatie/team</code>{tx("npmUi.npmProtection.toTheApplication")}
       </small>
     </label>
   );
@@ -201,7 +202,7 @@ export function ProtectionDialog({
         <ChangeResult change={apply.data} />
         <div className="form-actions">
           <button className="btn" onClick={onClose}>
-            Sluiten
+            {tx("npmUi.npmProtection.close")}
           </button>
         </div>
       </>
@@ -232,7 +233,7 @@ export function ProtectionDialog({
         )}
         {p.steps.length > 0 && (
           <div>
-            <strong>{p.authentik ? "Wat VaultX in Authentik en NPM wijzigt" : "Wat VaultX in NPM wijzigt"}</strong>
+            <strong>{p.authentik ? tx("npmUi.npmProtection.whatVaultxChangesInAuthentik") : tx("npmUi.npmProtection.whatVaultxChangesInNpm")}</strong>
             <ol className="steps">
               {p.steps.map((s) => (
                 <li key={s}>{s}</li>
@@ -242,7 +243,7 @@ export function ProtectionDialog({
         )}
         {p.can_apply && (
           <details>
-            <summary>Config ervoor en erna bekijken</summary>
+            <summary>{tx("npmUi.npmProtection.viewTheConfigBeforeAnd")}</summary>
             <ConfigDiff before={p.before} after={p.after} />
           </details>
         )}
@@ -255,32 +256,31 @@ export function ProtectionDialog({
               onChange={(e) => setVerify(e.target.checked)}
             />
             <span>
-              Controleren en bij een fout terugzetten{" "}
+              {tx("npmUi.npmProtection.checkAndRollBackOn")}{" "}
               {canVerify ? (
                 <span className="muted small mono">{p.probe_url}</span>
               ) : (
-                <span className="muted small">(niet mogelijk voor deze host)</span>
+                <span className="muted small">{tx("npmUi.npmProtection.notPossibleForThisHost")}</span>
               )}
             </span>
           </label>
         )}
         {p.can_apply && !(verify && canVerify) && (
           <div className="warn-box small">
-            Zonder controle zet VaultX enkel terug als nginx de config weigert. Of de host daarna echt naar
-            Authentik doorverwijst, kijk je zelf na.
+            {tx("npmUi.npmProtection.withoutACheckVaultxOnly")}
           </div>
         )}
         <ErrorBox error={apply.error} />
         <div className="form-actions row">
           <button className="btn" onClick={onClose}>
-            Annuleren
+            {tx("npmUi.npmProtection.cancel")}
           </button>
           <button
             className={action === "protect" ? "btn btn-primary" : "btn btn-danger"}
             disabled={!p.can_apply || apply.isPending}
             onClick={() => apply.mutate(p)}
           >
-            {apply.isPending ? "Bezig, even geduld…" : action === "protect" ? "Bescherming zetten" : "Weghalen"}
+            {apply.isPending ? tx("npmUi.npmProtection.workingPleaseWait") : action === "protect" ? tx("npmUi.npmProtection.setProtection") : tx("npmUi.npmProtection.remove")}
           </button>
         </div>
       </div>
@@ -301,17 +301,17 @@ export function ChangeJournal({ base }: { base: string }) {
   const [open, setOpen] = useState<NpmChange | null>(null);
   if (changes.isLoading) return <Loading />;
   if (changes.error) return <ErrorBox error={changes.error} />;
-  if (!changes.data?.length) return <Empty>VaultX heeft nog niets gewijzigd in deze NPM.</Empty>;
+  if (!changes.data?.length) return <Empty>{tx("npmUi.npmProtection.vaultxHasnTChangedAnything")}</Empty>;
   return (
     <div className="table-wrap">
       <table>
         <thead>
           <tr>
-            <th>Wanneer</th>
+            <th>{tx("npmUi.npmProtection.when")}</th>
             <th>Host</th>
-            <th>Wijziging</th>
-            <th>Resultaat</th>
-            <th>Door</th>
+            <th>{tx("npmUi.npmProtection.change")}</th>
+            <th>{tx("npmUi.npmProtection.result")}</th>
+            <th>{tx("npmUi.npmProtection.by")}</th>
           </tr>
         </thead>
         <tbody>
@@ -325,7 +325,7 @@ export function ChangeJournal({ base }: { base: string }) {
                 {actionLabels[c.action]}
                 {!c.verified && (
                   <div>
-                    <Badge tone="warn">zonder controle</Badge>
+                    <Badge tone="warn">{tx("npmUi.npmProtection.withoutCheck")}</Badge>
                   </div>
                 )}
               </td>
@@ -354,8 +354,8 @@ export function ChangeJournal({ base }: { base: string }) {
               <ConfigDiff before={open.before} after={open.after?.object ?? open.after} />
             )}
             <div className="muted small">
-              {formatDate(open.created_at)} door {open.actor_label ?? "?"}
-              {open.finished_at && `, klaar ${formatDate(open.finished_at)}`}
+              {formatDate(open.created_at)} {tx("npmUi.npmProtection.by2")} {open.actor_label ?? "?"}
+              {open.finished_at && tx("npmUi.npmProtection.doneDate", { date: formatDate(open.finished_at) })}
             </div>
           </div>
         )}

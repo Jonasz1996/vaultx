@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Path, Query, Request
 
 from app.api.deps import CurrentPrincipal, DbSession, SettingsDep
 from app.core.errors import InvalidOperationError
+from app.core.i18n import _
 from app.schemas.npm_manage import (
     CheckOut,
     DnsProviderOut,
@@ -34,27 +35,29 @@ def manage_service(request: Request, db: DbSession, settings: SettingsDep) -> Np
 
 
 ManageDep = Annotated[NpmManageService, Depends(manage_service)]
-KindPath = Annotated[KindName, Path(description="Soort NPM-object")]
+KindPath = Annotated[KindName, Path(description="Kind of NPM object")]
 
 
 def _data(kind: str, req: ManageRequest) -> dict[str, Any]:
     try:
         return parse_data(kind, req.data)
     except ValueError as exc:
-        raise InvalidOperationError(f"Ongeldige invoer: {exc}") from exc
+        raise InvalidOperationError(_("Invalid input: {exc}", exc=exc)) from exc
 
 
-@router.get("", summary="Alles uit NPM: hosts, redirects, 404-hosts, streams, access lists, certificaten")
+@router.get(
+    "", summary=("Everything from NPM: hosts, redirects, 404 hosts, streams, access lists, certificates")
+)
 async def overview(org_id: UUID, conn_id: UUID, p: CurrentPrincipal, svc: ManageDep) -> dict[str, Any]:
     return await svc.overview(p, org_id, conn_id)
 
 
-@router.get("/dns-providers", response_model=list[DnsProviderOut], summary="DNS-providers voor Let's Encrypt")
+@router.get("/dns-providers", response_model=list[DnsProviderOut], summary="DNS providers for Let's Encrypt")
 async def dns_providers(org_id: UUID, conn_id: UUID, p: CurrentPrincipal, svc: ManageDep):
     return await svc.dns_providers(p, org_id, conn_id)
 
 
-@router.get("/changes", response_model=list[ManageChangeOut], summary="Journaal van NPM-beheer")
+@router.get("/changes", response_model=list[ManageChangeOut], summary="Journal of Manage NPM")
 async def changes(
     org_id: UUID,
     conn_id: UUID,
@@ -65,9 +68,7 @@ async def changes(
     return await svc.list_changes(p, org_id, conn_id, kind)
 
 
-@router.post(
-    "/{kind}/preview", response_model=ManagePlanOut, summary="Voorbeeld van een wijziging (schrijft niets)"
-)
+@router.post("/{kind}/preview", response_model=ManagePlanOut, summary="Preview of a change (writes nothing)")
 async def preview(
     org_id: UUID, conn_id: UUID, kind: KindPath, req: ManageRequest, p: CurrentPrincipal, svc: ManageDep
 ):
@@ -106,7 +107,7 @@ def plan_out(view) -> ManagePlanOut:  # type: ignore[no-untyped-def]
 
 
 @router.post(
-    "/{kind}/apply", response_model=ManageChangeOut, summary="Wijziging uitvoeren met controle en rollback"
+    "/{kind}/apply", response_model=ManageChangeOut, summary="Run a change with a check and rollback"
 )
 async def apply(
     org_id: UUID, conn_id: UUID, kind: KindPath, req: ManageRequest, p: CurrentPrincipal, svc: ManageDep

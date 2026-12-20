@@ -22,6 +22,7 @@ import time
 import httpx
 
 from app.core.errors import InvalidOperationError, UpstreamError
+from app.core.i18n import _
 
 
 class LeakcheckUnreachable(UpstreamError):
@@ -65,17 +66,20 @@ def _unreachable(reason: str) -> LeakcheckUnreachable:
 
 
 def _message(reason: str) -> str:
-    return (
-        f"Lekcheck niet bereikbaar: VaultX kan Have I Been Pwned (api.pwnedpasswords.com) niet bereiken "
-        f"({reason}). Laat de nodes dat adres bereiken, of zet de lekcheck uit bij Instellingen > "
-        "Integraties."
+    return _(
+        (
+            "Leak check not reachable: VaultX can't reach Have I Been Pwned (api.pwnedpasswords.com) "
+            "({reason}). Let the nodes reach that address, or turn off the leak check at Settings > "
+            "Integrations."
+        ),
+        reason=reason,
     )
 
 
 async def range_for(prefix: str) -> str:
     prefix = prefix.upper()
     if not PREFIX_RE.fullmatch(prefix):
-        raise InvalidOperationError("Geef precies de eerste 5 tekens van een SHA-1-hash (hexadecimaal).")
+        raise InvalidOperationError(_("Give exactly the first 5 characters of a SHA-1 hash (hexadecimal)."))
     now = time.monotonic()
     hit = _cache.get(prefix)
     if hit and now - hit[0] < CACHE_SECONDS:

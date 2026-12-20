@@ -5,6 +5,7 @@ import { api } from "../api/client";
 import type { AuthentikMfa, AuthentikMfaUser } from "../api/types";
 import { formatDate, relative } from "../format";
 import { Badge, Card, Empty, ErrorBox, Loading } from "./ui";
+import { t } from "../i18n";
 
 export function AuthentikMfaCard() {
   const q = useQuery({
@@ -16,10 +17,10 @@ export function AuthentikMfaCard() {
   return (
     <Card
       id="tweede-factor"
-      title="Tweede factor in Authentik"
+      title={t("authentikUi.authentikMfa.secondFactorInAuthentik")}
       actions={
         <button className="btn small" onClick={() => void q.refetch()} disabled={q.isFetching}>
-          {q.isFetching ? "Bezig…" : "Opnieuw nakijken"}
+          {q.isFetching ? t("authentikUi.authentikMfa.working") : t("authentikUi.authentikMfa.checkAgain")}
         </button>
       }
     >
@@ -35,7 +36,7 @@ function MfaBody({ d }: { d: AuthentikMfa }) {
     return (
       <div className="warn-box small">
         <p>{d.error}</p>
-        <p>Geef het VaultX-serviceaccount in Authentik deze rechten (via zijn rol), of gebruik een token van een beheerder:</p>
+        <p>{t("authentikUi.authentikMfa.giveTheVaultxServiceAccount")}</p>
         <ul>
           {d.missing_rights.map((r) => (
             <li key={r}>
@@ -45,7 +46,7 @@ function MfaBody({ d }: { d: AuthentikMfa }) {
         </ul>
       </div>
     );
-  if (!d.authentik) return <p className="small muted">{d.error ?? "Authentik is niet bereikbaar."}</p>;
+  if (!d.authentik) return <p className="small muted">{d.error ?? t("authentikUi.authentikMfa.authentikIsNotReachable")}</p>;
   const kinds = Object.entries(d.kinds)
     .map(([k, n]) => `${k} ${n}`)
     .join(" · ");
@@ -53,21 +54,20 @@ function MfaBody({ d }: { d: AuthentikMfa }) {
     <>
       <p className="small">
         <strong>
-          {d.with_mfa} van {d.checked}
+          {t("authentikUi.authentikMfa.xOfY", { x: d.with_mfa, y: d.checked })}
         </strong>{" "}
-        actieve gebruikers hebben een tweede factor{kinds ? ` (${kinds})` : ""}. Serviceaccounts tellen niet mee,
-        herstelcodes alleen ook niet.
+        {t("authentikUi.authentikMfa.activeUsersHaveASecond")}{kinds ? ` (${kinds})` : ""}{t("authentikUi.authentikMfa.serviceAccountsDonTCount")}
       </p>
       {d.without.length === 0 ? (
-        <Empty>Iedereen heeft een tweede factor.</Empty>
+        <Empty>{t("authentikUi.authentikMfa.everyoneHasASecondFactor")}</Empty>
       ) : (
         <div className="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>Gebruiker</th>
-                <th>Laatst aangemeld</th>
-                <th>Opmerking</th>
+                <th>{t("authentikUi.authentikMfa.user")}</th>
+                <th>{t("authentikUi.authentikMfa.lastSignedIn")}</th>
+                <th>{t("authentikUi.authentikMfa.note")}</th>
                 <th>
                   <span className="sr-only">In Authentik</span>
                 </th>
@@ -81,10 +81,10 @@ function MfaBody({ d }: { d: AuthentikMfa }) {
           </table>
         </div>
       )}
-      {d.truncated && <p className="small muted">Enkel de eerste 500 gebruikers zijn nagekeken.</p>}
+      {d.truncated && <p className="small muted">{t("authentikUi.authentikMfa.onlyTheFirst500Users")}</p>}
       <p className="small muted">
-        Alleen lezen. Een tweede factor verplichten doe je in Authentik: in de MFA-stap van de aanmeldflow zet je{" "}
-        <em>Not configured action</em> op <em>Force the user to configure an authenticator</em>.
+        {t("authentikUi.authentikMfa.readOnlyYouMakeA")}{" "}
+        <em>Not configured action</em> {t("authentikUi.authentikMfa.on")} <em>Force the user to configure an authenticator</em>.
       </p>
     </>
   );
@@ -92,22 +92,22 @@ function MfaBody({ d }: { d: AuthentikMfa }) {
 
 function MfaRow({ u }: { u: AuthentikMfaUser }) {
   const notes = [
-    u.recovery_only && "enkel herstelcodes",
-    u.unconfirmed && "inschrijving van een toestel niet afgemaakt",
+    u.recovery_only && t("authentikUi.authentikMfa.onlyRecoveryCodes"),
+    u.unconfirmed && t("authentikUi.authentikMfa.enrollmentOfADeviceNot"),
   ].filter(Boolean);
   return (
     <tr>
       <td>
         {u.username}{" "}
-        {u.is_superuser && <Badge tone="bad">beheerder</Badge>}
+        {u.is_superuser && <Badge tone="bad">{t("authentikUi.authentikMfa.administrator")}</Badge>}
         {u.name && u.name !== u.username && <div className="small muted">{u.name}</div>}
       </td>
       <td title={u.last_login ? formatDate(u.last_login) : undefined}>{relative(u.last_login)}</td>
-      <td className="small">{notes.join(", ") || "geen toestel"}</td>
+      <td className="small">{notes.join(", ") || t("authentikUi.authentikMfa.noDevice")}</td>
       <td>
         {u.link && (
           <a href={u.link} target="_blank" rel="noreferrer">
-            Openen in Authentik<span className="sr-only">: {u.username}</span>
+            {t("authentikUi.authentikMfa.openInAuthentik")}<span className="sr-only">: {u.username}</span>
           </a>
         )}
       </td>

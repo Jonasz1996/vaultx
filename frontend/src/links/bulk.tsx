@@ -8,7 +8,7 @@ import { api } from "../api/client";
 import type { LinkCollection, LinkTag } from "../api/types";
 import { ErrorBox } from "../components/ui";
 import { moveFocus } from "../focus";
-import { t, useT } from "../i18n";
+import { t, t as tx, useT } from "../i18n";
 import { parseTags } from "./selection";
 
 export type LinkBulkAction = "move" | "tag" | "untag" | "pin" | "unpin" | "delete" | "later" | "read";
@@ -23,20 +23,20 @@ const links = (n: number) => `${n} ${n === 1 ? "link" : "links"}`;
 
 /** Wat de balk na een geslaagde actie meldt. */
 export function bulkDone(action: LinkBulkAction, changed: number): string {
-  if (changed === 0) return "Niets veranderd: de selectie stond al zo.";
+  if (changed === 0) return tx("linksUi.bulk.nothingChangedTheSelectionAlready");
   switch (action) {
     case "move":
-      return `${links(changed)} verplaatst.`;
+      return tx("linksUi.bulk.vMoved", { v: links(changed) });
     case "tag":
-      return `Tag toegevoegd bij ${links(changed)}.`;
+      return tx("linksUi.bulk.tagAddedToV", { v: links(changed) });
     case "untag":
-      return `Tag weggehaald bij ${links(changed)}.`;
+      return tx("linksUi.bulk.tagRemovedFromV", { v: links(changed) });
     case "pin":
-      return `${links(changed)} vastgepind.`;
+      return tx("linksUi.bulk.vPinned", { v: links(changed) });
     case "unpin":
-      return `${links(changed)} losgemaakt.`;
+      return tx("linksUi.bulk.vUnpinned", { v: links(changed) });
     case "delete":
-      return `${links(changed)} verwijderd.`;
+      return tx("linksUi.bulk.vDeleted", { v: links(changed) });
     case "later":
     case "read":
       return t(`links.reading.bulkDone.${action}`, { count: changed });
@@ -97,20 +97,20 @@ export function LinkBulkBar({
   const none = n === 0 || act.isPending;
   const all = loaded > 0 && n === loaded;
   return (
-    <div ref={bar} className="wv-bulk links-bulk" role="region" aria-label="Bulkacties">
+    <div ref={bar} className="wv-bulk links-bulk" role="region" aria-label={tx("linksUi.bulk.bulkActions")}>
       <span className="check">
         <input
           ref={pickAll}
           type="checkbox"
           checked={all}
           onChange={(e) => onPickAll(e.target.checked)}
-          aria-label="Alles selecteren"
+          aria-label={tx("linksUi.bulk.selectAll")}
         />
-        <span role="status">{n ? `${n} geselecteerd` : done || "Niets geselecteerd"}</span>
+        <span role="status">{n ? tx("linksUi.bulk.nSelected", { n }) : done || tx("linksUi.bulk.nothingSelected")}</span>
       </span>
       <span className="row">
-        <select aria-label="Naar collectie" value={target} onChange={(e) => setTarget(e.target.value)}>
-          <option value="">Zonder collectie</option>
+        <select aria-label={tx("linksUi.bulk.toCollection")} value={target} onChange={(e) => setTarget(e.target.value)}>
+          <option value="">{tx("linksUi.bulk.withoutCollection")}</option>
           {tree.map(({ col, depth }) => (
             <option key={col.id} value={col.id}>
               {"  ".repeat(Math.min(depth, 6))}
@@ -119,13 +119,13 @@ export function LinkBulkBar({
           ))}
         </select>
         <button className="btn" disabled={none} onClick={() => run({ action: "move", collection_id: target || null })}>
-          Verplaatsen
+          {tx("linksUi.bulk.move")}
         </button>
       </span>
       <span className="row">
         <input
-          aria-label="Tags voor de selectie"
-          placeholder="tag, nog een tag"
+          aria-label={tx("linksUi.bulk.tagsForTheSelection")}
+          placeholder={tx("linksUi.bulk.tagAnotherTag")}
           list="links-bulk-tags"
           value={tagText}
           onChange={(e) => setTagText(e.target.value)}
@@ -136,17 +136,17 @@ export function LinkBulkBar({
           ))}
         </datalist>
         <button className="btn" disabled={none || !tagList.length} onClick={() => run({ action: "tag", tags: tagList })}>
-          Tag toevoegen
+          {tx("linksUi.bulk.addTag")}
         </button>
         <button className="btn" disabled={none || !tagList.length} onClick={() => run({ action: "untag", tags: tagList })}>
-          Tag weghalen
+          {tx("linksUi.bulk.removeTag")}
         </button>
       </span>
       <button className="btn" disabled={none} onClick={() => run({ action: "pin" })}>
-        Vastpinnen
+        {tx("linksUi.bulk.pin")}
       </button>
       <button className="btn" disabled={none} onClick={() => run({ action: "unpin" })}>
-        Losmaken
+        {tx("linksUi.bulk.unpin")}
       </button>
       {readingOn && (
         <>
@@ -163,11 +163,11 @@ export function LinkBulkBar({
         disabled={none}
         onClick={() => (confirmDelete ? run({ action: "delete" }) : setConfirmDelete(true))}
       >
-        {confirmDelete ? `Zeker? ${links(n)} verwijderen` : "Verwijderen"}
+        {confirmDelete ? tx("linksUi.bulk.sureDeleteV", { v: links(n) }) : tx("linksUi.bulk.delete")}
       </button>
       {total > loaded && (
         <span className="muted small">
-          Alles selecteren neemt de {loaded} geladen links; met <em>Meer laden</em> onderaan komen er meer bij.
+          {tx("linksUi.bulk.selectAllTakesThe")} {loaded} {tx("linksUi.bulk.loadedLinksWith")} <em>{tx("linksUi.bulk.loadMore")}</em> {tx("linksUi.bulk.atTheBottomMoreAre")}
         </span>
       )}
       <ErrorBox error={act.error} />

@@ -17,6 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import InvalidOperationError, NotFoundError
+from app.core.i18n import _
 from app.models import Link, LinkArchive, LinkCollection, LinkHighlight, LinkTag
 from app.repositories import LinkCollectionRepository, LinkRepository, LinkTagRepository
 from app.repositories.links import (
@@ -56,7 +57,7 @@ def _reading_export(link: dict[str, Any], on: bool) -> dict[str, str]:
 def _host(url: str) -> str:
     """Enkel de host voor de auditlog; een adres dat urlsplit niet leest, ingekort."""
     if not url:
-        return "(bestand)"  # een bewaard bestand, backlog 253
+        return _("(file)")  # een bewaard bestand, backlog 253
     try:
         return urlsplit(url).hostname or url[:100]
     except ValueError:
@@ -149,7 +150,7 @@ class LinksService:
     async def _collection(self, p: Principal, collection_id: UUID) -> LinkCollection:
         c = await self.collections_repo.owned(p.user.id, collection_id)
         if c is None:
-            raise NotFoundError("Collectie niet gevonden")
+            raise NotFoundError(_("Collection not found"))
         return c
 
     async def collections(self, p: Principal) -> tuple[list[LinkCollection], dict[UUID | None, int]]:
@@ -189,10 +190,10 @@ class LinksService:
                 all_cols = {x.id: x for x in await self.collections_repo.for_user(p.user.id)}
                 node = all_cols.get(data.parent_id)
                 if node is None:
-                    raise NotFoundError("Bovenliggende collectie niet gevonden")
+                    raise NotFoundError(_("Parent collection not found"))
                 while node is not None:
                     if node.id == c.id:
-                        raise InvalidOperationError("Een collectie kan niet in zichzelf of een subcollectie")
+                        raise InvalidOperationError(_("A collection can't go into itself or a subcollection"))
                     node = all_cols.get(node.parent_id) if node.parent_id else None
             c.parent_id = data.parent_id
         if data.name is not None:
@@ -231,7 +232,7 @@ class LinksService:
     async def _tag(self, p: Principal, tag_id: UUID) -> LinkTag:
         t = await self.tags_repo.owned(p.user.id, tag_id)
         if t is None:
-            raise NotFoundError("Tag niet gevonden")
+            raise NotFoundError(_("Tag not found"))
         return t
 
     async def rename_tag(self, p: Principal, tag_id: UUID, name: str) -> LinkTag:
@@ -239,7 +240,7 @@ class LinksService:
         tag = await self._tag(p, tag_id)
         name = " ".join(name.split()).lstrip("#")
         if not name:
-            raise InvalidOperationError("Lege tagnaam")
+            raise InvalidOperationError(_("Empty tag name"))
         if name == tag.name:
             return tag
         other = (await self.tags_repo.by_names(p.user.id, [name])).get(name)
@@ -270,7 +271,7 @@ class LinksService:
     async def _link(self, p: Principal, link_id: UUID) -> Link:
         link = await self.links.owned(p.user.id, link_id)
         if link is None:
-            raise NotFoundError("Link niet gevonden")
+            raise NotFoundError(_("Link not found"))
         return link
 
     async def search(
@@ -314,12 +315,12 @@ class LinksService:
         ranked = sorted(
             await self.tags_repo.with_counts(p.user.id), key=lambda tn: (-tn[1], tn[0].name.lower())
         )
-        return [t.name for t, _ in ranked[:limit]]
+        return [t.name for t, _unused in ranked[:limit]]
 
     async def create(self, p: Principal, data: LinkIn, *, via: str | None = None) -> Link:
         if data.collection_id is not None:
             await self._collection(p, data.collection_id)
-        tags, _ = await self.resolve_tags(p.user.id, data.tags)
+        tags, _unused = await self.resolve_tags(p.user.id, data.tags)
         now = datetime.now(UTC)
         link = self.links.add(
             Link(
@@ -362,7 +363,7 @@ class LinksService:
         if data.pinned is not None:
             link.pinned = data.pinned
         if data.tags is not None:
-            link.tags, _ = await self.resolve_tags(p.user.id, data.tags)
+            link.tags, _unused = await self.resolve_tags(p.user.id, data.tags)
         link.updated_at = datetime.now(UTC)
         await self.db.commit()
         return link
@@ -374,7 +375,13 @@ class LinksService:
         links = await self.links.owned_many(p.user.id, ids)
         if len(links) != len(ids):
             missing = len(ids) - len(links)
-            raise NotFoundError(f"{missing} van de {len(ids)} links niet gevonden; er is niets veranderd")
+            raise NotFoundError(
+                _(
+                    "{missing} of the {value} links not found; nothing was changed",
+                    missing=missing,
+                    value=len(ids),
+                )
+            )
         now = datetime.now(UTC)
         details: dict[str, Any] = {"actie": data.action, "aantal": len(links)}
         changed = 0
@@ -389,7 +396,7 @@ class LinksService:
                     changed += 1
         elif data.action == "tag":
             details["tags"] = data.tags
-            tags, _ = await self.resolve_tags(p.user.id, data.tags)
+            tags, _unused = await self.resolve_tags(p.user.id, data.tags)
             for link in links:
                 have = {t.name for t in link.tags}
                 new = [t for t in tags if t.name not in have]
@@ -397,8 +404,11 @@ class LinksService:
                     continue
                 if len(link.tags) + len(new) > MAX_TAGS:
                     raise InvalidOperationError(
-                        f"Een link mag hoogstens {MAX_TAGS} tags hebben ({link.name or link.url}); "
-                        "er is niets veranderd"
+                        _(
+                            "A link may have at most {MAX_TAGS} tags ({value}); nothing was changed",
+                            MAX_TAGS=MAX_TAGS,
+                            value=link.name or link.url,
+                        )
                     )
                 link.tags = [*link.tags, *new]
                 link.updated_at = now
@@ -422,7 +432,7 @@ class LinksService:
         elif data.action in ("later", "read"):
             # Plugin links-leeslijst (backlog 258).
             if not link_reading.active():
-                raise InvalidOperationError("De leeslijst staat uit (Instellingen > Plugins)")
+                raise InvalidOperationError(_("The reading list is off (Settings > Plugins)"))
             later = True if data.action == "later" else None
             read = True if data.action == "read" else None
             for link in links:
@@ -449,7 +459,7 @@ class LinksService:
         link = await self._link(p, link_id)
         a = await self.links.archive(link.id, kind)
         if a is None:
-            raise NotFoundError("Dit archief bestaat niet voor deze link")
+            raise NotFoundError(_("This archive doesn't exist for this link"))
         return link, a
 
     async def export(self, p: Principal) -> dict[str, Any]:

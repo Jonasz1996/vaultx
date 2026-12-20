@@ -1,8 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { lineDiff } from "../diff";
 import type { Note } from "./model";
 import type { NoteVersion } from "./store";
 import { ordered, otherEntry, sameContent, titleChange, versionEntries, versionText } from "./versions";
+import { setLocale } from "../i18n";
+
+// These tests check the Dutch texts.
+beforeAll(() => setLocale("nl"));
+afterAll(() => setLocale("en"));
 
 const note: Note = {
   v: 1,

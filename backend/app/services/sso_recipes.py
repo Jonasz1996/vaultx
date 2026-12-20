@@ -20,6 +20,7 @@ import re
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
+from app.core.i18n import N_, _
 from app.models import Application, AppLogin, AuthMethod, DiscoveredHost, SsoMethod
 from app.services.sso_capabilities import (
     CAPABILITY_LABELS,
@@ -34,11 +35,11 @@ from app.services.sso_capabilities import (
 )
 
 METHOD_LABELS = {
-    "local": "lokaal",
+    "local": N_("local"),
     SsoMethod.oidc.value: "OIDC",
     SsoMethod.ldap.value: "LDAP",
     SsoMethod.forward_auth.value: "forward-auth",
-    SsoMethod.keep_local.value: "lokaal laten",
+    SsoMethod.keep_local.value: N_("keep local"),
 }
 
 # Apps met een eigen OpenID Connect-login (zonder plug-in of betaalde versie).
@@ -91,7 +92,7 @@ def app_kind(app: Application) -> str | None:
         if any(k in text for k in ("pbs", "backup", ":8007")):
             return "pbs"
         return "proxmox"
-    if app.app_type and app.app_type in {k for k, _ in KEYWORDS} | OIDC_CAPABLE:
+    if app.app_type and app.app_type in {k for k, _unused in KEYWORDS} | OIDC_CAPABLE:
         return app.app_type
     host = urlsplit(app.url or "").hostname or ""
     haystack = f"{app.name} {host} {app.app_type or ''}".lower()
@@ -112,12 +113,12 @@ class Recipe:
     reason: str
     breakglass_username: str = "breakglass"
     # Waar de beheerder het break-glass account in de app aanmaakt.
-    breakglass_hint: str = "Maak in de app een lokaal beheerdersaccount aan met deze gebruikersnaam."
+    breakglass_hint: str = N_("Create a local administrator account with this username in the app.")
     # Stappen in de app zelf, na het omzetten in VaultX.
     app_steps: tuple[str, ...] = ()
     # Wat "lokaal uitzetten" voor deze app betekent.
-    disable_local: str = (
-        "Zet in de app de gewone lokale accounts uit of verwijder ze. Enkel het break-glass account blijft."
+    disable_local: str = N_(
+        "Turn off or delete the normal local accounts in the app. Only the break-glass account stays."
     )
     # Redirect URI('s) die de app gebruikt; {url} = basis-URL van de app.
     redirect_templates: tuple[str, ...] = ()
@@ -126,42 +127,58 @@ class Recipe:
 
 
 OIDC_GENERIC = (
-    "Open 'Instellingen tonen' na het omzetten en vul issuer (of discovery-URL), client ID en secret in "
-    "bij de OpenID Connect-instellingen van de app.",
-    "Meld je in een privévenster aan via Authentik om te testen, en markeer dan 'SSO actief'.",
+    N_(
+        "Open 'Show settings' after converting and fill in issuer (or discovery URL), client ID and "
+        "secret in the app's OpenID Connect settings."
+    ),
+    N_("Sign in through Authentik in a private window to test, and then mark 'SSO active'."),
 )
 
 RECIPES: dict[str, Recipe] = {
     "proxmox": Recipe(
         method=SsoMethod.oidc.value,
-        reason="Proxmox VE kent een OpenID Connect-realm; het lokale root@pam-account blijft als vangnet.",
+        reason=N_(
+            "Proxmox VE has an OpenID Connect realm; the local root@pam account stays as a safety net."
+        ),
         breakglass_username="breakglass@pve",
         breakglass_hint=(
-            "Datacenter > Permissions > Users > Add: gebruiker 'breakglass' in realm 'Proxmox VE "
-            "authentication server' (pve), daarna Permissions > Add > User Permission: pad '/', rol "
-            "Administrator. Log uit en meld je aan als breakglass@pve om te testen. In een cluster doe je "
-            "dit één keer: gebruikers en realms gelden voor alle nodes."
+            N_(
+                "Datacenter > Permissions > Users > Add: user 'breakglass' in realm 'Proxmox VE "
+                "authentication server' (pve), then Permissions > Add > User Permission: path '/', "
+                "role Administrator. Log out and sign in as breakglass@pve to test. In a cluster you "
+                "do this once: users and realms apply to all nodes."
+            )
         ),
         app_steps=(
-            "Datacenter > Permissions > Realms > Add > OpenID Connect Server (in een cluster één keer, op "
-            "eender welke node).",
-            "Issuer URL: de issuer uit 'Instellingen tonen' (eindigt op /application/o/<slug>/). Realm: "
-            "authentik. Client ID en Client Key: uit 'Instellingen tonen'.",
-            "Username Claim: username (preferred_username). Autocreate Users: aan. Scopes: openid email "
-            "profile.",
-            "Geef de nieuwe gebruiker <naam>@authentik rechten (Permissions > Add > User Permission) of maak "
-            "een groep met rechten aan.",
-            "Test in een privévenster: kies realm 'authentik' op de loginpagina.",
+            N_(
+                "Datacenter > Permissions > Realms > Add > OpenID Connect Server (in a cluster once, "
+                "on any node)."
+            ),
+            N_(
+                "Issuer URL: the issuer from 'Show settings' (ends with /application/o/<slug>/). "
+                "Realm: authentik. Client ID and Client Key: from 'Show settings'."
+            ),
+            N_(
+                "Username Claim: username (preferred_username). Autocreate Users: on. Scopes: openid "
+                "email profile."
+            ),
+            N_(
+                "Give the new user <name>@authentik rights (Permissions > Add > User Permission) or "
+                "create a group with rights."
+            ),
+            N_("Test in a private window: choose realm 'authentik' on the login page."),
         ),
         disable_local=(
-            "Proxmox laat lokale realms (pam, pve) altijd toe. 'Lokaal uitgezet' betekent hier: geen gewone "
-            "gebruikers meer in pam/pve, enkel root@pam en breakglass@pve."
+            N_(
+                "Proxmox always allows local realms (pam, pve). 'Local turned off' means here: no "
+                "normal users in pam/pve any more, only root@pam and breakglass@pve."
+            )
         ),
         redirect_templates=("{url}",),
     ),
     "pbs": Recipe(
         method=SsoMethod.oidc.value,
-        reason="Proxmox Backup Server kent een OpenID Connect-realm, net als Proxmox VE.",
+        reason=N_("Proxmox Backup Server has an OpenID Connect realm, just like Proxmox VE."),
         breakglass_username="breakglass@pbs",
         breakglass_hint=(
             "Configuration > Access Control > User Management > Add: gebruiker 'breakglass' in realm pbs, "
@@ -169,181 +186,243 @@ RECIPES: dict[str, Recipe] = {
         ),
         app_steps=(
             "Configuration > Access Control > Realms > Add > OpenID Connect.",
-            "Issuer URL, Client ID en Client Key uit 'Instellingen tonen'. Realm: authentik. Username Claim: "
-            "username. Autocreate: aan.",
-            "Geef <naam>@authentik rechten via Permissions > Add.",
-            "Test in een privévenster met realm 'authentik'.",
+            N_(
+                "Issuer URL, Client ID and Client Key from 'Show settings'. Realm: authentik. "
+                "Username Claim: username. Autocreate: on."
+            ),
+            N_("Give <name>@authentik rights through Permissions > Add."),
+            N_("Test in a private window with realm 'authentik'."),
         ),
         disable_local=(
-            "PBS laat lokale realms altijd toe. 'Lokaal uitgezet' betekent: enkel root@pam en breakglass@pbs "
-            "blijven over."
+            N_(
+                "PBS always allows local realms. 'Local turned off' means: only root@pam and "
+                "breakglass@pbs remain."
+            )
         ),
         redirect_templates=("{url}",),
     ),
     "opnsense": Recipe(
         method=SsoMethod.ldap.value,
-        reason="OPNsense kent geen OIDC zonder plug-in, wel LDAP. Als laatste omzetten: het is je firewall.",
+        reason=N_(
+            "OPNsense has no OIDC without a plug-in, but does have LDAP. Convert it last: it's your firewall."
+        ),
         breakglass_hint=(
-            "System > Access > Users > Add: gebruiker 'breakglass', groep admins. Laat ook root bestaan. "
-            "Test via de LAN-interface, niet via NPM."
+            N_(
+                "System > Access > Users > Add: user 'breakglass', group admins. Keep root as well. "
+                "Test through the LAN interface, not through NPM."
+            )
         ),
         app_steps=(
-            "System > Access > Servers > Add, type LDAP: host en poort van de LDAP-outpost, bind-gegevens "
-            "en base DN uit 'LDAP-instellingen tonen' bovenaan de SSO-migratiepagina.",
-            "Synchronize groups aan, zodat de Authentik-groep een OPNsense-groep met rechten wordt.",
-            "System > Settings > Administration > Authentication: kies de LDAP-server én 'Local Database' "
-            "(zo blijft breakglass werken).",
-            "Test met System > Access > Tester, daarna in een privévenster.",
+            N_(
+                "System > Access > Servers > Add, type LDAP: host and port of the LDAP outpost, bind "
+                "details and base DN from 'Show LDAP settings' at the top of the SSO migration page."
+            ),
+            N_("Synchronize groups on, so the Authentik group becomes an OPNsense group with rights."),
+            N_(
+                "System > Settings > Administration > Authentication: choose the LDAP server and "
+                "'Local Database' (so breakglass keeps working)."
+            ),
+            N_("Test with System > Access > Tester, then in a private window."),
         ),
         disable_local=(
-            "Verwijder de gewone lokale gebruikers. Laat 'Local Database' aan als tweede server: anders "
-            "werkt het break-glass account niet meer."
+            N_(
+                "Delete the normal local users. Keep 'Local Database' on as a second server: "
+                "otherwise the break-glass account no longer works."
+            )
         ),
         last=True,
     ),
     "truenas": Recipe(
         method=SsoMethod.ldap.value,
-        reason="TrueNAS kent LDAP als directory service; de web-UI geeft rollen via groepsprivileges.",
+        reason=N_(
+            "TrueNAS has LDAP as a directory service; the web UI gives roles through group privileges."
+        ),
         breakglass_username="breakglass",
         breakglass_hint=(
-            "Credentials > Users > Add: gebruiker 'breakglass' met rol Full Admin (of laat truenas_admin "
-            "staan en registreer dat als break-glass)."
+            N_(
+                "Credentials > Users > Add: user 'breakglass' with role Full Admin (or keep "
+                "truenas_admin and register that as break-glass)."
+            )
         ),
         app_steps=(
-            "Credentials > Directory Services > LDAP: host van de LDAP-outpost, base DN en bind-gegevens "
-            "uit 'LDAP-instellingen tonen' bovenaan de SSO-migratiepagina.",
-            "Credentials > Groups > Privileges: koppel de Authentik-groep aan een rol, zodat die gebruikers "
-            "in de web-UI mogen.",
-            "Test in een privévenster met je Authentik-gebruikersnaam en -wachtwoord.",
+            N_(
+                "Credentials > Directory Services > LDAP: host of the LDAP outpost, base DN and bind "
+                "details from 'Show LDAP settings' at the top of the SSO migration page."
+            ),
+            N_(
+                "Credentials > Groups > Privileges: link the Authentik group to a role, so those "
+                "users may use the web UI."
+            ),
+            N_("Test in a private window with your Authentik username and password."),
         ),
     ),
     "nginx-proxy-manager": Recipe(
         method=SsoMethod.forward_auth.value,
-        reason="NPM kent geen SSO; Authentik voor de beheerpagina zetten (forward-auth) is de veilige weg.",
+        reason=N_(
+            "NPM has no SSO; putting Authentik in front of the admin page (forward auth) is the safe way."
+        ),
         breakglass_username="breakglass@localhost",
         breakglass_hint=(
-            "Users > Add User in NPM: e-mail breakglass@localhost, rol Administrator. Je bereikt NPM in "
-            "nood rechtstreeks op poort 81 op het LAN, buiten de proxy om."
+            N_(
+                "Users > Add User in NPM: email breakglass@localhost, role Administrator. In an "
+                "emergency you reach NPM directly on port 81 on the LAN, bypassing the proxy."
+            )
         ),
         app_steps=(
-            "Niets in NPM zelf: VaultX zet Authentik voor de proxy host van de beheerpagina.",
-            "NPM vraagt daarna nog steeds zijn eigen login; dat is normaal.",
+            N_("Nothing in NPM itself: VaultX puts Authentik in front of the proxy host of the admin page."),
+            N_("After that NPM still asks for its own login; that's normal."),
         ),
         disable_local=(
-            "NPM kan zijn eigen login niet uitzetten. Markeer 'lokaal uitgezet' pas als enkel jij en "
-            "breakglass nog een NPM-account hebben."
+            N_(
+                "NPM can't turn off its own login. Only mark 'local turned off' once only you and "
+                "breakglass still have an NPM account."
+            )
         ),
         warnings=(
-            "VaultX praat zelf met de NPM-API. Gebruikt de NPM-koppeling dit domein, dan sluit forward-auth "
-            "VaultX buiten: zet de koppeling eerst op het LAN-adres (poort 81).",
+            N_(
+                "VaultX talks to the NPM API itself. If the NPM connection uses this domain, forward "
+                "auth locks VaultX out: first set the connection to the LAN address (port 81)."
+            ),
         ),
     ),
     "uptime-kuma": Recipe(
         method=SsoMethod.forward_auth.value,
-        reason="Uptime Kuma kent geen OIDC; forward-auth via NPM zet Authentik ervoor.",
-        breakglass_hint="Settings > Security: je bestaande Kuma-beheerder is het break-glass account.",
+        reason=N_("Uptime Kuma has no OIDC; forward auth through NPM puts Authentik in front."),
+        breakglass_hint=N_(
+            "Settings > Security: your existing Kuma administrator is the break-glass account."
+        ),
         app_steps=(
-            "Niets in Uptime Kuma zelf: VaultX zet Authentik voor de proxy host.",
-            "Statuspagina's die publiek moeten blijven, kun je later uitzonderen (/status/*).",
+            N_("Nothing in Uptime Kuma itself: VaultX puts Authentik in front of the proxy host."),
+            N_("Status pages that must stay public can be exempted later (/status/*)."),
         ),
         disable_local=(
-            "Settings > Security > Disable Auth laat Kuma volledig op Authentik vertrouwen, ook wie Kuma "
-            "rechtstreeks via het LAN-adres opent. Doe dat enkel als poort 3001 niet open staat op het LAN."
+            N_(
+                "Settings > Security > Disable Auth makes Kuma fully trust Authentik, also for "
+                "whoever opens Kuma directly through the LAN address. Only do that if port 3001 isn't "
+                "open on the LAN."
+            )
         ),
     ),
     "pentest-dashboard": Recipe(
         method=SsoMethod.forward_auth.value,
-        reason="Eigen dashboard zonder SSO; forward-auth via NPM zet Authentik ervoor.",
-        app_steps=("Niets in de app zelf: VaultX zet Authentik voor de proxy host.",),
+        reason=N_("Own dashboard without SSO; forward auth through NPM puts Authentik in front."),
+        app_steps=(N_("Nothing in the app itself: VaultX puts Authentik in front of the proxy host."),),
     ),
     "homepage": Recipe(
         method=SsoMethod.oidc.value,
-        reason="Afgesproken doelmethode: OpenID Connect (native, ook als forward-auth er al staat).",
+        reason=N_("Agreed target method: OpenID Connect (native, even if forward auth is already there)."),
         app_steps=(
-            "Homepage: Beveiliging > authentik. Vul issuer, client ID en secret in uit 'Instellingen tonen'.",
-            "Meld je in een privévenster aan via Authentik om te testen, en markeer dan 'SSO actief'.",
+            N_("Homepage: Security > authentik. Fill in issuer, client ID and secret from 'Show settings'."),
+            N_("Sign in through Authentik in a private window to test, and then mark 'SSO active'."),
         ),
         redirect_templates=("{url}/api/auth/oidc/callback",),
     ),
     "cssthema": Recipe(
         method=SsoMethod.oidc.value,
-        reason="Afgesproken doelmethode: OpenID Connect.",
+        reason=N_("Agreed target method: OpenID Connect."),
         app_steps=OIDC_GENERIC,
         redirect_templates=("{url}/auth/callback",),
     ),
     "wger": Recipe(
         method=SsoMethod.forward_auth.value,
         reason=(
-            "wger kent geen OIDC, wel een Authentication Proxy: forward-auth via NPM zet Authentik ervoor en "
-            "geeft de gebruikersnaam door in een header, zodat je meteen in wger zit."
+            N_(
+                "wger has no OIDC, but does have an Authentication Proxy: forward auth through NPM "
+                "puts Authentik in front and passes the username in a header, so you're straight into "
+                "wger."
+            )
         ),
-        breakglass_hint="Je bestaande wger-beheerder (Django-superuser) is het break-glass account.",
+        breakglass_hint=N_("Your existing wger administrator (Django superuser) is the break-glass account."),
         app_steps=(
-            "Niets in NPM met de hand: VaultX zet Authentik voor de proxy host.",
-            "In wger (env): AUTH_PROXY_HEADER=HTTP_X_AUTHENTIK_USERNAME, "
-            "AUTH_PROXY_TRUSTED_IPS=<IP van NPM>, AUTH_PROXY_CREATE_UNKNOWN_USER=False "
-            "(enkel bestaande accounts, zoals elders in je homelab).",
-            "Meld je in een privévenster aan via Authentik om te testen, en markeer dan 'SSO actief'.",
+            N_("Nothing in NPM by hand: VaultX puts Authentik in front of the proxy host."),
+            N_(
+                "In wger (env): AUTH_PROXY_HEADER=HTTP_X_AUTHENTIK_USERNAME, "
+                "AUTH_PROXY_TRUSTED_IPS=<IP of NPM>, AUTH_PROXY_CREATE_UNKNOWN_USER=False (only "
+                "existing accounts, as elsewhere in your homelab)."
+            ),
+            N_("Sign in through Authentik in a private window to test, and then mark 'SSO active'."),
         ),
         disable_local=(
-            "Laat de lokale login van wger staan voor de beheerder (break-glass); de header werkt enkel "
-            "vanaf het IP van NPM (AUTH_PROXY_TRUSTED_IPS)."
+            N_(
+                "Keep wger's local login for the administrator (break-glass); the header only works "
+                "from the IP of NPM (AUTH_PROXY_TRUSTED_IPS)."
+            )
         ),
     ),
     "rustdesk": Recipe(
         method=SsoMethod.keep_local.value,
         reason=(
-            "De open-source RustDesk-server (hbbs/hbbr) heeft geen weblogin: toestellen verbinden met de "
-            "sleutel van de server. Enkel RustDesk Server Pro kent OIDC; heb je Pro, kies dan OIDC als doel."
+            N_(
+                "The open-source RustDesk server (hbbs/hbbr) has no web login: devices connect with "
+                "the server's key. Only RustDesk Server Pro has OIDC; if you have Pro, choose OIDC as "
+                "the target."
+            )
         ),
         app_steps=(
-            "Open-source server: niets om te migreren; bewaar de serversleutel (id_ed25519.pub) in je kluis.",
-            "Server Pro: kies OIDC als doel; neem de redirect-URI over die de webconsole van RustDesk toont, "
-            "en vul daar issuer, client ID en secret in uit 'Instellingen tonen'. "
-            "Test met een gewoon account.",
+            N_("Open-source server: nothing to migrate; keep the server key (id_ed25519.pub) in your vault."),
+            N_(
+                "Server Pro: choose OIDC as the target; copy the redirect URI the RustDesk web "
+                "console shows, and fill in issuer, client ID and secret from 'Show settings' there. "
+                "Test with a normal account."
+            ),
         ),
     ),
     "home-assistant": Recipe(
         method=SsoMethod.oidc.value,
         reason=(
-            "Home Assistant heeft zelf geen OIDC; de custom integratie sso_login (SSO-plugin in VaultX, "
-            "uitgerold via ClusterForge) zet een knop Inloggen met Authentik op de loginpagina. Forward-auth "
-            "zou de HA-app en API-clients blokkeren; de lokale login en tokens blijven gewoon werken."
+            N_(
+                "Home Assistant has no OIDC itself; the custom integration sso_login (SSO plugin in "
+                "VaultX, rolled out through ClusterForge) puts a Log in with Authentik button on the "
+                "login page. Forward auth would block the HA app and API clients; the local login and "
+                "tokens keep working as usual."
+            )
         ),
         breakglass_hint=(
-            "Je bestaande HA-eigenaar met lokale login is het vangnet (of maak bij Instellingen > Personen "
-            "een aparte beheerder 'breakglass')."
+            N_(
+                "Your existing HA owner with local login is the safety net (or create a separate "
+                "administrator 'breakglass' at Settings > People)."
+            )
         ),
         app_steps=(
-            "Authentik: provider OAuth2/OpenID, client type Confidential, grant type authorization_code "
-            "expliciet aan, subject mode 'Based on the User's hashed ID', redirect URI strikt "
-            "https://<domein>/auth/sso_login/callback; applicatie met binding op de groep "
-            "(bv. homeassistant-admins).",
-            "Home Assistant: de integratie sso_login staat in /config/custom_components (ClusterForge synct "
-            "/config naar de nodes). Vul daar client ID en secret in; het secret staat enkel in Home "
-            "Assistant.",
-            "Koppel je Authentik-gebruiker aan je bestaande HA-gebruiker; maak geen nieuwe gebruikers aan.",
-            "Test via het domein in een privévenster, markeer 'SSO actief' en registreer het toestel bij "
-            "SSO > SSO-plugins voor de dagelijkse controle.",
+            N_(
+                "Authentik: provider OAuth2/OpenID, client type Confidential, grant type "
+                "authorization_code explicitly on, subject mode 'Based on the User's hashed ID', "
+                "redirect URI strictly https://<domain>/auth/sso_login/callback; application with a "
+                "binding on the group (e.g. homeassistant-admins)."
+            ),
+            N_(
+                "Home Assistant: the integration sso_login is in /config/custom_components "
+                "(ClusterForge syncs /config to the nodes). Fill in client ID and secret there; the "
+                "secret is only in Home Assistant."
+            ),
+            N_("Link your Authentik user to your existing HA user; don't create new users."),
+            N_(
+                "Test through the domain in a private window, mark 'SSO active' and register the "
+                "device at SSO > SSO plugins for the daily check."
+            ),
         ),
         disable_local=(
-            "Niet doen: de HA-app, API-tokens en het vangnet bij een Authentik-storing gebruiken de lokale "
-            "login. Hij blijft altijd aan."
+            N_(
+                "Don't: the HA app, API tokens and the safety net during an Authentik outage use the "
+                "local login. It always stays on."
+            )
         ),
         redirect_templates=("{url}/auth/sso_login/callback",),
         warnings=(
-            "De SSO-knop werkt enkel via het domein, niet via het IP-adres: de redirect URI in Authentik is "
-            "strikt.",
+            N_(
+                "The SSO button only works through the domain, not through the IP address: the "
+                "redirect URI in Authentik is strict."
+            ),
         ),
     ),
     "authentik": Recipe(
         method=SsoMethod.keep_local.value,
-        reason="Authentik zelf blijft je identiteitsbron; zijn akadmin-account is het vangnet.",
+        reason=N_("Authentik itself stays your identity source; its akadmin account is the safety net."),
         app_steps=(),
     ),
     "vaultx": Recipe(
         method=SsoMethod.keep_local.value,
-        reason="VaultX gebruikt Authentik al; de afscherming van buitenaf komt in een aparte stap.",
+        reason=N_("VaultX already uses Authentik; shielding it from outside comes in a separate step."),
         app_steps=(),
     ),
 }
@@ -365,16 +444,19 @@ REDIRECTS_BY_TYPE = {
 }
 
 
-FORWARD_STEPS = ("Niets in de app zelf: VaultX zet Authentik voor de proxy host.",)
+FORWARD_STEPS = (N_("Nothing in the app itself: VaultX puts Authentik in front of the proxy host."),)
 LDAP_GENERIC = (
-    "Vul in de LDAP-instellingen van de app host, poort, base DN en bind-gegevens in uit 'LDAP-instellingen "
-    "tonen' bovenaan de SSO-migratiepagina.",
-    "Test in een privévenster met je Authentik-gebruikersnaam en -wachtwoord, en markeer dan 'SSO actief'.",
+    N_(
+        "Fill in host, port, base DN and bind details from 'Show LDAP settings' at the top of the SSO "
+        "migration page in the app's LDAP settings."
+    ),
+    N_("Test in a private window with your Authentik username and password, and then mark 'SSO active'."),
 )
 
 
 def _with_note(reason: str, note: str) -> str:
-    return f"{reason} {note}".strip() if note else reason
+    # Both can be constants (N_): translate them here, in the request's language.
+    return f"{_(reason)} {_(note)}".strip() if note else _(reason)
 
 
 def recipe_for(app: Application) -> tuple[str | None, Recipe]:
@@ -389,37 +471,39 @@ def recipe_for(app: Application) -> tuple[str | None, Recipe]:
         template = (info.redirect if info else None) or REDIRECTS_BY_TYPE.get(kind or "")
         return kind, Recipe(
             method=SsoMethod.oidc.value,
-            reason=_with_note("De app kent OpenID Connect; dan meldt ze zelf aan via Authentik.", note),
+            reason=_with_note(
+                _("The app has OpenID Connect; then it signs in through Authentik itself."), note
+            ),
             app_steps=OIDC_GENERIC,
             redirect_templates=(template,) if template else (),
         )
     if LDAP in methods:
         return kind, Recipe(
             method=SsoMethod.ldap.value,
-            reason=_with_note("Geen OIDC, wel LDAP: de app bindt op de LDAP-outpost van Authentik.", note),
+            reason=_with_note(_("No OIDC, but LDAP: the app binds on the Authentik LDAP outpost."), note),
             app_steps=LDAP_GENERIC,
         )
     if EXTERNAL in methods:
         return kind, Recipe(
             method=SsoMethod.keep_local.value,
-            reason=_with_note("Logt in met een account buiten je homelab; niet omzetten.", note),
+            reason=_with_note(_("Logs in with an account outside your homelab; don't convert."), note),
         )
     if HEADER in methods:
-        reason = "De app vertrouwt een gebruikersnaam van de proxy: forward-auth via NPM past perfect."
+        reason = _("The app trusts a username from the proxy: forward auth through NPM fits perfectly.")
     elif NONE in methods or app.auth_method == AuthMethod.none.value:
-        reason = "De app heeft zelf geen login: forward-auth via NPM zet Authentik ervoor."
+        reason = _("The app has no login of its own: forward auth through NPM puts Authentik in front.")
     elif SAML in methods:
-        reason = (
-            "De app kent SAML, maar geen OIDC of LDAP. VaultX maakt geen SAML-provider aan; forward-auth via "
-            "NPM werkt meteen."
+        reason = _(
+            "The app has SAML, but no OIDC or LDAP. VaultX doesn't create a SAML provider; forward "
+            "auth through NPM works right away."
         )
     elif info is not None:
-        reason = "Geen SSO in de app zelf; forward-auth via NPM zet Authentik ervoor."
+        reason = _("No SSO in the app itself; forward auth through NPM puts Authentik in front.")
     else:
-        reason = (
-            "VaultX herkent deze app niet, dus ook geen OIDC of LDAP; forward-auth via NPM werkt voor elke "
-            "app achter NPM. Kent de app wel OIDC of LDAP (bv. TrueNAS), zet dan het type in de catalogus "
-            "(bv. truenas) of kies hieronder zelf de doelmethode."
+        reason = _(
+            "VaultX doesn't recognize this app, so no OIDC or LDAP either; forward auth through "
+            "NPM works for every app behind NPM. If the app does have OIDC or LDAP (e.g. TrueNAS), "
+            "set the type in the catalog (e.g. truenas) or choose the target method yourself below."
         )
     return kind, Recipe(
         method=SsoMethod.forward_auth.value, reason=_with_note(reason, note), app_steps=FORWARD_STEPS
@@ -431,7 +515,7 @@ def capability_labels(kind: str | None) -> list[str]:
     info = info_for(kind)
     if info is None:
         return []
-    return [CAPABILITY_LABELS[m] for m in CAPABILITY_LABELS if m in info.methods]
+    return [_(CAPABILITY_LABELS[m]) for m in CAPABILITY_LABELS if m in info.methods]
 
 
 def kind_label(kind: str | None) -> str | None:
@@ -464,23 +548,27 @@ def live_hosts(app: Application) -> list[DiscoveredHost]:
 def current_method(app: Application, login: AppLogin | None, applied: str | None) -> tuple[str, str]:
     """Hoe de app nu aanmeldt: (methode, uitleg). Methode: local, oidc, ldap of forward_auth."""
     if applied == SsoMethod.ldap.value:
-        return SsoMethod.ldap.value, "Omgezet naar LDAP via VaultX."
+        return SsoMethod.ldap.value, _("Converted to LDAP through VaultX.")
     if login is not None:
-        return SsoMethod.oidc.value, f"OIDC-provider '{login.provider_name}' in Authentik (via VaultX)."
+        return SsoMethod.oidc.value, _(
+            "OIDC provider '{name}' in Authentik (through VaultX).", name=login.provider_name
+        )
     hosts = live_hosts(app)
     if any(h.forward_auth for h in hosts):
         managed = any(h.forward_auth and h.vaultx_managed for h in hosts)
         return SsoMethod.forward_auth.value, (
-            "Authentik staat voor de proxy host (door VaultX)."
+            _("Authentik is in front of the proxy host (by VaultX).")
             if managed
-            else "Authentik staat voor de proxy host (met de hand in NPM gezet)."
+            else _("Authentik is in front of the proxy host (set by hand in NPM).")
         )
     if app.auth_method in (AuthMethod.oidc.value, AuthMethod.saml.value):
-        return SsoMethod.oidc.value, f"De catalogus zegt {app.auth_method.upper()} (buiten VaultX ingericht)."
+        return SsoMethod.oidc.value, _(
+            "The catalog says {value} (set up outside VaultX).", value=app.auth_method.upper()
+        )
     if app.auth_method in (AuthMethod.forward_auth.value, AuthMethod.header.value):
-        return SsoMethod.forward_auth.value, "De catalogus zegt forward-auth (buiten VaultX ingericht)."
+        return SsoMethod.forward_auth.value, _("The catalog says forward auth (set up outside VaultX).")
     if app.auth_method == AuthMethod.access_list.value:
-        return "local", "Lokaal, met een NPM access list ervoor."
+        return "local", _("Local, with an NPM access list in front.")
     if app.auth_method == AuthMethod.none.value:
-        return "local", "Geen login (bewust open)."
-    return "local", "Eigen login van de app."
+        return "local", _("No login (deliberately open).")
+    return "local", _("The app's own login.")

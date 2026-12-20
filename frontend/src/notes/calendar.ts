@@ -3,11 +3,26 @@
 // dailyTarget uit met dezelfde instellingen als "Vandaag" (.obsidian/daily-notes.json).
 
 import { type DailySettings, dailyTarget } from "./daily";
+import { locale, t } from "../i18n";
 
-export const MONTHS = "januari februari maart april mei juni juli augustus september oktober november december".split(" ");
-/** Maandag eerst, zoals in België en Nederland. */
-export const WEEKDAYS = "maandag dinsdag woensdag donderdag vrijdag zaterdag zondag".split(" ");
-export const WEEKDAYS_MIN = "ma di wo do vr za zo".split(" ");
+const NAMES = {
+  nl: {
+    months: "januari februari maart april mei juni juli augustus september oktober november december".split(" "),
+    weekdays: "maandag dinsdag woensdag donderdag vrijdag zaterdag zondag".split(" "),
+    weekdaysMin: "ma di wo do vr za zo".split(" "),
+  },
+  en: {
+    months: "January February March April May June July August September October November December".split(" "),
+    weekdays: "Monday Tuesday Wednesday Thursday Friday Saturday Sunday".split(" "),
+    weekdaysMin: "Mo Tu We Th Fr Sa Su".split(" "),
+  },
+};
+const names = () => (locale() === "nl" ? NAMES.nl : NAMES.en);
+/** Month names in the language of the interface. */
+export const months = () => names().months;
+/** Monday first, as in Belgium and the Netherlands. */
+export const weekdays = () => names().weekdays;
+export const weekdaysMin = () => names().weekdaysMin;
 
 export const dayOnly = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 export const sameDay = (a: Date, b: Date) =>
@@ -76,8 +91,8 @@ export function moveDay(day: Date, key: string): Date | null {
 
 /** Een dag voluit, bv. "woensdag 9 december 2026". */
 export const dayName = (day: Date) =>
-  `${WEEKDAYS[weekdayIndex(day)]} ${day.getDate()} ${MONTHS[day.getMonth()]} ${day.getFullYear()}`;
+  `${weekdays()[weekdayIndex(day)]} ${day.getDate()} ${months()[day.getMonth()]} ${day.getFullYear()}`;
 
 /** Wat een schermlezer bij een dag zegt, bv. "woensdag 9 december 2026, dagnotitie". */
 export const dayLabel = (day: Date, hasNote: boolean) =>
-  `${dayName(day)}, ${hasNote ? "dagnotitie" : "nog geen dagnotitie"}`;
+  `${dayName(day)}, ${hasNote ? t("notesUi.calendar.dailyNote") : t("notesUi.calendar.noDailyNoteYet")}`;

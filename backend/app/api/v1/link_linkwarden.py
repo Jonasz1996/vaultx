@@ -14,7 +14,7 @@ from app.services.api_keys import LINKS_PREFIX, ApiKeyService
 router = APIRouter(prefix="/links/linkwarden", tags=["links"])
 
 
-@router.get("/keys", response_model=list[ApiKeyOut], summary="Mijn sleutels voor de Linkwarden-extensie")
+@router.get("/keys", response_model=list[ApiKeyOut], summary="My keys for the Linkwarden extension")
 async def list_keys(p: CurrentPrincipal, db: DbSession) -> list[ApiKey]:
     return await ApiKeyService(db).list(p, prefix=LINKS_PREFIX)
 
@@ -23,14 +23,14 @@ async def list_keys(p: CurrentPrincipal, db: DbSession) -> list[ApiKey]:
     "/keys",
     response_model=ApiKeyCreated,
     status_code=status.HTTP_201_CREATED,
-    summary="Sleutel maken (de sleutel staat enkel in dit antwoord)",
+    summary="Create a key (the key is only in this answer)",
 )
 async def create_key(body: ApiKeyIn, p: CurrentPrincipal, db: DbSession) -> ApiKeyCreated:
     key, token = await ApiKeyService(db).create(p, body.name, body.expires_in_days, prefix=LINKS_PREFIX)
     return ApiKeyCreated(key=ApiKeyOut.model_validate(key), token=token)
 
 
-@router.delete("/keys/{key_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Sleutel intrekken")
+@router.delete("/keys/{key_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Revoke a key")
 async def revoke_key(key_id: UUID, p: CurrentPrincipal, db: DbSession) -> Response:
     await ApiKeyService(db).revoke(p, key_id, prefix=LINKS_PREFIX)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

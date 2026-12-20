@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from app.core.i18n import translate
 from app.services.sso_capabilities import APPS, CAPABILITY_LABELS, info_for
 from app.services.sso_recipes import RECIPES, app_kind, capability_labels, kind_label, recipe_for
 
@@ -38,7 +39,8 @@ def test_every_known_app_gets_a_recommendation(name, url, app_type, kind, method
 
 def test_reasons_and_capabilities():
     ha = recipe_for(_app("Home Assistant", app_type="home-assistant"))[1]
-    assert "API-clients" in ha.reason
+    # De reden is een N_()-constante (Engels), vertaald waar ze getoond wordt.
+    assert "API-clients" in translate("nl", ha.reason)
     sonar = recipe_for(_app("SonarQube", "https://sonar.lan"))[1]
     assert sonar.method == "ldap"
     open_app = recipe_for(_app("Iets eigens", "https://iets.lan", auth="none"))[1]

@@ -18,6 +18,7 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import PermissionDeniedError
+from app.core.i18n import _
 from app.models import AuditLog
 from app.repositories import AuditRepository
 from app.services.principal import Actor
@@ -151,9 +152,11 @@ class AuditService:
                     return VerifyResult(organization_id, checked, True, head_hash=prev)
                 checked += 1
                 if entry.prev_hash != prev:
-                    return VerifyResult(organization_id, checked, False, entry.id, "prev_hash past niet")
+                    return VerifyResult(
+                        organization_id, checked, False, entry.id, _("prev_hash does not match")
+                    )
                 if compute_hash(prev, entry) != entry.hash:
-                    return VerifyResult(organization_id, checked, False, entry.id, "inhoud gewijzigd")
+                    return VerifyResult(organization_id, checked, False, entry.id, _("content changed"))
                 prev = entry.hash
                 last_id = entry.id
         return VerifyResult(organization_id, checked, True, head_hash=None if checked == 0 else prev)

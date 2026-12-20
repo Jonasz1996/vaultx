@@ -11,6 +11,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.core.config import Settings
 from app.core.errors import ConflictError, InvalidOperationError, NotFoundError, TooManyAttemptsError
+from app.core.i18n import _
 from app.core.security import verify_password
 from app.models import User, UserSession
 from app.repositories import MembershipRepository, UserRepository
@@ -59,10 +60,10 @@ class UserService:
 
     async def get(self, p: Principal, user_id: UUID) -> User:
         if not p.is_admin and p.user.id != user_id:
-            raise NotFoundError("Gebruiker niet gevonden")
+            raise NotFoundError(_("User not found"))
         user = await self.users.get(user_id)
         if user is None:
-            raise NotFoundError("Gebruiker niet gevonden")
+            raise NotFoundError(_("User not found"))
         return user
 
     async def memberships_of(self, user_id: UUID) -> list[MembershipBrief]:
@@ -74,14 +75,12 @@ class UserService:
 
     async def _check_login_names(self, names: set[str], exclude_id: UUID | None) -> None:
         if await self.users.login_name_taken(names, exclude_id=exclude_id):
-            raise ConflictError(
-                "Deze gebruikersnaam of dit e-mailadres is al in gebruik door een ander account"
-            )
+            raise ConflictError(_("This username or email address is already in use by another account"))
 
     async def create_local(self, p: Principal, data: UserCreate) -> User:
         await self._require_admin(p, "user.create")
         if not self.settings.local_login_enabled:
-            raise InvalidOperationError("Inloggen met een wachtwoord staat uit (VAULTX_LOCAL_LOGIN_ENABLED)")
+            raise InvalidOperationError(_("Logging in with a password is off (VAULTX_LOCAL_LOGIN_ENABLED)"))
         username, email = data.username.strip(), data.email.strip().lower()
         await self._check_login_names({username, email}, None)
         user = User(
@@ -114,7 +113,7 @@ class UserService:
         user = await self.get(p, user_id)
         if data.is_active is not None and data.is_active != user.is_active:
             if user.id == p.user.id and not data.is_active:
-                raise InvalidOperationError("Je kan je eigen account niet deactiveren")
+                raise InvalidOperationError(_("You can't deactivate your own account"))
             user.is_active = data.is_active
             revoked = 0
             if not data.is_active:
@@ -133,7 +132,7 @@ class UserService:
             user.admin_granted = data.is_admin
             user.is_admin = effective_admin(user, self.settings)
             if user.id == p.user.id and was_admin and not user.is_admin:
-                raise InvalidOperationError("Je kan je eigen beheerdersrechten niet intrekken")
+                raise InvalidOperationError(_("You can't revoke your own administrator rights"))
             await self.audit.record(
                 "user.admin_changed",
                 p.actor,
@@ -153,7 +152,7 @@ class UserService:
         if profile:
             if user.has_authentik:
                 raise InvalidOperationError(
-                    "Naam en e-mailadres van een Authentik-account komen uit Authentik; wijzig ze daar"
+                    _("Name and email address of an Authentik account come from Authentik; change them there")
                 )
             await self._check_login_names({profile.get("username", ""), profile.get("email", "")}, user.id)
             for k, v in profile.items():
@@ -168,12 +167,10 @@ class UserService:
         """Beheerder geeft een account (ook een Authentik-account) een nieuw VaultX-wachtwoord."""
         await self._require_admin(p, "user.password_set", user_id)
         if not self.settings.local_login_enabled:
-            raise InvalidOperationError("Inloggen met een wachtwoord staat uit (VAULTX_LOCAL_LOGIN_ENABLED)")
+            raise InvalidOperationError(_("Logging in with a password is off (VAULTX_LOCAL_LOGIN_ENABLED)"))
         user = await self.get(p, user_id)
         if not user.username and not user.email:
-            raise InvalidOperationError(
-                "Dit account heeft geen gebruikersnaam of e-mailadres om mee in te loggen"
-            )
+            raise InvalidOperationError(_("This account has no username or email address to log in with"))
         await self._check_login_names({user.username or "", user.email or ""}, user.id)
         check_password_policy(self.settings, password, user)
         had_password = user.has_password
@@ -199,7 +196,7 @@ class UserService:
             return user
         if not user.has_authentik:
             raise InvalidOperationError(
-                "Dit account kan enkel met een wachtwoord inloggen. Deactiveer het account in plaats daarvan."
+                _("This account can only log in with a password. Deactivate the account instead.")
             )
         user.password_hash = None
         user.password_changed_at = datetime.now(UTC)
@@ -220,11 +217,11 @@ class UserService:
         user = p.user
         if not user.has_password:
             raise InvalidOperationError(
-                "Je account heeft geen VaultX-wachtwoord; vraag er een aan een beheerder"
+                _("Your account has no VaultX password; ask an administrator for one")
             )
         now = datetime.now(UTC)
         if user.locked_until is not None and user.locked_until > now:
-            raise TooManyAttemptsError("Te veel foute pogingen. Probeer het over enkele minuten opnieuw.")
+            raise TooManyAttemptsError(_("Too many wrong attempts. Try again in a few minutes."))
         if not await run_in_threadpool(verify_password, data.current_password, user.password_hash or ""):
             # Zelfde teller als bij inloggen: met een gestolen sessie raad je het wachtwoord niet.
             await count_failure(
@@ -240,12 +237,12 @@ class UserService:
                 outcome="failure",
                 target_type="user",
                 target_id=user.id,
-                details={"reason": "huidig wachtwoord onjuist"},
+                details={"reason": _("current password incorrect")},
             )
             await self.db.commit()
-            raise InvalidOperationError("Je huidige wachtwoord is onjuist")
+            raise InvalidOperationError(_("Your current password is incorrect"))
         if data.new_password == data.current_password:
-            raise InvalidOperationError("Kies een ander wachtwoord dan je huidige")
+            raise InvalidOperationError(_("Choose a password other than your current one"))
         check_password_policy(self.settings, data.new_password, user)
         set_password(user, data.new_password)
         revoked = await self.sessions.revoke_password_sessions(user.id, "password_changed", keep=p.session_id)
@@ -290,7 +287,7 @@ class UserService:
         await self.get(p, user_id)
         session = await self.db.get(UserSession, session_id)
         if session is None or session.user_id != user_id:
-            raise NotFoundError("Deze sessie bestaat niet (meer)")
+            raise NotFoundError(_("This session doesn't exist (any more)"))
         if session.revoked_at is not None:
             return 0
         await self.sessions.revoke(session, "revoked_by_user" if p.user.id == user_id else "revoked_by_admin")

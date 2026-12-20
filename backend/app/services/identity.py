@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import Settings
 from app.core.context import RequestMeta
 from app.core.errors import InvalidOperationError, NotFoundError, PermissionDeniedError
+from app.core.i18n import _
 from app.models import Link, Membership, MembershipSource, User, UserIdentity, VaultAccount
 from app.repositories import MembershipRepository, OrganizationRepository, TeamRepository, UserRepository
 from app.services.audit import AuditService
@@ -102,10 +103,10 @@ class IdentityService:
                 outcome="denied",
                 target_type="user",
                 target_id=user.id,
-                details={"reason": "account gedeactiveerd in VaultX"},
+                details={"reason": _("account deactivated in VaultX")},
             )
             await self.db.commit()
-            raise PermissionDeniedError("Dit account is gedeactiveerd in VaultX")
+            raise PermissionDeniedError(_("This account is deactivated in VaultX"))
 
         groups = _groups_from_claims(claims)
         user.email = claims.get("email") or user.email
@@ -161,10 +162,10 @@ class IdentityService:
                 outcome="denied",
                 target_type="user",
                 target_id=user.id,
-                details={"reason": "account gedeactiveerd in VaultX", "identity": link.username},
+                details={"reason": _("account deactivated in VaultX"), "identity": link.username},
             )
             await self.db.commit()
-            raise PermissionDeniedError("Dit account is gedeactiveerd in VaultX")
+            raise PermissionDeniedError(_("This account is deactivated in VaultX"))
         link.username = claims.get("preferred_username") or link.username
         link.email = claims.get("email") or link.email
         link.last_login_at = user.last_login_at = datetime.now(UTC)
@@ -173,7 +174,7 @@ class IdentityService:
             Actor.for_user(user, meta),
             target_type="user",
             target_id=user.id,
-            details={"via": "gekoppelde identiteit", "identity": link.username, "is_admin": user.is_admin}
+            details={"via": _("linked identity"), "identity": link.username, "is_admin": user.is_admin}
             | ({"method": method} if method != "oidc" else {}),
         )
         return LoginResult(user=user, created=False)
@@ -207,8 +208,10 @@ class IdentityService:
                 return None
             if other.oidc_issuer != issuer or other.oidc_subject != subject or not await self.is_empty(other):
                 raise InvalidOperationError(
-                    "Deze Authentik-identiteit hoort al bij een ander VaultX-account met een kluis of links. "
-                    "Ontkoppel ze daar eerst."
+                    _(
+                        "This Authentik identity already belongs to another VaultX account with a "
+                        "vault or links. Unlink it there first."
+                    )
                 )
             removed = {"id": str(other.id), "email": other.email, "username": other.username}
             other.oidc_issuer = other.oidc_subject = None
@@ -247,7 +250,7 @@ class IdentityService:
     async def unlink(self, user: User, identity_id: UUID, meta: RequestMeta) -> None:
         ident = await self.db.get(UserIdentity, identity_id)
         if ident is None or ident.user_id != user.id:
-            raise NotFoundError("Gekoppelde identiteit niet gevonden")
+            raise NotFoundError(_("Linked identity not found"))
         await self.db.delete(ident)
         await self.audit.record(
             "user.identity_unlinked",
@@ -260,7 +263,7 @@ class IdentityService:
 
     async def sync_memberships(self, user: User, groups: list[str], meta: RequestMeta) -> None:
         desired = parse_groups(groups, self.settings.oidc_group_prefix)
-        orgs = await self.orgs.by_slugs(set(desired.orgs) | {o for o, _ in desired.teams})
+        orgs = await self.orgs.by_slugs(set(desired.orgs) | {o for o, _unused in desired.teams})
         teams = await self.teams.by_org_slug_pairs({(orgs[o].id, t) for o, t in desired.teams if o in orgs})
 
         # Gewenste toestand: (org_id, team_id|None) -> rol
@@ -334,7 +337,7 @@ class IdentityService:
                 details={"changes": org_changes},
             )
         if unmatched or desired.invalid:
-            log.info("Niet-gekoppelde groepen voor %s: %s %s", user.id, unmatched, desired.invalid)
+            log.info("Unlinked groups for %s: %s %s", user.id, unmatched, desired.invalid)
             await self.audit.record(
                 "user.idp_groups_unmatched",
                 idp_actor,

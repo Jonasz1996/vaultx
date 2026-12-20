@@ -3,6 +3,7 @@
 
 import { useMemo, useState } from "react";
 import { BUCKETS, PRIORITIES, bucketOf, type Bucket, type Task } from "./tasks";
+import { t as tx } from "../i18n";
 
 interface Props {
   tasks: Task[];
@@ -43,10 +44,8 @@ export function TasksView({ tasks, today, inbox, onToggle, onOpen, onAdd }: Prop
     <div className="tasks-page">
       <h2>Taken</h2>
       <p className="muted small">
-        Alle <code>- [ ]</code>-taken uit je notities ({open} open). Zet datums en prioriteit in de regel zoals in de
-        Obsidian-plugin Tasks: <code>📅 2026-12-05</code> (deadline), <code>⏳</code> (gepland), <code>🛫</code>{" "}
-        (start), <code>⏫</code> (hoog), <code>🔁 every week</code> (herhalen). Een <code>```tasks</code>-blok in een
-        notitie toont een eigen selectie.
+        {tx("notesUi.tasksView.all")} <code>- [ ]</code>{tx("notesUi.tasksView.tasksFromYourNotes")}{open} {tx("notesUi.tasksView.openPutDatesAndPriority")} <code>📅 2026-12-05</code> (deadline), <code>⏳</code> ({tx("notesUi.tasksView.scheduled")}), <code>🛫</code>{" "}
+        (start), <code>⏫</code> ({tx("notesUi.tasksView.high")}), <code>🔁 every week</code> {tx("notesUi.tasksView.repeatA")} <code>```tasks</code>{tx("notesUi.tasksView.blockInANoteShows")}
       </p>
       <form
         className="tasks-add"
@@ -63,13 +62,13 @@ export function TasksView({ tasks, today, inbox, onToggle, onOpen, onAdd }: Prop
         }}
       >
         <input
-          aria-label="Nieuwe taak"
-          placeholder={`Nieuwe taak (komt in "${inbox}")`}
+          aria-label={tx("notesUi.tasksView.newTask")}
+          placeholder={tx("notesUi.tasksView.newTaskGoesIntoInbox", { inbox })}
           value={text}
           onChange={(e) => setText(e.target.value)}
         />
         <input type="date" aria-label="Deadline" value={due} onChange={(e) => setDue(e.target.value)} />
-        <select aria-label="Prioriteit" value={priority} onChange={(e) => setPriority(Number(e.target.value))}>
+        <select aria-label={tx("notesUi.tasksView.priority")} value={priority} onChange={(e) => setPriority(Number(e.target.value))}>
           {PRIORITIES.map((p) => (
             <option key={p.rank} value={p.rank}>
               {p.emoji ? `${p.emoji} ` : ""}
@@ -77,22 +76,22 @@ export function TasksView({ tasks, today, inbox, onToggle, onOpen, onAdd }: Prop
             </option>
           ))}
         </select>
-        <select aria-label="Herhalen" value={recurrence} onChange={(e) => setRecurrence(e.target.value)}>
-          <option value="">niet herhalen</option>
-          <option value="every day">elke dag</option>
-          <option value="every weekday">elke werkdag</option>
-          <option value="every week">elke week</option>
-          <option value="every month">elke maand</option>
-          <option value="every year">elk jaar</option>
+        <select aria-label={tx("notesUi.tasksView.repeat")} value={recurrence} onChange={(e) => setRecurrence(e.target.value)}>
+          <option value="">{tx("notesUi.tasksView.donTRepeat")}</option>
+          <option value="every day">{tx("notesUi.tasksView.everyDay")}</option>
+          <option value="every weekday">{tx("notesUi.tasksView.everyWeekday")}</option>
+          <option value="every week">{tx("notesUi.tasksView.everyWeek")}</option>
+          <option value="every month">{tx("notesUi.tasksView.everyMonth")}</option>
+          <option value="every year">{tx("notesUi.tasksView.everyYear")}</option>
         </select>
         <button className="btn btn-primary" disabled={busy || !text.trim()}>
-          Toevoegen
+          {tx("notesUi.tasksView.add")}
         </button>
       </form>
       <input
         className="tasks-filter"
         type="search"
-        placeholder="Filteren op tekst, #tag of notitie"
+        placeholder={tx("notesUi.tasksView.filterByTextTagOr")}
         value={filter}
         onChange={(e) => setFilter(e.target.value)}
       />
@@ -133,7 +132,7 @@ export function TasksView({ tasks, today, inbox, onToggle, onOpen, onAdd }: Prop
       })}
       {!tasks.length && (
         <p className="muted">
-          Nog geen taken. Typ hierboven een taak, of zet <code>- [ ] iets doen</code> in een notitie.
+          {tx("notesUi.tasksView.noTasksYetTypeA")} <code>{tx("notesUi.tasksView.doSomething")}</code> {tx("notesUi.tasksView.inANote")}
         </p>
       )}
     </div>

@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import raiseload
 
 from app.core.errors import InvalidOperationError, NotFoundError, VaultXError
+from app.core.i18n import N_, _
 from app.models import Link, LinkCollection, LinkShare, User
 from app.schemas.link_shares import SharedCollection, SharedLink, ShareIn, ShareOut
 from app.services.audit import AuditService
@@ -35,8 +36,8 @@ MAX_SHARES = 100
 MAX_LINKS = 2000
 # secrets.token_urlsafe(32) geeft 43 tekens; wat er niet op lijkt, zoekt VaultX niet eens op.
 TOKEN = re.compile(r"[A-Za-z0-9_-]{20,100}")
-UNKNOWN = "Deze link bestaat niet (meer): ingetrokken, of delen staat uit."
-EXPIRED = "Deze link is verlopen."
+UNKNOWN = N_("This link doesn't exist (any more): revoked, or sharing is off.")
+EXPIRED = N_("This link has expired.")
 
 
 class ShareExpiredError(VaultXError):
@@ -96,7 +97,7 @@ class LinkShares:
             )
         )
         if col is None:
-            raise NotFoundError("Collectie niet gevonden")
+            raise NotFoundError(_("Collection not found"))
         return col
 
     async def list(self, p: Principal, collection_id: UUID | None = None) -> list[ShareOut]:
@@ -118,7 +119,13 @@ class LinkShares:
         )
         if (count or 0) >= MAX_SHARES:
             raise InvalidOperationError(
-                f"Je hebt al {MAX_SHARES} deellinks. Trek er eerst een paar in of verwijder de verlopen."
+                _(
+                    (
+                        "You already have {MAX_SHARES} share links. Revoke a few first or delete the "
+                        "expired ones."
+                    ),
+                    MAX_SHARES=MAX_SHARES,
+                )
             )
         token = secrets.token_urlsafe(32)
         now = datetime.now(UTC)
@@ -155,7 +162,7 @@ class LinkShares:
             )
         ).first()
         if row is None:
-            raise NotFoundError("Deellink niet gevonden")
+            raise NotFoundError(_("Share link not found"))
         share, name = row
         await AuditService(self.db).record(
             "links.share.revoke",
@@ -174,19 +181,19 @@ class LinkShares:
     async def open(self, token: str) -> SharedCollection:
         """De gedeelde collectie voor wie de link heeft (zonder login). Telt het openen."""
         if not TOKEN.fullmatch(token):
-            raise NotFoundError(UNKNOWN)
+            raise NotFoundError(_(UNKNOWN))
         share = await self.db.scalar(select(LinkShare).where(LinkShare.token_hash == token_hash(token)))
         if share is None:
-            raise NotFoundError(UNKNOWN)
+            raise NotFoundError(_(UNKNOWN))
         now = datetime.now(UTC)
         if share.expires_at <= now:
-            raise ShareExpiredError(EXPIRED)
+            raise ShareExpiredError(_(EXPIRED))
         owner = await self.db.get(User, share.user_id)
         if owner is None or not owner.is_active:
-            raise NotFoundError(UNKNOWN)
+            raise NotFoundError(_(UNKNOWN))
         root = await self.db.get(LinkCollection, share.collection_id)
         if root is None or root.user_id != share.user_id:
-            raise NotFoundError(UNKNOWN)
+            raise NotFoundError(_(UNKNOWN))
         if share.include_subcollections:
             cols = list(
                 await self.db.scalars(select(LinkCollection).where(LinkCollection.user_id == share.user_id))

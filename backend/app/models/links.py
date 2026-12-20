@@ -47,6 +47,14 @@ class LinkCollection(TimestampMixin, Base):
     """Collectie (map) met links; collecties kunnen genest zijn."""
 
     __tablename__ = "link_collections"
+    __table_args__ = (
+        Index(
+            "uq_link_collections_browser_bar",
+            "user_id",
+            unique=True,
+            postgresql_where=text("browser_bar"),
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=new_uuid)
     user_id: Mapped[uuid.UUID] = mapped_column(
@@ -59,6 +67,11 @@ class LinkCollection(TimestampMixin, Base):
     name: Mapped[str] = mapped_column(String(255))
     description: Mapped[str] = mapped_column(Text, default="")
     color: Mapped[str] = mapped_column(String(16), default="#0ea5e9")
+    # Plugin links-bladwijzerbalk (migratie 0082): de collectie van de bladwijzerbalk van de browser
+    # (hoogstens één per gebruiker) en de plaats in haar map (submappen en links door elkaar; leeg = na
+    # de rest, op datum).
+    browser_bar: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    position: Mapped[int | None] = mapped_column(Integer)
 
 
 class LinkTag(Base):
@@ -106,6 +119,8 @@ class Link(TimestampMixin, Base):
     # de leeslijst) en wanneer je hem las (leeg = nog niet gelezen).
     read_later_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Plugin links-bladwijzerbalk: plaats in een map van de bladwijzerbalk (leeg = na de rest).
+    position: Mapped[int | None] = mapped_column(Integer)
 
     tags: Mapped[list[LinkTag]] = relationship(secondary=link_tag_map, lazy="selectin", order_by=LinkTag.name)
     archives: Mapped[list["LinkArchive"]] = relationship(

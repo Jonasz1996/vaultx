@@ -46,9 +46,9 @@ async def sync_due_connections(settings: Settings) -> int:
                 await NpmService(db, settings).sync(conn_id, Actor.system("npm-sync"))
                 done += 1
             except VaultXError as exc:
-                log.warning("NPM-sync %s mislukt: %s", conn_id, exc.message)
+                log.warning("NPM sync %s failed: %s", conn_id, exc.message)
             except Exception:
-                log.exception("NPM-sync %s mislukt", conn_id)
+                log.exception("NPM sync %s failed", conn_id)
     return done
 
 
@@ -63,7 +63,7 @@ async def run_scheduler(settings: Settings) -> None:
                 async with job_runs.track("npm-sync"):
                     await sync_due_connections(settings)
         except Exception:
-            log.exception("NPM-scheduler: ronde mislukt")
+            log.exception("NPM scheduler: round failed")
         await asyncio.sleep(period)
 
 

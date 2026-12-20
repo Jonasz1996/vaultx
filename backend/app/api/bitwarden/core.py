@@ -17,6 +17,7 @@ from app.api.bitwarden.sends import send_json
 from app.api.deps import DbSession, SettingsDep
 from app.core.config import Settings
 from app.core.errors import ConflictError, InvalidOperationError
+from app.core.i18n import _
 from app.repositories import VaultDeviceRepository
 from app.schemas.bitwarden import (
     AttachmentIn,
@@ -71,7 +72,7 @@ router = APIRouter(
 )
 
 
-@router.get("/config", summary="Serverconfiguratie voor Bitwarden-clients")
+@router.get("/config", summary="Server configuration for Bitwarden clients")
 async def config(settings: SettingsDep) -> dict[str, Any]:
     base = settings.public_url
     return {
@@ -95,7 +96,7 @@ async def config(settings: SettingsDep) -> dict[str, Any]:
     }
 
 
-@router.get("/devices/knowndevice", summary="Heeft dit e-mailadres al eens ingelogd op dit apparaat?")
+@router.get("/devices/knowndevice", summary="Has this email address logged in on this device before?")
 async def known_device(request: Request, db: DbSession, settings: SettingsDep) -> bool:
     """De apps gebruiken het antwoord enkel om op het aanmeldscherm de knop *Inloggen met apparaat* te
     tonen. Zonder de plugin inloggen-met-apparaat altijd nee (backlog 164: anders leidde die knop naar
@@ -109,7 +110,7 @@ async def known_device(request: Request, db: DbSession, settings: SettingsDep) -
     return await AuthRequestService(db, settings).known_device(email, identifier)
 
 
-@router.get("/sync", summary="Volledige kluis van de ingelogde gebruiker")
+@router.get("/sync", summary="Full vault of the logged-in user")
 async def sync(
     c: Caller,
     db: DbSession,
@@ -149,7 +150,7 @@ async def sync(
 
 
 @router.get(
-    "/organizations/{org_id}/export", summary="Hele gedeelde kluis exporteren (eigenaars en beheerders)"
+    "/organizations/{org_id}/export", summary="Export the whole shared vault (owners and administrators)"
 )
 async def organization_export(org_id: UUID, c: Caller, db: DbSession) -> dict[str, Any]:
     access, ciphers, cols = await OrgCipherService(db).export(c, org_id)
@@ -174,13 +175,13 @@ async def profile(c: Caller, db: DbSession) -> dict[str, Any]:
     return profile_json(c.user, c.account, [organization_json(v, c.user.id) for v in access.orgs.values()])
 
 
-@router.get("/collections", summary="Collecties van de gedeelde kluizen waar je toegang toe hebt")
+@router.get("/collections", summary="Collections of the shared vaults you have access to")
 async def collections(c: Caller, db: DbSession) -> dict[str, Any]:
     access = await access_for(db, c.user.id)
     return list_json([collection_json(col, perm) for col, perm in access.collections.values()])
 
 
-@router.get("/accounts/revision-date", summary="Laatste wijziging, in milliseconden sinds 1970")
+@router.get("/accounts/revision-date", summary="Last change, in milliseconds since 1970")
 async def revision_date(c: Caller) -> int:
     return int(c.account.revision_date.timestamp() * 1000)
 
@@ -192,25 +193,27 @@ class SecretVerificationIn(BaseModel):
 async def _api_key_out(
     body: SecretVerificationIn, c: Caller, db: DbSession, settings: SettingsDep, *, rotate: bool
 ) -> dict[str, Any]:
-    _, secret, created = await VaultService(db).api_key(c, body.master_password_hash, settings, rotate=rotate)
+    _unused, secret, created = await VaultService(db).api_key(
+        c, body.master_password_hash, settings, rotate=rotate
+    )
     return {"apiKey": secret, "revisionDate": created.isoformat(), "object": "apiKey"}
 
 
-@router.post("/accounts/api-key", summary="API-sleutel voor `bw login --apikey` bekijken")
+@router.post("/accounts/api-key", summary="View the API key for `bw login --apikey`")
 async def view_api_key(
     body: SecretVerificationIn, c: Caller, db: DbSession, settings: SettingsDep
 ) -> dict[str, Any]:
     return await _api_key_out(body, c, db, settings, rotate=False)
 
 
-@router.post("/accounts/rotate-api-key", summary="Nieuwe API-sleutel (de oude werkt niet meer)")
+@router.post("/accounts/rotate-api-key", summary="New API key (the old one stops working)")
 async def rotate_api_key(
     body: SecretVerificationIn, c: Caller, db: DbSession, settings: SettingsDep
 ) -> dict[str, Any]:
     return await _api_key_out(body, c, db, settings, rotate=True)
 
 
-@router.post("/accounts/verify-password", summary="Master password controleren (oudere apps)")
+@router.post("/accounts/verify-password", summary="Check the master password (older apps)")
 async def verify_password(
     body: SecretVerificationIn, c: Caller, db: DbSession, settings: SettingsDep
 ) -> dict[str, Any]:
@@ -223,21 +226,23 @@ class PasswordHintIn(BaseModel):
     email: str = Field(max_length=320)
 
 
-@router.post("/accounts/password-hint", summary="Wachtwoordhint vragen (VaultX bewaart er geen)")
+@router.post("/accounts/password-hint", summary="Ask for a password hint (VaultX doesn't store one)")
 async def password_hint(body: PasswordHintIn) -> None:
     # Hetzelfde antwoord voor elk adres: zegt niets over welke accounts bestaan.
     raise InvalidOperationError(
-        "VaultX bewaart geen hint voor je master password. Ben je het vergeten, kijk dan in VaultX "
-        "bij Mijn kluis (noodtoegang, of de kluis opnieuw aanmaken)."
+        _(
+            "VaultX doesn't store a hint for your master password. If you forgot it, look in VaultX at "
+            "My vault (emergency access, or create the vault again)."
+        )
     )
 
 
 # Eén route per methode: met api_route(methods=[PUT, POST]) kregen PUT en POST dezelfde operationId
 # in de OpenAPI (FastAPI waarschuwde "Duplicate Operation ID", backlog 185).
-@router.put("/devices/identifier/{identifier}/token", summary="Pushtoken van een mobiele app melden")
-@router.post("/devices/identifier/{identifier}/token", summary="Pushtoken van een mobiele app melden")
-@router.put("/devices/identifier/{identifier}/clear-token", summary="Pushtoken van een mobiele app wissen")
-@router.post("/devices/identifier/{identifier}/clear-token", summary="Pushtoken van een mobiele app wissen")
+@router.put("/devices/identifier/{identifier}/token", summary="Report a push token of a mobile app")
+@router.post("/devices/identifier/{identifier}/token", summary="Report a push token of a mobile app")
+@router.put("/devices/identifier/{identifier}/clear-token", summary="Erase a push token of a mobile app")
+@router.post("/devices/identifier/{identifier}/clear-token", summary="Erase a push token of a mobile app")
 async def device_push_token(
     identifier: str, request: Request, c: Caller, db: DbSession, settings: SettingsDep
 ) -> Response:
@@ -272,7 +277,7 @@ async def device_push_token(
     raw = body.get("pushToken") if isinstance(body, dict) else None
     token = raw.strip() if isinstance(raw, str) else ""
     if not token or len(token) > 4096:
-        raise InvalidOperationError("Ongeldig pushtoken")
+        raise InvalidOperationError(_("Invalid push token"))
     if token == device.push_token and push_relay.is_registered(device, settings):
         return Response(status_code=200)
     if token != device.push_token:
@@ -294,7 +299,7 @@ async def device_push_token(
     return Response(status_code=200)
 
 
-@router.get("/notifications", summary="Meldingencentrum van de apps: altijd leeg")
+@router.get("/notifications", summary="Notification center of the apps: always empty")
 async def app_notifications(c: Caller) -> dict[str, Any]:
     """De extensie haalt hier de meldingen van Bitwarden op (backlog 164). VaultX meldt via zijn
     eigen meldingen en ntfy, dus de lijst is leeg in plaats van een 404."""
@@ -321,7 +326,7 @@ async def devices(c: Caller, db: DbSession, settings: SettingsDep) -> dict[str, 
     return list_json(out)
 
 
-@router.get("/settings/domains", summary="Equivalente domeinen (plugin domeinen; uit = lege lijst)")
+@router.get("/settings/domains", summary="Equivalent domains (plugin domeinen; off = empty list)")
 async def domains(c: Caller) -> dict[str, Any]:
     return domains_json(c.account)
 
@@ -340,7 +345,7 @@ class DomainsIn(BaseModel):
 
 @router.put(
     "/settings/domains",
-    summary="Equivalente domeinen bewaren (plugin domeinen)",
+    summary="Save equivalent domains (plugin domeinen)",
     dependencies=[Depends(plugins.require("domeinen"))],
 )
 @router.post(
@@ -383,9 +388,9 @@ def _attachment_keys(body: CipherIn) -> dict[str, tuple[str, str | None]]:
 
 def _check_cipher(c: Caller, body: CipherIn, *, org: bool = False) -> dict[str, Any]:
     if body.organization_id and not org:
-        raise InvalidOperationError("Kies een collectie om een item in een organisatie te bewaren")
+        raise InvalidOperationError(_("Choose a collection to save an item in an organization"))
     if body.encrypted_for is not None and body.encrypted_for != c.account.user_id:
-        raise InvalidOperationError("Item is voor een andere gebruiker versleuteld")
+        raise InvalidOperationError(_("Item is encrypted for another user"))
     try:
         return body.payload()
     except ValueError as exc:
@@ -417,7 +422,7 @@ async def create_cipher_with_collections(
 ) -> dict[str, Any]:
     if not body.cipher.organization_id:
         if body.collection_ids:
-            raise InvalidOperationError("Collecties horen bij een organisatie")
+            raise InvalidOperationError(_("Collections belong to an organization"))
         return await create_cipher(body.cipher, c, db, settings)
     payload = _check_cipher(c, body.cipher, org=True)
     cipher = await OrgCipherService(db).create(
@@ -453,7 +458,7 @@ async def share_cipher(
 ) -> dict[str, Any]:
     """Persoonlijk item naar een organisatie (de client versleutelde het opnieuw)."""
     if not body.cipher.organization_id:
-        raise InvalidOperationError("Kies een organisatie")
+        raise InvalidOperationError(_("Choose an organization"))
     payload = _check_cipher(c, body.cipher, org=True)
     cipher = await OrgCipherService(db).share(
         c,
@@ -491,7 +496,7 @@ async def cipher_collections(
     return await _org_cipher_out(c, db, settings, cipher)
 
 
-@router.post("/ciphers/import", status_code=200, summary="Import uit een andere kluis (al versleuteld)")
+@router.post("/ciphers/import", status_code=200, summary="Import from another vault (already encrypted)")
 async def import_ciphers(body: ImportIn, c: Caller, db: DbSession) -> None:
     ciphers = [(x.type, _check_cipher(c, x), x.favorite, x.archived_date) for x in body.ciphers]
     await VaultService(db).import_items(
@@ -533,13 +538,13 @@ async def _archived_out(
     return out + [await _org_cipher_out(c, db, settings, x) for x in ciphers if x.organization_id is not None]
 
 
-@router.put("/ciphers/archive", summary="Items archiveren (van een gedeelde kluis: enkel voor jou)")
+@router.put("/ciphers/archive", summary="Archive items (from a shared vault: only for you)")
 async def archive_many(body: IdsIn, c: Caller, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
     ciphers = await VaultService(db).set_archived(c, body.ids, archived=True)
     return list_json(await _archived_out(c, db, settings, ciphers))
 
 
-@router.put("/ciphers/unarchive", summary="Items uit het archief halen")
+@router.put("/ciphers/unarchive", summary="Take items out of the archive")
 async def unarchive_many(body: IdsIn, c: Caller, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
     ciphers = await VaultService(db).set_archived(c, body.ids, archived=False)
     return list_json(await _archived_out(c, db, settings, ciphers))
@@ -578,7 +583,7 @@ async def update_cipher(
     found = await OrgCipherService(db).find(c, cipher_id)
     if found is not None:
         if str(body.organization_id or "") != str(found[0].organization_id):
-            raise InvalidOperationError("Een item verhuist niet zo naar een andere organisatie")
+            raise InvalidOperationError(_("An item doesn't move to another organization like this"))
         cipher = await OrgCipherService(db).update(
             c,
             cipher_id,
@@ -616,12 +621,12 @@ async def update_cipher_partial(
     return await _cipher_out(c, db, settings, cipher)
 
 
-@router.put("/ciphers/{cipher_id}/delete", status_code=200, summary="Naar de prullenbak")
+@router.put("/ciphers/{cipher_id}/delete", status_code=200, summary="To the trash")
 async def trash_cipher(cipher_id: UUID, c: Caller, db: DbSession) -> None:
     await trash_many(IdsIn(ids=[cipher_id]), c, db)
 
 
-@router.put("/ciphers/{cipher_id}/restore", summary="Terugzetten uit de prullenbak")
+@router.put("/ciphers/{cipher_id}/restore", summary="Restore from the trash")
 async def restore_cipher(cipher_id: UUID, c: Caller, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
     if await OrgCipherService(db).find(c, cipher_id) is not None:
         [cipher] = await OrgCipherService(db).trash(c, [cipher_id], restore=True)
@@ -630,15 +635,13 @@ async def restore_cipher(cipher_id: UUID, c: Caller, db: DbSession, settings: Se
     return await _cipher_out(c, db, settings, ciphers[0])
 
 
-@router.put(
-    "/ciphers/{cipher_id}/archive", summary="Eén item archiveren (van een gedeelde kluis: enkel voor jou)"
-)
+@router.put("/ciphers/{cipher_id}/archive", summary="Archive one item (from a shared vault: only for you)")
 async def archive_cipher(cipher_id: UUID, c: Caller, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
     [cipher] = await VaultService(db).set_archived(c, [cipher_id], archived=True)
     return await _cipher_out(c, db, settings, cipher)
 
 
-@router.put("/ciphers/{cipher_id}/unarchive", summary="Eén item uit het archief halen")
+@router.put("/ciphers/{cipher_id}/unarchive", summary="Take one item out of the archive")
 async def unarchive_cipher(
     cipher_id: UUID, c: Caller, db: DbSession, settings: SettingsDep
 ) -> dict[str, Any]:
@@ -646,7 +649,7 @@ async def unarchive_cipher(
     return await _cipher_out(c, db, settings, cipher)
 
 
-@router.delete("/ciphers/{cipher_id}", status_code=200, summary="Definitief verwijderen")
+@router.delete("/ciphers/{cipher_id}", status_code=200, summary="Delete permanently")
 @router.post("/ciphers/{cipher_id}/delete", status_code=200)
 async def delete_cipher(cipher_id: UUID, c: Caller, db: DbSession) -> None:
     await delete_many(IdsIn(ids=[cipher_id]), c, db)
@@ -670,19 +673,19 @@ def _upload_data_json(a, cipher_out: dict[str, Any], links: AttachmentLinks) -> 
     }
 
 
-@router.post("/ciphers/{cipher_id}/attachment/v2", summary="Bijlage aankondigen (naam, sleutel, grootte)")
+@router.post("/ciphers/{cipher_id}/attachment/v2", summary="Announce an attachment (name, key, size)")
 async def create_attachment(
     cipher_id: UUID, body: AttachmentIn, c: Caller, db: DbSession, settings: SettingsDep
 ) -> dict[str, Any]:
     if body.admin_request:
-        raise InvalidOperationError("Organisaties worden nog niet ondersteund")
+        raise InvalidOperationError(_("Organizations are not supported yet"))
     a, cipher = await AttachmentService(db, settings).create(
         c, cipher_id, file_name=body.file_name, key=body.key, size=body.file_size
     )
     return _upload_data_json(a, await _cipher_out(c, db, settings, cipher), AttachmentLinks(settings))
 
 
-@router.get("/ciphers/{cipher_id}/attachment/{attachment_id}/renew", summary="Upload-URL opnieuw opvragen")
+@router.get("/ciphers/{cipher_id}/attachment/{attachment_id}/renew", summary="Request the upload URL again")
 async def renew_attachment(
     cipher_id: UUID, attachment_id: UUID, c: Caller, db: DbSession, settings: SettingsDep
 ) -> dict[str, Any]:
@@ -690,7 +693,7 @@ async def renew_attachment(
     return _upload_data_json(a, await _cipher_out(c, db, settings, cipher), AttachmentLinks(settings))
 
 
-@router.post("/ciphers/{cipher_id}/attachment/{attachment_id}", status_code=200, summary="Inhoud uploaden")
+@router.post("/ciphers/{cipher_id}/attachment/{attachment_id}", status_code=200, summary="Upload content")
 async def upload_attachment(
     cipher_id: UUID, attachment_id: UUID, request: Request, c: Caller, db: DbSession, settings: SettingsDep
 ) -> None:
@@ -698,15 +701,20 @@ async def upload_attachment(
     form = await request.form(max_files=1, max_fields=5, max_part_size=limit + 1024)
     upload = form.get("data")
     if not isinstance(upload, StarletteUploadFile):
-        raise InvalidOperationError("Veld 'data' met het versleutelde bestand ontbreekt")
+        raise InvalidOperationError(_("Field 'data' with the encrypted file is missing"))
     data = await upload.read(limit + 1)
     if len(data) > limit:
-        raise InvalidOperationError(f"Bijlagen mogen maximaal {settings.vault_attachment_max_mb} MB zijn")
+        raise InvalidOperationError(
+            _(
+                "Attachments may be at most {vault_attachment_max_mb} MB",
+                vault_attachment_max_mb=settings.vault_attachment_max_mb,
+            )
+        )
     await AttachmentService(db, settings).upload(c, cipher_id, attachment_id, data)
 
 
 @router.get(
-    "/ciphers/{cipher_id}/attachment/{attachment_id}", summary="Gegevens en download-URL van een bijlage"
+    "/ciphers/{cipher_id}/attachment/{attachment_id}", summary="Details and download URL of an attachment"
 )
 async def get_attachment(
     cipher_id: UUID, attachment_id: UUID, c: Caller, db: DbSession, settings: SettingsDep
@@ -717,7 +725,7 @@ async def get_attachment(
 
 @router.get(
     "/ciphers/{cipher_id}/attachment/{attachment_id}/download",
-    summary="Versleutelde inhoud (zonder login, met het token uit de download-URL)",
+    summary="Encrypted content (without login, with the token from the download URL)",
 )
 async def download_attachment(
     cipher_id: UUID, attachment_id: UUID, token: str, db: DbSession, settings: SettingsDep
@@ -730,7 +738,7 @@ async def download_attachment(
     )
 
 
-@router.delete("/ciphers/{cipher_id}/attachment/{attachment_id}", summary="Bijlage verwijderen")
+@router.delete("/ciphers/{cipher_id}/attachment/{attachment_id}", summary="Delete attachment")
 @router.post("/ciphers/{cipher_id}/attachment/{attachment_id}/delete", include_in_schema=False)
 async def delete_attachment(
     cipher_id: UUID, attachment_id: UUID, c: Caller, db: DbSession, settings: SettingsDep
@@ -741,7 +749,7 @@ async def delete_attachment(
 
 @router.post("/ciphers/{cipher_id}/attachment", include_in_schema=False)
 async def legacy_attachment(cipher_id: UUID, c: Caller) -> None:
-    raise InvalidOperationError("Werk je Bitwarden-app bij: deze manier van bijlagen uploaden is verouderd")
+    raise InvalidOperationError(_("Update your Bitwarden app: this way of uploading attachments is outdated"))
 
 
 # --- Mappen -------------------------------------------------------------------------
@@ -749,7 +757,7 @@ async def legacy_attachment(cipher_id: UUID, c: Caller) -> None:
 
 @router.get("/folders")
 async def list_folders(c: Caller, db: DbSession) -> dict[str, Any]:
-    folders, _ = await VaultService(db).sync_data(c)
+    folders, _unused = await VaultService(db).sync_data(c)
     return list_json([folder_json(f) for f in folders])
 
 
@@ -788,7 +796,7 @@ class FillEventIn(BaseModel):
     @classmethod
     def _host(cls, v: str) -> str:
         if not valid_host(v):
-            raise ValueError("ongeldige host")
+            raise ValueError(_("invalid host"))
         return v
 
 
@@ -798,7 +806,7 @@ class FillEventsIn(BaseModel):
 
 @router.get(
     "/vaultx/ldap-hosts",
-    summary="VaultX Invuller: hosts van apps die via de LDAP-outpost aanmelden (enkel hostnamen)",
+    summary="VaultX Invuller: hosts of apps that sign in through the LDAP outpost (only host names)",
 )
 async def ldap_hosts_for_invuller(c: Caller, db: DbSession) -> dict[str, Any]:
     # Plugin LDAP uit: een lege lijst (geen 404), zodat de Invuller zijn oude lijst ook wist.
@@ -809,7 +817,7 @@ async def ldap_hosts_for_invuller(c: Caller, db: DbSession) -> dict[str, Any]:
 
 @router.get(
     "/vaultx/autofill-accounts",
-    summary="VaultX Invuller: per app de hosts en het kluisitem dat daar ingevuld wordt (enkel ids)",
+    summary="VaultX Invuller: per app the hosts and the vault item filled in there (only ids)",
 )
 async def autofill_accounts_for_invuller(c: Caller, db: DbSession) -> dict[str, Any]:
     # Plugin SSO-beheer uit: een lege lijst (geen 404), zodat de Invuller zijn oude lijst wist.
@@ -820,7 +828,7 @@ async def autofill_accounts_for_invuller(c: Caller, db: DbSession) -> dict[str, 
 
 @router.get(
     "/vaultx/plugins",
-    summary="VaultX Invuller: welke plugins aan staan (bv. passkeys); zonder het beheerdersoverzicht",
+    summary="VaultX Invuller: which plugins are on (e.g. passkeys); without the admin overview",
 )
 async def plugins_for_invuller(c: Caller, settings: SettingsDep) -> dict[str, Any]:
     await plugins.refresh(settings)
@@ -838,7 +846,7 @@ _profile = [Depends(plugins.require("vaultx-profiel"))]
 
 @router.get(
     "/vaultx/profile",
-    summary="VaultX-profiel: laatste versleutelde versie van de bladwijzers en instellingen",
+    summary="VaultX profile: latest encrypted version of the bookmarks and settings",
     dependencies=_profile,
 )
 async def profile_current(c: Caller, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
@@ -847,7 +855,7 @@ async def profile_current(c: Caller, db: DbSession, settings: SettingsDep) -> di
 
 @router.put(
     "/vaultx/profile/{section}",
-    summary="VaultX-profiel: nieuwe versie bewaren (409 als er intussen een nieuwere is)",
+    summary="VaultX profile: save a new version (409 if there's a newer one in the meantime)",
     dependencies=_profile,
     response_model=None,
 )
@@ -865,7 +873,7 @@ async def profile_save(
 
 @router.get(
     "/vaultx/profile/{section}/versions",
-    summary="VaultX-profiel: bewaarde versies (zonder inhoud)",
+    summary="VaultX profile: saved versions (without content)",
     dependencies=_profile,
 )
 async def profile_versions(section: str, c: Caller, db: DbSession, settings: SettingsDep) -> dict[str, Any]:
@@ -874,7 +882,7 @@ async def profile_versions(section: str, c: Caller, db: DbSession, settings: Set
 
 @router.get(
     "/vaultx/profile/{section}/versions/{revision}",
-    summary="VaultX-profiel: één bewaarde versie (versleuteld), om terug te zetten",
+    summary="VaultX profile: one saved version (encrypted), to restore",
     dependencies=_profile,
 )
 async def profile_version(
@@ -885,7 +893,7 @@ async def profile_version(
 
 @router.post(
     "/vaultx/fill-events",
-    summary="VaultX Invuller: ingevulde items (id en host, nooit inhoud)",
+    summary="VaultX Invuller: filled-in items (id and host, never content)",
     dependencies=[Depends(plugins.require("invuller"))],
 )
 async def fill_events(body: FillEventsIn, c: Caller, db: DbSession) -> dict[str, int]:

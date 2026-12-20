@@ -25,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
 
 from app.core.errors import ConflictError, InvalidOperationError, NotFoundError
+from app.core.i18n import N_, _
 from app.models import User, VaultNote, VaultNotePublication
 from app.schemas.note_publish import (
     MAX_HTML_BYTES,
@@ -40,10 +41,10 @@ from app.services.principal import Principal
 PLUGIN = "notities-publiceren"
 # Zoveel gepubliceerde notities hoogstens per gebruiker (ook verlopen).
 MAX_PUBLICATIONS = 200
-UNKNOWN = "Deze pagina bestaat niet (meer): niet meer gepubliceerd, of publiceren staat uit."
-EXPIRED = "Deze pagina is verlopen."
-NOT_FOUND = "Notitie niet gevonden"
-PUBLICATION_NOT_FOUND = "Publicatie niet gevonden"
+UNKNOWN = N_("This page doesn't exist (any more): no longer published, or publishing is off.")
+EXPIRED = N_("This page has expired.")
+NOT_FOUND = N_("Note not found")
+PUBLICATION_NOT_FOUND = N_("Publication not found")
 # Wat de weergave van Notities nooit maakt (DOMPurify haalt het weg): komt het toch binnen, dan kwam de
 # HTML niet uit VaultX. Tekst over HTML staat in een notitie als &lt;script&gt;, dus nooit vals alarm.
 FORBIDDEN = re.compile(
@@ -73,17 +74,23 @@ def _out(pub: VaultNotePublication, now: datetime) -> PublicationOut:
 def _clean(data: PublishIn) -> tuple[str, str, int]:
     title = " ".join(data.title.split())
     if not title:
-        raise InvalidOperationError("Geef de pagina een titel.")
+        raise InvalidOperationError(_("Give the page a title."))
     size = len(data.html.encode())
     if size > MAX_HTML_BYTES:
         raise InvalidOperationError(
-            f"De pagina is te groot ({size // 1024} kB, max. {MAX_HTML_BYTES // 1024} kB): "
-            "minder of kleinere afbeeldingen."
+            _(
+                "The page is too big ({value} kB, max. {value2} kB): fewer or smaller images.",
+                value=size // 1024,
+                value2=MAX_HTML_BYTES // 1024,
+            )
         )
     found = FORBIDDEN.search(data.html)
     if found:
         raise InvalidOperationError(
-            f"De pagina bevat <{found.group(1).lower()}>: dat maakt de weergave van Notities nooit."
+            _(
+                "The page contains <{value}>: the Notes rendering never makes that.",
+                value=found.group(1).lower(),
+            )
         )
     return title, data.html, size
 
@@ -100,7 +107,7 @@ class NotePublisher:
             )
         )
         if pub is None:
-            raise NotFoundError(PUBLICATION_NOT_FOUND)
+            raise NotFoundError(_(PUBLICATION_NOT_FOUND))
         return pub
 
     async def _record(self, p: Principal, action: str, note_id: UUID, **details: object) -> None:
@@ -121,15 +128,15 @@ class NotePublisher:
             select(VaultNote).where(VaultNote.id == data.note_id, VaultNote.user_id == p.user.id)
         )
         if note is None:
-            raise NotFoundError(NOT_FOUND)
+            raise NotFoundError(_(NOT_FOUND))
         if note.deleted_at is not None:
-            raise InvalidOperationError("Deze notitie staat in de prullenbak: zet ze eerst terug.")
+            raise InvalidOperationError(_("This note is in the trash: restore it first."))
         title, html, size = _clean(data)
         existing = await self.db.scalar(
             select(VaultNotePublication.id).where(VaultNotePublication.note_id == note.id)
         )
         if existing is not None:
-            raise ConflictError("Deze notitie is al gepubliceerd: kies Bijwerken of Nieuwe link.")
+            raise ConflictError(_("This note is already published: choose Update or New link."))
         count = await self.db.scalar(
             select(func.count())
             .select_from(VaultNotePublication)
@@ -137,7 +144,10 @@ class NotePublisher:
         )
         if (count or 0) >= MAX_PUBLICATIONS:
             raise InvalidOperationError(
-                f"Je hebt al {MAX_PUBLICATIONS} gepubliceerde notities. Haal er eerst een paar offline."
+                _(
+                    "You already have {MAX_PUBLICATIONS} published notes. Take a few offline first.",
+                    MAX_PUBLICATIONS=MAX_PUBLICATIONS,
+                )
             )
         token = secrets.token_urlsafe(32)
         now = datetime.now(UTC)
@@ -195,22 +205,22 @@ class NotePublisher:
     async def open(self, token: str) -> PublishedNote:
         """De leesbare versie voor wie de link heeft (zonder login). Telt het openen."""
         if not TOKEN.fullmatch(token):
-            raise NotFoundError(UNKNOWN)
+            raise NotFoundError(_(UNKNOWN))
         pub = await self.db.scalar(
             select(VaultNotePublication)
             .where(VaultNotePublication.token_hash == token_hash(token))
             .options(undefer(VaultNotePublication.html))
         )
         if pub is None:
-            raise NotFoundError(UNKNOWN)
+            raise NotFoundError(_(UNKNOWN))
         now = datetime.now(UTC)
         if pub.expires_at <= now:
-            raise ShareExpiredError(EXPIRED)
+            raise ShareExpiredError(_(EXPIRED))
         owner = await self.db.get(User, pub.user_id)
         note = await self.db.get(VaultNote, pub.note_id)
         # In de prullenbak of van een uitgeschakeld account: niet tonen (terugzetten maakt ze weer zichtbaar).
         if owner is None or not owner.is_active or note is None or note.deleted_at is not None:
-            raise NotFoundError(UNKNOWN)
+            raise NotFoundError(_(UNKNOWN))
         page = PublishedNote(
             title=pub.title, html=pub.html, updated_at=pub.updated_at, expires_at=pub.expires_at
         )

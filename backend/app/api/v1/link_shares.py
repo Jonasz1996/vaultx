@@ -23,7 +23,7 @@ NOINDEX = {
 }
 
 
-@router.get("", response_model=list[ShareOut], summary="Mijn deellinks (optioneel van één collectie)")
+@router.get("", response_model=list[ShareOut], summary="My share links (optionally of one collection)")
 async def list_shares(
     p: CurrentPrincipal, db: DbSession, collection_id: UUID | None = None
 ) -> list[ShareOut]:
@@ -34,7 +34,7 @@ async def list_shares(
     "",
     response_model=ShareCreated,
     status_code=status.HTTP_201_CREATED,
-    summary="Geheime link maken voor een collectie (de link zie je enkel nu)",
+    summary="Create a secret link for a collection (you only see the link now)",
 )
 async def create_share(
     body: ShareIn, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
@@ -43,14 +43,16 @@ async def create_share(
     return ShareCreated(share=share, url=url)
 
 
-@router.delete("/{share_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Deellink intrekken")
+@router.delete("/{share_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Revoke share link")
 async def revoke_share(share_id: UUID, p: CurrentPrincipal, db: DbSession) -> Response:
     await LinkShares(db).revoke(p, share_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @public_router.post(
-    "", response_model=SharedCollection, summary="Gedeelde collectie openen (zonder login, token in de body)"
+    "",
+    response_model=SharedCollection,
+    summary=("Open a shared collection (without login, token in the body)"),
 )
 async def open_shared(body: SharedOpenIn, response: Response, db: DbSession) -> SharedCollection:
     response.headers.update(NOINDEX)

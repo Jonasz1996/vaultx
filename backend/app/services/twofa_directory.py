@@ -30,6 +30,7 @@ import httpx
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.i18n import _
 from app.models import TwofaDirectory
 
 log = logging.getLogger(__name__)
@@ -79,9 +80,9 @@ def parse(body: bytes) -> dict[str, str]:
     try:
         data = json.loads(body)
     except ValueError as exc:
-        raise DirectoryError("geen geldige JSON") from exc
+        raise DirectoryError(_("not valid JSON")) from exc
     if not isinstance(data, dict):
-        raise DirectoryError("onverwacht formaat (geen object per domein)")
+        raise DirectoryError(_("unexpected format (no object per domain)"))
     sites: dict[str, str] = {}
     for key, entry in data.items():
         domain = str(key).strip().lower().rstrip(".")
@@ -92,7 +93,7 @@ def parse(body: bytes) -> dict[str, str]:
             continue
         sites[domain] = _docs(entry.get("documentation"))
     if len(sites) < MIN_SITES:
-        raise DirectoryError(f"onvolledige lijst ({len(sites)} sites)")
+        raise DirectoryError(_("incomplete list ({value} sites)", value=len(sites)))
     return sites
 
 
@@ -104,13 +105,17 @@ async def fetch() -> dict[str, str]:
             client.stream("GET", SOURCE, headers=HEADERS) as r,
         ):
             if r.status_code != 200:
-                raise DirectoryError(f"2FA Directory antwoordde met {r.status_code}")
+                raise DirectoryError(
+                    _("2FA Directory answered with {status_code}", status_code=r.status_code)
+                )
             async for chunk in r.aiter_bytes():
                 body += chunk
                 if len(body) > MAX_BYTES:
-                    raise DirectoryError("de lijst is groter dan 8 MB")
+                    raise DirectoryError(_("the list is bigger than 8 MB"))
     except httpx.HTTPError as exc:
-        raise DirectoryError(f"2FA Directory is niet bereikbaar ({exc.__class__.__name__})") from exc
+        raise DirectoryError(
+            _("2FA Directory is not reachable ({name__})", name__=exc.__class__.__name__)
+        ) from exc
     return parse(bytes(body))
 
 
@@ -146,7 +151,7 @@ async def refresh(db: AsyncSession, *, force: bool = False) -> tuple[TwofaDirect
         row.attempted_at = datetime.now(UTC)
         row.error = str(exc)[:300]
         outcome = "mislukt"
-        log.warning("2FA Directory: lijst niet opgehaald: %s", row.error)
+        log.warning("2FA Directory: list not fetched: %s", row.error)
     else:
         row.sites = sites
         row.site_count = len(sites)

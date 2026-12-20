@@ -21,6 +21,7 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.i18n import N_, _
 from app.models import AuditLog, User, VaultAccount, VaultDevice, WebAuthnCredential
 from app.services.vault_auth import device_type_name
 
@@ -29,9 +30,9 @@ FAILED_THRESHOLD = 3
 MAX_DEVICES = 10
 MAX_PASSKEYS = 10
 EMERGENCY = {
-    "vault.emergency.request": "Je vertrouwde persoon vroeg noodtoegang tot je kluis aan",
-    "vault.emergency.view": "Je vertrouwde persoon heeft je kluis bekeken via noodtoegang",
-    "vault.emergency.takeover": "Je vertrouwde persoon heeft je kluis overgenomen via noodtoegang",
+    "vault.emergency.request": N_("Your trusted person requested emergency access to your vault"),
+    "vault.emergency.view": N_("Your trusted person viewed your vault through emergency access"),
+    "vault.emergency.takeover": N_("Your trusted person took over your vault through emergency access"),
 }
 
 
@@ -86,16 +87,22 @@ class VaultNotices:
                 .order_by(AuditLog.id)
                 .limit(1)
             )
-            state = " (intussen afgemeld)" if d.revoked_at else ""
+            state = _(" (signed out in the meantime)") if d.revoked_at else ""
             out.append(
                 Notice(
                     "device",
                     "info",
                     d.created_at,
-                    f"Nieuw apparaat aangemeld: {d.name}",
-                    f"{device_type_name(d.type)}{f', vanaf {ip}' if ip else ''}{state}. "
-                    "Was jij dat niet? Meld het af onder Apps, apparaten en beveiliging en wijzig je "
-                    "master password.",
+                    _("New device signed in: {name}", name=d.name),
+                    _(
+                        (
+                            "{value}{value2}{state}. Wasn't that you? Sign it out under Apps, devices and "
+                            "security and change your master password."
+                        ),
+                        value=device_type_name(d.type),
+                        value2=_(", from {ip}", ip=ip) if ip else "",
+                        state=state,
+                    ),
                 )
             )
         return out
@@ -127,15 +134,20 @@ class VaultNotices:
                 .limit(5)
             )
         )
-        where = f" vanaf {', '.join(ips)}" if ips else ""
+        where = _(" from {value}", value=", ".join(ips)) if ips else ""
         return [
             Notice(
                 "failed_logins",
                 "warn",
                 last,
-                f"{count} mislukte aanmeldingen met je master password",
-                f"Iemand probeerde in te loggen in je kluis{where}. Was jij het niet, wijzig dan je master "
-                "password en zet tweestapsverificatie aan.",
+                _("{count} failed sign-ins with your master password", count=count),
+                _(
+                    (
+                        "Someone tried to log in to your vault{where}. If it wasn't you, change your "
+                        "master password and turn on two-step login."
+                    ),
+                    where=where,
+                ),
             )
         ]
 
@@ -154,15 +166,17 @@ class VaultNotices:
         ).all()
         out = []
         for action, at, who in rows:
-            detail = f"Door {who}." if who else ""
+            detail = _("By {who}.", who=who) if who else ""
             if action == "vault.emergency.request":
-                detail += " Wil je dat niet, weiger het dan onder Noodtoegang voor de wachttijd voorbij is."
+                detail += _(
+                    " If you don't want that, deny it under Emergency access before the waiting time is over."
+                )
             out.append(
                 Notice(
                     "emergency",
                     "bad" if action != "vault.emergency.request" else "warn",
                     at,
-                    EMERGENCY[action],
+                    _(EMERGENCY[action]),
                     detail.strip(),
                 )
             )
@@ -210,14 +224,16 @@ class VaultNotices:
                     "passkey",
                     "info" if gone else "warn",
                     at,
-                    f"Passkey om te ontgrendelen gekoppeld: {details.get('name') or 'zonder naam'}",
-                    f"{f'Vanaf {ip}. ' if ip else ''}"
+                    _("Passkey to unlock linked: {value}", value=details.get("name") or _("without a name")),
+                    f"{_('From {ip}. ', ip=ip) if ip else ''}"
                     + (
-                        "Intussen weer verwijderd."
+                        _("Removed again in the meantime.")
                         if gone
-                        else "Daarmee gaat je kluis open zonder master password. Was jij dat niet? "
-                        "Verwijder hem onder Apps, apparaten en beveiliging > Ontgrendelen met een passkey "
-                        "en wijzig je master password."
+                        else _(
+                            "With it your vault opens without the master password. Wasn't that "
+                            "you? Remove it under Apps, devices and security > Unlock with a "
+                            "passkey and change your master password."
+                        )
                     ),
                 )
             )

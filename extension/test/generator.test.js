@@ -80,3 +80,39 @@ test("opties: oude of kapotte waarden worden begrensd, generate volgt de soort, 
   }
   assert.equal(seen.size, 7);
 });
+
+test("passwordrules lezen", () => {
+  const r = G.parsePasswordRules("minlength: 8; maxlength: 16; required: lower; required: upper, digit; allowed: [-_!]; max-consecutive: 2; onbekend: x");
+  assert.equal(r.minLength, 8);
+  assert.equal(r.maxLength, 16);
+  assert.equal(r.maxConsecutive, 2);
+  assert.equal(r.required.length, 2);
+  assert.match(r.required[1], /A/);
+  assert.match(r.required[1], /7/);
+  assert.equal(r.allowed, "-_!");
+  assert.deepEqual(G.parsePasswordRules(""), { required: [] });
+});
+
+test("generator volgt de regels van het veld", () => {
+  for (let i = 0; i < 200; i++) {
+    const rules = G.fieldRules({ maxLength: 12, passwordrules: "required: upper; required: digit; allowed: lower; max-consecutive: 1" });
+    const v = G.generate({ kind: "password", password: { length: 30 } }, rules);
+    assert.equal(v.length, 12);
+    assert.match(v, /[A-Z]/);
+    assert.match(v, /[0-9]/);
+    assert.match(v, /^[A-Za-z0-9]+$/);
+    assert.ok(!/(.)\1/.test(v));
+  }
+  // Enkel maxlength: je eigen tekensets, korter.
+  const v = G.generate({ kind: "password", password: { length: 30 } }, G.fieldRules({ maxLength: 10 }));
+  assert.equal(v.length, 10);
+  // Pattern: enkel cijfers.
+  const pin = G.generate({ kind: "password" }, G.fieldRules({ pattern: "[0-9]{6}", maxLength: 6, passwordrules: "required: digit" }));
+  assert.match(pin, /^[0-9]{6}$/);
+  // Wachtzin te lang voor het veld: dan een wachtwoord dat past.
+  const short = G.generate({ kind: "passphrase" }, G.fieldRules({ maxLength: 15 }));
+  assert.ok(short.length <= 15);
+  // Zonder regels: zoals altijd.
+  assert.equal(G.generate({ kind: "password", password: { length: 22 } }, null).length, 22);
+  assert.equal(G.passwordForRules({ length: 20 }, {}).adjusted, false);
+});

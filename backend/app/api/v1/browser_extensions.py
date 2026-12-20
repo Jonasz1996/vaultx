@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 from app.api.deps import CurrentPrincipal, DbSession
 from app.core.config import get_settings
 from app.core.errors import InvalidOperationError, NotFoundError
+from app.core.i18n import _
 from app.services import browser_extensions as be
 from app.services.audit import AuditService
 
@@ -28,7 +29,7 @@ class XpiIn(BaseModel):
     data_b64: str = Field(min_length=4, max_length=7_200_000)
 
 
-@router.get("", summary="Ondertekende Firefox-versie (als een beheerder er een opliet)")
+@router.get("", summary="Signed Firefox version (if an administrator uploaded one)")
 async def overview(p: CurrentPrincipal, db: DbSession) -> dict:
     return {
         "firefox_id": be.FIREFOX_ID,
@@ -39,7 +40,7 @@ async def overview(p: CurrentPrincipal, db: DbSession) -> dict:
 
 @router.get(
     "/updates.json",
-    summary="Updatemanifest voor Firefox (openbaar; de update_url in de ondertekende XPI)",
+    summary="Update manifest for Firefox (public; the update_url in the signed XPI)",
 )
 async def firefox_updates(db: DbSession) -> Response:
     body = await be.firefox_updates(db, get_settings().public_url)
@@ -50,14 +51,14 @@ async def firefox_updates(db: DbSession) -> Response:
     )
 
 
-@router.put("/firefox", summary="Door Mozilla ondertekende XPI opladen (instantiebeheerder)")
+@router.put("/firefox", summary="Upload an XPI signed by Mozilla (instance administrator)")
 async def upload_firefox(body: XpiIn, p: CurrentPrincipal, db: DbSession) -> dict:
     if not p.is_admin:
         raise await AuditService(db).deny("browser_extension.upload", p.actor)
     try:
         data = base64.b64decode(body.data_b64, validate=True)
     except (binascii.Error, ValueError) as exc:
-        raise InvalidOperationError("Ongeldige inhoud (base64)") from exc
+        raise InvalidOperationError(_("Invalid content (base64)")) from exc
     out = await be.save_firefox(db, data, p.user.id)
     await AuditService(db).record(
         "browser_extension.upload",
@@ -69,12 +70,12 @@ async def upload_firefox(body: XpiIn, p: CurrentPrincipal, db: DbSession) -> dic
     return out
 
 
-@router.delete("/firefox", status_code=204, summary="Ondertekende XPI weghalen (instantiebeheerder)")
+@router.delete("/firefox", status_code=204, summary="Remove the signed XPI (instance administrator)")
 async def delete_firefox(p: CurrentPrincipal, db: DbSession) -> Response:
     if not p.is_admin:
         raise await AuditService(db).deny("browser_extension.delete", p.actor)
     if not await be.delete_firefox(db):
-        raise NotFoundError("Er is geen ondertekende Firefox-versie")
+        raise NotFoundError(_("There's no signed Firefox version"))
     await AuditService(db).record("browser_extension.delete", p.actor, target_type="browser_extension")
     await db.commit()
     return Response(status_code=204)
@@ -82,13 +83,13 @@ async def delete_firefox(p: CurrentPrincipal, db: DbSession) -> Response:
 
 @router.get(
     "/firefox.xpi",
-    summary="De ondertekende XPI (openbaar; Firefox installeert hem met één klik)",
+    summary="The signed XPI (public; Firefox installs it with one click)",
     response_class=Response,
 )
 async def firefox_xpi(db: DbSession) -> Response:
     found = await be.firefox_xpi(db)
     if found is None:
-        raise NotFoundError("Er is nog geen ondertekende Firefox-versie in VaultX")
+        raise NotFoundError(_("There's no signed Firefox version in VaultX yet"))
     data, version = found
     return Response(
         data,

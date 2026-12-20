@@ -17,7 +17,9 @@ def _service(request: Request, db: DbSession, settings: SettingsDep) -> Authenti
 
 
 @router.get(
-    BASE, response_model=InviteStatus, summary="Flow, groep en open uitnodigingen (nooit de links zelf)"
+    BASE,
+    response_model=InviteStatus,
+    summary=("Flow, group and open invitations (never the links themselves)"),
 )
 async def invite_status(
     org_id: UUID,
@@ -34,7 +36,7 @@ async def invite_status(
     BASE,
     response_model=InviteCreated,
     status_code=status.HTTP_201_CREATED,
-    summary="Uitnodiging maken (de link staat enkel in dit antwoord)",
+    summary="Create an invitation (the link is only in this answer)",
 )
 async def invite_create(
     org_id: UUID, body: InviteIn, request: Request, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
@@ -45,7 +47,7 @@ async def invite_create(
     return InviteCreated(**made)
 
 
-@router.delete(BASE + "/{name}", status_code=status.HTTP_204_NO_CONTENT, summary="Uitnodiging intrekken")
+@router.delete(BASE + "/{name}", status_code=status.HTTP_204_NO_CONTENT, summary="Revoke an invitation")
 async def invite_revoke(
     org_id: UUID,
     request: Request,
@@ -61,7 +63,7 @@ async def invite_revoke(
 
 @router.get(
     "/authentik-invites/blueprint",
-    summary="Blueprint met de inschrijvingsflow, om één keer in Authentik te importeren",
+    summary="Blueprint with the enrollment flow, to import once in Authentik",
     response_class=Response,
 )
 async def invite_blueprint(p: CurrentPrincipal, lang: str = Query("en", pattern="^(en|nl)$")) -> Response:

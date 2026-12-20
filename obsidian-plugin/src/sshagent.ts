@@ -8,6 +8,7 @@ import { chmod, lstat, mkdir, unlink } from "node:fs/promises";
 import { type Server, type Socket, connect, createServer } from "node:net";
 import { dirname } from "node:path";
 import { type SshKeyType, Writer } from "../../frontend/src/vault/sshkeys";
+import { pt } from "./texts";
 
 export const MSG = {
   FAILURE: 5,
@@ -208,8 +209,8 @@ export async function listen(path: string, store: KeyStore, onSign?: (e: SignEve
     await mkdir(dirname(path), { recursive: true, mode: 0o700 });
     const st = await lstat(path).catch(() => null);
     if (st) {
-      if (!st.isSocket()) throw new AgentInUse(`${path} bestaat al en is geen socket`);
-      if (await alive(path)) throw new AgentInUse(`Er luistert al een agent op ${path}`);
+      if (!st.isSocket()) throw new AgentInUse(pt("sshagent.pathAlreadyExistsAndIs", { path }));
+      if (await alive(path)) throw new AgentInUse(pt("sshagent.anAgentIsAlreadyListening", { path }));
       await unlink(path);
     }
   }
@@ -221,7 +222,7 @@ export async function listen(path: string, store: KeyStore, onSign?: (e: SignEve
   });
   await new Promise<void>((done, fail) => {
     server.once("error", (err: NodeJS.ErrnoException) =>
-      fail(err.code === "EADDRINUSE" ? new AgentInUse(`Er luistert al iets op ${path}`) : err),
+      fail(err.code === "EADDRINUSE" ? new AgentInUse(pt("sshagent.somethingIsAlreadyListeningOn", { path })) : err),
     );
     server.listen(path, () => done());
   });

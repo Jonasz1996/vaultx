@@ -46,6 +46,7 @@ from app.core.errors import (
     PermissionDeniedError,
     UpstreamError,
 )
+from app.core.i18n import _
 from app.models import AuthentikProtection, DiscoveredHost, NpmChange, NpmChangeStatus, NpmConnection
 from app.repositories import (
     ApplicationRepository,
@@ -188,7 +189,7 @@ class NpmWriteService:
         conn = await self.npm.get_connection(p, org_id, conn_id)
         host = await self.hosts.in_connection(conn_id, host_id)
         if host is None:
-            raise NotFoundError("Host niet gevonden")
+            raise NotFoundError(_("Host not found"))
         if not p.can_manage_org(org_id):
             raise await self.audit.deny(
                 f"npm_host.{action}",
@@ -198,16 +199,14 @@ class NpmWriteService:
                 target_id=host_id,
             )
         if host.removed_at is not None:
-            raise InvalidOperationError("Deze host staat niet meer in NPM")
+            raise InvalidOperationError(_("This host is no longer in NPM"))
         return conn, host
 
     async def _client(self, conn: NpmConnection) -> NPMClient:
         try:
             secret = self.npm._open(conn)
         except Exception as exc:  # InvalidTag, ValueError
-            raise UpstreamError(
-                "Het opgeslagen NPM-wachtwoord kan niet ontsleuteld worden. Vul het opnieuw in."
-            ) from exc
+            raise UpstreamError(_("The stored NPM password can't be decrypted. Fill it in again.")) from exc
         client = self.npm.client_factory(conn)
         try:
             await client.login(conn.identity, secret)
@@ -221,8 +220,10 @@ class NpmWriteService:
         if not conn.write_enabled:
             plan.block(
                 "write_disabled",
-                "Schrijven naar deze NPM staat uit. Zet 'VaultX mag wijzigen' aan op de koppeling; het "
-                "NPM-account heeft dan 'Proxy Hosts: Manage' nodig.",
+                _(
+                    "Writing to this NPM is off. Turn on 'VaultX may change' on the connection; the "
+                    "NPM account then needs 'Proxy Hosts: Manage'."
+                ),
             )
 
     # ------------------------------------------------------------ voorbeeld
@@ -287,7 +288,7 @@ class NpmWriteService:
         if target is None and not plan.blocked:
             plan.warn(
                 "no_probe",
-                "De host heeft enkel wildcard-domeinen; VaultX kan het resultaat niet zelf controleren.",
+                _("The host only has wildcard domains; VaultX can't check the result itself."),
             )
         view = PlanView(plan=plan, domain=host.primary_domain, probe=target)
         if action == "protect":
@@ -300,8 +301,13 @@ class NpmWriteService:
                 if view.authentik_steps and not self.settings.authentik_api_enabled:
                     plan.warn(
                         "authentik_api_missing",
-                        "De Authentik-API is niet ingesteld (Integraties > Authentik-API); VaultX kan de "
-                        f"Authentik-objecten niet opruimen: {previous.leftovers()}.",
+                        _(
+                            (
+                                "The Authentik API is not set up (Integrations > Authentik API); VaultX "
+                                "can't clean up the Authentik objects: {value}."
+                            ),
+                            value=previous.leftovers(),
+                        ),
                     )
         plan.steps = view.authentik_steps + plan.steps
         return view
@@ -315,15 +321,20 @@ class NpmWriteService:
                 return
             plan.info(
                 "authentik_manual",
-                "VaultX maakt in Authentik niets aan: zorg zelf voor een proxy provider in forward-auth-"
-                "modus op je outpost, of kies op de koppeling een outpost om VaultX dat te laten doen.",
+                _(
+                    "VaultX creates nothing in Authentik: provide a proxy provider in forward-auth "
+                    "mode on your outpost yourself, or choose an outpost on the connection to let "
+                    "VaultX do it."
+                ),
             )
             return
         if not self.settings.authentik_api_enabled:
             plan.block(
                 "authentik_api_missing",
-                "Op de koppeling staat een Authentik-outpost, maar de Authentik-API is niet ingesteld op de "
-                "VaultX-server (Integraties > Authentik-API).",
+                _(
+                    "The connection has an Authentik outpost, but the Authentik API is not set up on "
+                    "the VaultX server (Integrations > Authentik API)."
+                ),
             )
             return
         try:
@@ -355,19 +366,17 @@ class NpmWriteService:
         ctx = await self._ak_context(org_id, host)
         use_authentik = action == "protect" and bool(conn.authentik_outpost_pk)
         if use_authentik and not self.settings.authentik_api_enabled:
-            raise InvalidOperationError("De Authentik-API is niet ingesteld op de VaultX-server")
+            raise InvalidOperationError(_("The Authentik API is not set up on the VaultX server"))
         ctx["use_authentik"] = use_authentik
         ctx["access"] = access
         if not conn.write_enabled:
-            raise InvalidOperationError("Schrijven naar deze NPM staat uit op de koppeling")
+            raise InvalidOperationError(_("Writing to this NPM is switched off on the connection"))
 
         now = datetime.now(UTC)
         for stale in await self.changes.stale_running(conn.id, host.npm_id, now - STALE_AFTER):
             stale.status = NpmChangeStatus.interrupted.value
             stale.finished_at = now
-            stale.message = (
-                "Onderbroken (herstartte VaultX tijdens de wijziging?). Controleer de host in NPM."
-            )
+            stale.message = _("Interrupted (did VaultX restart during the change?). Check the host in NPM.")
         change = self.changes.add(
             NpmChange(
                 organization_id=org_id,
@@ -388,7 +397,7 @@ class NpmWriteService:
             await self.db.commit()
         except IntegrityError as exc:
             await self.db.rollback()
-            raise ConflictError("Er loopt al een wijziging op deze host") from exc
+            raise ConflictError(_("A change on this host is already running")) from exc
         change_id = change.id
 
         final_raw: dict[str, Any] | None = None
@@ -407,9 +416,9 @@ class NpmWriteService:
             result.setdefault("status", NpmChangeStatus.refused.value)
             result["message"] = f"NPM: {exc.message}"
         except Exception:
-            log.exception("NPM-wijziging %s liep onverwacht mis", change_id)
+            log.exception("NPM change %s went unexpectedly wrong", change_id)
             result["status"] = NpmChangeStatus.interrupted.value
-            result["message"] = "Onverwachte fout tijdens de wijziging. Controleer de host in NPM."
+            result["message"] = _("Unexpected error during the change. Check the host in NPM.")
             raise
         finally:
             await self._finish(change_id, conn.id, action, result, final_raw, actor)
@@ -428,13 +437,13 @@ class NpmWriteService:
     ) -> dict[str, Any]:
         raw = await client.proxy_host(npm_id)
         if expected_modified_on and raw.get("modified_on") != expected_modified_on:
-            raise _Abort("De host werd in NPM gewijzigd sinds het voorbeeld. Bekijk het voorbeeld opnieuw.")
+            raise _Abort(_("The host was changed in NPM since the preview. Review the preview again."))
         plan = make_plan(action, raw, conn.authentik_outpost_url, own_hosts(self.settings))
         result["before"] = plan.before
         if plan.blocked:
             raise _Abort(" ".join(c.message for c in plan.checks if c.level == "block"))
         if not plan.has_changes:
-            raise _Abort("Er is niets te wijzigen.")
+            raise _Abort(_("There is nothing to change."))
         result["after"] = plan.after
         result["steps"] = plan.steps
 
@@ -442,17 +451,19 @@ class NpmWriteService:
         before_probe: ProbeResult | None = None
         if verify:
             if target is None:
-                raise _Abort(
-                    "VaultX kan deze host niet controleren (enkel wildcard-domeinen). "
-                    "Voer uit zonder controle."
-                )
+                raise _Abort(_("VaultX can't check this host (only wildcard domains). Run without a check."))
             before_probe = await self.prober(target)
             result["probe_before"] = before_probe.as_dict()
             if before_probe.error:
                 raise _Abort(
-                    f"VaultX kan de host niet bereiken om het resultaat te controleren "
-                    f"({before_probe.url}: {before_probe.error}). Stel het controleadres in op de "
-                    "koppeling, of voer uit zonder controle."
+                    _(
+                        (
+                            "VaultX can't reach the host to check the result ({url}: {error}). Set the "
+                            "check address on the connection, or run without a check."
+                        ),
+                        url=before_probe.url,
+                        error=before_probe.error,
+                    )
                 )
 
         ak_client: AuthentikClient | None = None
@@ -525,11 +536,21 @@ class NpmWriteService:
             if undo_error:
                 result["status"] = NpmChangeStatus.rollback_failed.value
                 raise _Abort(
-                    f"Authentik: {exc.message} Terugdraaien in Authentik lukte niet ({undo_error}); "
-                    f"verwijder met de hand: {state.leftovers()}. NPM is niet gewijzigd."
+                    _(
+                        (
+                            "Authentik: {message} Rolling back in Authentik failed ({undo_error}); delete "
+                            "by hand: {value}. NPM was not changed."
+                        ),
+                        message=exc.message,
+                        undo_error=undo_error,
+                        value=state.leftovers(),
+                    )
                 ) from exc
             raise _Abort(
-                f"Authentik: {exc.message} Wat VaultX al aanmaakte, is weer weg; NPM is niet gewijzigd."
+                _(
+                    "Authentik: {message} What VaultX already created is gone again; NPM was not changed.",
+                    message=exc.message,
+                )
             ) from exc
         result["authentik"]["state"] = state.as_dict()
         return state
@@ -545,14 +566,17 @@ class NpmWriteService:
             ak["undo_error"] = "; ".join(errors)[:MAX_NGINX_ERROR]
             if result.get("status") == NpmChangeStatus.rolled_back.value:
                 result["status"] = NpmChangeStatus.rollback_failed.value
-                result["message"] += (
-                    f" In Authentik lukte het terugdraaien niet ({ak['undo_error']}); verwijder met de hand: "
-                    f"{leftovers}."
+                result["message"] += _(
+                    " Rolling back in Authentik failed ({undo_error}); delete by hand: {leftovers}.",
+                    undo_error=ak["undo_error"],
+                    leftovers=leftovers,
                 )
         elif leftovers:
             ak["undone"] = True
             if result.get("status") == NpmChangeStatus.rolled_back.value:
-                result["message"] += f" Ook in Authentik is weer weg wat VaultX aanmaakte ({leftovers})."
+                result["message"] += _(
+                    " What VaultX created in Authentik is gone again too ({leftovers}).", leftovers=leftovers
+                )
 
     async def _cleanup_authentik(self, ctx: dict[str, Any], result: dict[str, Any]) -> None:
         """Na weghalen in NPM: opruimen wat VaultX in Authentik aanmaakte."""
@@ -566,7 +590,7 @@ class NpmWriteService:
             ak["removed"] = True
             return
         if not self.settings.authentik_api_enabled:
-            ak["cleanup_error"] = "Authentik-API niet ingesteld"
+            ak["cleanup_error"] = _("Authentik API not set up")
         else:
             try:
                 async with self.authentik_factory() as ak_client:
@@ -576,13 +600,14 @@ class NpmWriteService:
             if errors:
                 ak["cleanup_error"] = "; ".join(errors)[:MAX_NGINX_ERROR]
         if ak.get("cleanup_error"):
-            result["message"] += (
-                f" Opruimen in Authentik lukte niet ({ak['cleanup_error']}); verwijder met de hand: "
-                f"{previous.leftovers()}."
+            result["message"] += _(
+                " Cleaning up in Authentik failed ({cleanup_error}); delete by hand: {value}.",
+                cleanup_error=ak["cleanup_error"],
+                value=previous.leftovers(),
             )
         else:
             ak["removed"] = True
-            result["message"] += f" In Authentik verwijderd: {leftovers}."
+            result["message"] += _(" Deleted in Authentik: {leftovers}.", leftovers=leftovers)
 
     async def _write(
         self,
@@ -602,15 +627,15 @@ class NpmWriteService:
         try:
             saved = await client.update_proxy_host(npm_id, plan.after)
         except NPMError as exc:
-            return await rollback(f"NPM weigerde de wijziging: {exc.message}")
+            return await rollback(_("NPM refused the change: {message}", message=exc.message))
         meta = saved.get("meta") or {}
         if meta.get("nginx_online") is False:
             result["nginx_error"] = str(meta.get("nginx_err") or "")[:MAX_NGINX_ERROR]
-            return await rollback("nginx in NPM weigerde de nieuwe config; de host stond even offline.")
+            return await rollback(_("nginx in NPM refused the new config; the host was briefly offline."))
         try:
             current = await client.proxy_host(npm_id)
         except NPMError as exc:
-            return await rollback(f"Host niet terug te lezen: {exc.message}")
+            return await rollback(_("Host could not be read back: {message}", message=exc.message))
         drift = not applied(plan, current)
 
         if verify and target is not None:
@@ -622,14 +647,14 @@ class NpmWriteService:
 
         result["status"] = NpmChangeStatus.applied.value
         if action == "protect":
-            result["message"] = "Authentik-bescherming staat aan."
+            result["message"] = _("Authentik protection is on.")
         else:
-            result["message"] = "Authentik-bescherming is weggehaald."
+            result["message"] = _("Authentik protection was removed.")
         if not verify:
-            result["message"] += " Niet gecontroleerd: VaultX sprak de host achteraf niet aan."
+            result["message"] += _(" Not checked: VaultX didn't reach the host afterwards.")
         if drift:
-            result["message"] += (
-                " Let op: NPM toont nu niet exact wat VaultX schreef; kijk de host na in NPM."
+            result["message"] += _(
+                " Note: NPM doesn't show exactly what VaultX wrote; check the host in NPM."
             )
         return current
 
@@ -639,7 +664,7 @@ class NpmWriteService:
         attempts = PROBE_ATTEMPTS_AFTER_AUTHENTIK if slow else PROBE_ATTEMPTS
         delay = PROBE_DELAY_AFTER_AUTHENTIK if slow else PROBE_DELAY_SECONDS
         result = await self.prober(target)
-        for _ in range(attempts - 1):
+        for _unused in range(attempts - 1):
             if judge(action, before, result, provider_by_vaultx=slow) is None:
                 break
             await asyncio.sleep(delay)
@@ -665,27 +690,32 @@ class NpmWriteService:
             else:
                 if (restored.get("meta") or {}).get("nginx_online") is not False:
                     result["status"] = NpmChangeStatus.rolled_back.value
-                    result["message"] = f"{reason} De vorige config is teruggezet."
+                    result["message"] = _("{reason} The previous config was restored.", reason=reason)
                     if before_probe is not None and target is not None:
                         restored_probe = await self.prober(target)
-                        for _ in range(PROBE_ATTEMPTS - 1):
+                        for _unused in range(PROBE_ATTEMPTS - 1):
                             if restored_probe.status == before_probe.status:
                                 break
                             await asyncio.sleep(PROBE_DELAY_SECONDS)
                             restored_probe = await self.prober(target)
                         result["probe_restored"] = restored_probe.as_dict()
                         if restored_probe.status != before_probe.status:
-                            result["message"] += (
-                                f" Na het terugzetten antwoordt de host {restored_probe.summary()} "
-                                f"(ervoor: {before_probe.summary()})."
+                            result["message"] += _(
+                                " After restoring, the host answers {value} (before: {value2}).",
+                                value=restored_probe.summary(),
+                                value2=before_probe.summary(),
                             )
                     return restored
                 last_error = str((restored.get("meta") or {}).get("nginx_err") or "nginx-fout")[:300]
             await asyncio.sleep(0.5 * (attempt + 1))
         result["status"] = NpmChangeStatus.rollback_failed.value
-        result["message"] = (
-            f"{reason} Terugzetten is NIET gelukt ({last_error}). De host staat mogelijk offline: zet in NPM "
-            "de Advanced-config en custom locations terug zoals in 'Voor' van deze wijziging."
+        result["message"] = _(
+            (
+                "{reason} Restoring did NOT succeed ({last_error}). The host may be offline: restore "
+                "the Advanced config and custom locations in NPM as in 'Before' of this change."
+            ),
+            reason=reason,
+            last_error=last_error,
         )
         try:
             return await client.proxy_host(npm_id)
@@ -784,7 +814,7 @@ class NpmWriteService:
         conn, host = await self._load(p, org_id, conn_id, host_id, "access")
         row = await self.protections.for_host(conn.id, host.npm_id)
         if row is None:
-            raise InvalidOperationError("VaultX beschermde deze host niet met Authentik")
+            raise InvalidOperationError(_("VaultX didn't protect this host with Authentik"))
         ctx = await self._ak_context(org_id, host)
         state = AkState.from_row(row)
         access = access or state.access  # zonder keuze: de huidige toegang nalezen (en herstellen)
@@ -799,8 +829,10 @@ class NpmWriteService:
         if not self.settings.authentik_api_enabled:
             view.plan.block(
                 "authentik_api_missing",
-                "De Authentik-API is niet ingesteld (Integraties > Authentik-API); VaultX kan de toegang "
-                "niet wijzigen.",
+                _(
+                    "The Authentik API is not set up (Integrations > Authentik API); VaultX can't "
+                    "change the access."
+                ),
             )
             return view
         try:
@@ -838,7 +870,7 @@ class NpmWriteService:
             view.result = (
                 AccessResult("refused", " ".join(blocks))
                 if blocks
-                else AccessResult("unchanged", "Niets te wijzigen.")
+                else AccessResult("unchanged", _("Nothing to change."))
             )
             if blocks:
                 return view
@@ -893,12 +925,12 @@ class NpmWriteService:
         await self.npm.get_connection(p, org_id, conn_id)
         # Het journaal bevat de volledige Advanced-config, met mogelijk geheimen erin.
         if not p.can_manage_org(org_id):
-            raise PermissionDeniedError("Enkel beheerders van de organisatie zien het wijzigingsjournaal")
+            raise PermissionDeniedError(_("Only administrators of the organization see the change journal"))
         npm_id = None
         if host_id is not None:
             host = await self.hosts.in_connection(conn_id, host_id)
             if host is None:
-                raise NotFoundError("Host niet gevonden")
+                raise NotFoundError(_("Host not found"))
             npm_id = host.npm_id
         return await self.changes.for_connection(conn_id, npm_id=npm_id)
 

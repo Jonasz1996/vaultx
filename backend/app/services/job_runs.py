@@ -30,6 +30,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
+from app.core.i18n import N_, _
 from app.models import BackgroundRun
 
 log = logging.getLogger(__name__)
@@ -81,22 +82,27 @@ class Job:
 
 
 JOBS: tuple[Job, ...] = (
-    Job("npm-sync", "NPM-synchronisatie", "npm", _minutes("npm_sync_interval_minutes")),
-    Job("app-bewaking", "Bewaking van de apps", "npm", _minutes("app_check_interval_minutes")),
-    Job("ldap-bewaking", "Bewaking van de LDAP-outpost", "ldap", _minutes("ldap_check_interval_minutes")),
-    Job("tijdelijke-toegang", "Tijdelijke toegang laten verlopen", "authentik", _every(600)),
-    Job("sso-plugins", "Controle van de uitgerolde SSO-plugins", "sso-plugins", _every(1800)),
-    Job("ntfy", "Meldingen versturen (ntfy)", "ntfy", _if(_ntfy_ready, 60)),
-    Job("verloop", "Herinneringen over wat verloopt", "verloopoverzicht", _every(3600)),
-    Job("config-export", "Config-export", "config-backup", _if(lambda s: s.config_export_enabled, 900)),
-    Job("media-sync", "Snapshot naar media", "media-sync", _every(900)),
-    Job("links-rss", "RSS-feeds ophalen", "links-rss", _every(300)),
-    Job("links-archief", "Leesbare kopieën bewaren", "links-archief", _every(60)),
-    Job("links-controle", "Links nakijken", "links-controle", _every(60)),
-    Job("audit-opruimen", "Auditlog opruimen", None, _if(lambda s: s.audit_retention_days > 0, 6 * 3600)),
-    Job("audit-controle", "Controle van de auditketen", None, _every(3600)),
-    Job("prullenbak", "Prullenbak van de kluis legen", None, _if(lambda s: s.vault_trash_days > 0, 6 * 3600)),
-    Job("sleutelrotatie", "Oude sleutelrotaties opruimen", None, _if(lambda s: s.vault_enabled, 3600)),
+    Job("npm-sync", N_("NPM synchronisation"), "npm", _minutes("npm_sync_interval_minutes")),
+    Job("app-bewaking", N_("App monitoring"), "npm", _minutes("app_check_interval_minutes")),
+    Job("ldap-bewaking", N_("LDAP outpost monitoring"), "ldap", _minutes("ldap_check_interval_minutes")),
+    Job("tijdelijke-toegang", N_("Expire temporary access"), "authentik", _every(600)),
+    Job("sso-plugins", N_("Check deployed SSO plugins"), "sso-plugins", _every(1800)),
+    Job("ntfy", N_("Send notifications (ntfy)"), "ntfy", _if(_ntfy_ready, 60)),
+    Job("verloop", N_("Expiry reminders"), "verloopoverzicht", _every(3600)),
+    Job("config-export", N_("Config export"), "config-backup", _if(lambda s: s.config_export_enabled, 900)),
+    Job("media-sync", N_("Snapshot to media"), "media-sync", _every(900)),
+    Job("links-rss", N_("Fetch RSS feeds"), "links-rss", _every(300)),
+    Job("links-archief", N_("Save readable copies"), "links-archief", _every(60)),
+    Job("links-controle", N_("Check links"), "links-controle", _every(60)),
+    Job(
+        "audit-opruimen",
+        N_("Clean up the audit log"),
+        None,
+        _if(lambda s: s.audit_retention_days > 0, 6 * 3600),
+    ),
+    Job("audit-controle", N_("Check the audit chain"), None, _every(3600)),
+    Job("prullenbak", N_("Empty the vault trash"), None, _if(lambda s: s.vault_trash_days > 0, 6 * 3600)),
+    Job("sleutelrotatie", N_("Clean up old key rotations"), None, _if(lambda s: s.vault_enabled, 3600)),
 )
 BY_KEY = {j.key: j for j in JOBS}
 
@@ -169,7 +175,7 @@ async def _save(job: str, started_at: datetime, duration_ms: int, error: str | N
     except Exception as exc:  # noqa: BLE001 - melden mag nooit een taak breken
         # Eén keer loggen tot het weer lukt (bv. tijdens een update, vóór migratie 0081).
         if not _failed:
-            log.warning("Achtergrondtaak %s melden mislukt: %s", job, type(exc).__name__)
+            log.warning("Reporting background task %s failed: %s", job, type(exc).__name__)
         _failed = True
 
 
@@ -263,7 +269,7 @@ async def overview(db: AsyncSession, settings: Settings, now: datetime | None = 
         jobs.append(
             {
                 "key": job.key,
-                "label": job.label,
+                "label": _(job.label),
                 "plugin": job.plugin,
                 "plugin_on": on,
                 "period_seconds": period,
@@ -300,9 +306,9 @@ def age(delta: timedelta) -> str:
     """``40 seconden``, ``12 minuten``, ``3 uur``, ``2 dagen``."""
     s = max(0, int(delta.total_seconds()))
     if s < 120:
-        return f"{s} seconden"
+        return _("{s} seconds", s=s)
     if s < 2 * 3600:
-        return f"{s // 60} minuten"
+        return _("{value} minutes", value=s // 60)
     if s < 2 * 86400:
-        return f"{s // 3600} uur"
-    return f"{s // 86400} dagen"
+        return _("{value} hours", value=s // 3600)
+    return _("{value} days", value=s // 86400)

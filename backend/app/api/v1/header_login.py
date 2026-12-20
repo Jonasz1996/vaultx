@@ -18,11 +18,11 @@ router = APIRouter(
 
 
 class HeaderLoginState(BaseModel):
-    protected: bool = Field(description="De host heeft de Authentik-bescherming van VaultX")
-    enabled: bool = Field(description="De header wordt nu doorgegeven")
+    protected: bool = Field(description="The host has the VaultX Authentik protection")
+    enabled: bool = Field(description="The header is passed on now")
     header: str | None = None
     field: str | None = None
-    guarded: bool = Field(description="Dezelfde header van buitenaf wordt geweigerd (400)")
+    guarded: bool = Field(description="The same header from outside is refused (400)")
     fields: dict[str, str]
 
 
@@ -36,12 +36,12 @@ class HeaderLoginApply(HeaderLoginRequest):
     verify: bool = True
 
 
-@router.get("", response_model=HeaderLoginState, summary="Staat inloggen via een header aan op deze host?")
+@router.get("", response_model=HeaderLoginState, summary="Is login through a header on for this host?")
 async def state(org_id: UUID, conn_id: UUID, npm_id: int, p: CurrentPrincipal, svc: ManageDep):
     return await HeaderLoginService(svc).state(p, org_id, conn_id, npm_id)
 
 
-@router.post("/preview", response_model=ManagePlanOut, summary="Voorbeeld (schrijft niets)")
+@router.post("/preview", response_model=ManagePlanOut, summary="Preview (writes nothing)")
 async def preview(
     org_id: UUID, conn_id: UUID, npm_id: int, req: HeaderLoginRequest, p: CurrentPrincipal, svc: ManageDep
 ):
@@ -51,7 +51,7 @@ async def preview(
     return plan_out(view)
 
 
-@router.post("/apply", response_model=ManageChangeOut, summary="Uitvoeren met controle en rollback")
+@router.post("/apply", response_model=ManageChangeOut, summary="Run with a check and rollback")
 async def apply(
     org_id: UUID, conn_id: UUID, npm_id: int, req: HeaderLoginApply, p: CurrentPrincipal, svc: ManageDep
 ):

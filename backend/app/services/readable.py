@@ -29,6 +29,8 @@ from dataclasses import dataclass
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlsplit
 
+from app.core.i18n import _
+
 MAX_DEPTH = 128
 MAX_NODES = 250_000
 MAX_CONTENT = 1_500_000
@@ -1060,7 +1062,7 @@ def extract_html(source: str, url: str) -> Readable:
             content, text, truncated = again
     if len(text) < MIN_TEXT:
         raise ReadableError(
-            "geen leesbare tekst gevonden (laadt de pagina haar inhoud met JavaScript, of is ze leeg?)"
+            _("no readable text found (does the page load its content with JavaScript, or is it empty?)")
         )
     title = _first(
         meta, "og:title", "twitter:title", "dc.title", "dcterm:title", "parsely-title"
@@ -1089,7 +1091,7 @@ def extract_text(source: str, url: str) -> Readable:
     """Een tekstbestand (text/plain): de tekst zoals hij is, in een <pre>."""
     text = source[:MAX_TEXT]
     if len(text.strip()) < MIN_TEXT:
-        raise ReadableError("het tekstbestand is (bijna) leeg")
+        raise ReadableError(_("the text file is (nearly) empty"))
     name = urlsplit(url).path.rstrip("/").rsplit("/", 1)[-1] or urlsplit(url).hostname or ""
     lines = (" ".join(line.split()) for line in text.splitlines())
     return Readable(
@@ -1115,4 +1117,4 @@ def extract(body: bytes, content_type: str, url: str) -> Readable:
         return extract_html(decode(body, content_type), url)
     if kind == "text/plain":
         return extract_text(decode(body, content_type), url)
-    raise ReadableError(f"geen webpagina maar {kind[:80]}; VaultX bewaart enkel HTML of tekst")
+    raise ReadableError(_("not a web page but {value}; VaultX only keeps HTML or text", value=kind[:80]))

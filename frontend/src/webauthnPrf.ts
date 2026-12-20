@@ -4,6 +4,7 @@
 // koppelen enkel of PRF aan staat). Apart van webauthn.ts, zodat het niet in de eerste download zit.
 
 import { assertionJson, descriptors, explain, fromB64url, toB64url, type Json } from "./webauthn";
+import { t } from "./i18n";
 
 /** De PRF-uitvoer uit een antwoord van de browser, als kopie (de aanroeper wist ze na gebruik). */
 function prfOutput(cred: PublicKeyCredential): Uint8Array<ArrayBuffer> | null {
@@ -75,7 +76,7 @@ export async function prfOfNewPasskey(credentialId: string, salt: string, rpId?:
  * de invoer die de server in `extensions.prf.eval.first` meegaf. */
 export async function getWithPrf(options: Json): Promise<{ assertion: Json; prf: Uint8Array<ArrayBuffer> | null }> {
   const salt = (options.extensions as { prf?: { eval?: { first?: string } } } | undefined)?.prf?.eval?.first;
-  if (!salt) throw new Error("De server vroeg geen PRF.");
+  if (!salt) throw new Error(t("ui.webauthnPrf.theServerDidnTAsk"));
   const publicKey: PublicKeyCredentialRequestOptions = {
     ...(options as unknown as PublicKeyCredentialRequestOptions),
     challenge: fromB64url(options.challenge as string),

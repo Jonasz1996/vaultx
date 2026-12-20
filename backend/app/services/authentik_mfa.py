@@ -20,6 +20,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
+from app.core.i18n import N_, _
 from app.services import authentik_app_mfa as app_mfa
 from app.services.audit import AuditService
 from app.services.authentik_client import AuthentikClient, AuthentikError
@@ -37,13 +38,13 @@ KINDS: tuple[tuple[str, str, str], ...] = (
     ("email", "authentik_stages_authenticator_email", "e-mail"),
     ("static", "authentik_stages_authenticator_static", "herstelcodes"),
 )
-NAMES = {label: name for _, label, name in KINDS}
+NAMES = {label: name for _unused, label, name in KINDS}
 RECOVERY = "authentik_stages_authenticator_static"
 # Geen tweede factor bij het aanmelden: het vertrouwen in een toestel (Google Device Trust, enterprise).
 NOT_A_FACTOR = {"authentik_stages_authenticator_endpoint_gdtc"}
 MAX_USERS = 500
 CONCURRENCY = 6
-NOT_SET = "De Authentik-API is niet ingesteld (Integraties > Authentik-API)."
+NOT_SET = N_("The Authentik API is not set up (Integrations > Authentik API).")
 
 
 def device_right(kind: str, app_label: str) -> str:
@@ -64,7 +65,7 @@ def classify(devices: list[dict[str, Any]]) -> tuple[list[str], bool, bool]:
         elif label == RECOVERY:
             recovery = True
         else:
-            factors.add(NAMES.get(label) or model.split(".")[-1] or "ander toestel")
+            factors.add(NAMES.get(label) or model.split(".")[-1] or _("other device"))
     return sorted(factors), recovery, unconfirmed
 
 
@@ -73,7 +74,7 @@ async def missing_rights(client: AuthentikClient) -> list[str]:
     if (await client.me()).get("is_superuser"):
         return []
     missing = []
-    for kind, label, _ in KINDS:
+    for kind, label, _unused in KINDS:
         if await client.can_list(f"/authenticators/admin/{kind}/") is False:
             missing.append(device_right(kind, label))
     return missing
@@ -94,8 +95,11 @@ async def collect(client: AuthentikClient, public_base: str) -> dict[str, Any]:
         return {
             "authentik": True,
             "missing_rights": missing,
-            "error": "Het Authentik-token mag niet alles lezen wat hiervoor nodig is. Zonder die rechten "
-            "laat Authentik toestellen stil weg en zou iedereen zonder tweede factor lijken.",
+            "error": _(
+                "The Authentik token may not read everything needed for this. Without those "
+                "rights Authentik silently leaves out devices and everyone would seem to have "
+                "no second factor."
+            ),
         }
     people = [u for u in users if u.get("type") not in SERVICE_TYPES and u.get("is_active", True)]
     people.sort(key=lambda u: (not u.get("is_superuser"), str(u.get("username") or "").lower()))
@@ -175,7 +179,7 @@ class AuthentikMfaService:
             "truncated": False,
         }
         if not self.settings.authentik_api_enabled:
-            return out | {"error": NOT_SET}
+            return out | {"error": _(NOT_SET)}
         try:
             async with self.authentik_factory() as client:
                 return out | await collect(client, self.settings.authentik_public_base)
@@ -197,7 +201,7 @@ class AuthentikMfaService:
             "counts": {},
         }
         if not self.settings.authentik_api_enabled:
-            return out | {"error": NOT_SET}
+            return out | {"error": _(NOT_SET)}
         try:
             async with self.authentik_factory() as client:
                 return out | await app_mfa.collect(client, self.settings.authentik_public_base)

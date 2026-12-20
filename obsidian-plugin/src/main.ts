@@ -19,7 +19,7 @@ import {
 } from "obsidian";
 import { type Http, NeedsTwoFactor, RemoteCache, type Session, VaultXRemote, login, lowerHeaders, refreshSession } from "./api";
 import { type LocalFs, type SyncState, emptyState, renameInState, syncOnce, syncable } from "./engine";
-import { chooseLanguage } from "./texts";
+import { chooseLanguage, pt } from "./texts";
 
 interface Settings {
   server: string;
@@ -161,10 +161,10 @@ export default class VaultXSync extends Plugin {
     this.status = this.addStatusBarItem();
     this.setStatus();
     this.addSettingTab(new VaultXSettingTab(this.app, this));
-    this.addRibbonIcon("refresh-cw", "VaultX: synchroniseren", () => void this.syncNow());
-    this.addCommand({ id: "sync", name: "Nu synchroniseren", callback: () => void this.syncNow() });
-    this.addCommand({ id: "unlock", name: "Ontgrendelen", callback: () => this.askUnlock() });
-    this.addCommand({ id: "lock", name: "Vergrendelen", callback: () => this.lock() });
+    this.addRibbonIcon("refresh-cw", pt("main.vaultxSync"), () => void this.syncNow());
+    this.addCommand({ id: "sync", name: pt("main.syncNow"), callback: () => void this.syncNow() });
+    this.addCommand({ id: "unlock", name: pt("main.unlock"), callback: () => this.askUnlock() });
+    this.addCommand({ id: "lock", name: pt("main.lock"), callback: () => this.lock() });
 
     // Wijzigingen: na 10 s stilte synchroniseren. Hernoemen: stand meeverhuizen.
     const soon = () => this.schedule(10_000);
@@ -194,7 +194,7 @@ export default class VaultXSync extends Plugin {
 
   private setStatus(text?: string) {
     const locked = !this.session;
-    this.status.setText(text ?? (locked ? "VaultX: vergrendeld" : `VaultX: ${this.settings.lastSync ? "gesynchroniseerd" : "klaar"}`));
+    this.status.setText(text ?? (locked ? pt("main.vaultxLocked") : `VaultX: ${this.settings.lastSync ? pt("main.synced") : pt("main.ready")}`));
   }
 
   private schedule(ms: number) {
@@ -212,7 +212,7 @@ export default class VaultXSync extends Plugin {
 
   askUnlock() {
     if (!this.settings.server || !this.settings.email) {
-      new Notice("VaultX: vul eerst de server en je e-mailadres in bij de instellingen van VaultX Sync.");
+      new Notice(pt("main.vaultxFirstFillInThe"));
       return;
     }
     new UnlockModal(this.app, this).open();
@@ -244,7 +244,7 @@ export default class VaultXSync extends Plugin {
     }
     if (this.running) return;
     this.running = true;
-    this.setStatus("VaultX: bezig…");
+    this.setStatus(pt("main.vaultxWorking"));
     try {
       const remote = new VaultXRemote(http, this.settings.server, this.session, async (s) => {
         const fresh = await refreshSession(http, this.settings.server, s);
@@ -257,13 +257,13 @@ export default class VaultXSync extends Plugin {
       // één melding per sync (niet bij elke 429 van een grote eerste sync).
       let told = false;
       remote.onWait = (seconds) => {
-        this.setStatus(`VaultX: wacht ${seconds} s (limiet)`);
+        this.setStatus(pt("main.vaultxWaitingSecondsSLimit", { seconds }));
         window.setTimeout(() => {
-          if (this.running) this.setStatus("VaultX: bezig…");
+          if (this.running) this.setStatus(pt("main.vaultxWorking"));
         }, seconds * 1000);
         if (!told) {
           told = true;
-          new Notice(`VaultX: te veel aanvragen van dit toestel. VaultX Sync wacht ${seconds} s en gaat dan verder.`);
+          new Notice(pt("main.vaultxTooManyRequestsFrom", { seconds }));
         }
       };
       const pluginDir = `${this.app.vault.configDir}/plugins/${this.manifest.id}`;
@@ -276,12 +276,12 @@ export default class VaultXSync extends Plugin {
       this.settings.lastSync = new Date().toISOString();
       await this.save();
       this.setStatus();
-      for (const c of report.conflicts) new Notice(`VaultX: conflict, jouw versie staat in "${c}"`);
-      if (report.skipped.length) new Notice(`VaultX: te groot, niet gesynchroniseerd: ${report.skipped.join(", ")}`);
-      if (!quiet) new Notice(`VaultX: ${report.pulled} binnen, ${report.pushed} verstuurd, ${report.deletedLocal + report.deletedRemote} verwijderd`);
+      for (const c of report.conflicts) new Notice(pt("main.vaultxConflictYourVersionIs", { c }));
+      if (report.skipped.length) new Notice(pt("main.vaultxTooLargeNotSynced", { v: report.skipped.join(", ") }));
+      if (!quiet) new Notice(pt("main.vaultxPulledInPushedSent", { pulled: report.pulled, pushed: report.pushed, v: report.deletedLocal + report.deletedRemote }));
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      this.setStatus("VaultX: fout");
+      this.setStatus(pt("main.vaultxError"));
       new Notice(`VaultX: ${msg}`);
       if ((err as { status?: number }).status === 401) this.lock();
     } finally {
@@ -317,8 +317,8 @@ class UnlockModal extends Modal {
   private render() {
     const { contentEl } = this;
     contentEl.empty();
-    contentEl.createEl("h3", { text: "VaultX ontgrendelen" });
-    contentEl.createEl("p", { text: `${this.plugin.settings.email} op ${this.plugin.settings.server}` });
+    contentEl.createEl("h3", { text: pt("main.unlockVaultx") });
+    contentEl.createEl("p", { text: pt("main.emailOnServer", { email: this.plugin.settings.email, server: this.plugin.settings.server }) });
     new Setting(contentEl).setName("Master password").addText((t) => {
       t.inputEl.type = "password";
       t.inputEl.autocomplete = "current-password";
@@ -327,7 +327,7 @@ class UnlockModal extends Modal {
       window.setTimeout(() => t.inputEl.focus(), 0);
     });
     if (this.needsCode) {
-      new Setting(contentEl).setName("Code van je authenticator-app").addText((t) => {
+      new Setting(contentEl).setName(pt("main.codeFromYourAuthenticatorApp")).addText((t) => {
         t.inputEl.inputMode = "numeric";
         t.inputEl.autocomplete = "one-time-code";
         t.onChange((v) => (this.totp = v.trim()));
@@ -335,7 +335,7 @@ class UnlockModal extends Modal {
         window.setTimeout(() => t.inputEl.focus(), 0);
       });
     }
-    new Setting(contentEl).addButton((b) => b.setButtonText("Ontgrendelen").setCta().onClick(() => void this.submit()));
+    new Setting(contentEl).addButton((b) => b.setButtonText(pt("main.unlock")).setCta().onClick(() => void this.submit()));
   }
 
   private async submit() {
@@ -373,22 +373,22 @@ class VaultXSettingTab extends PluginSettingTab {
     containerEl.empty();
     new Setting(containerEl)
       .setName("VaultX-server")
-      .setDesc("Bv. https://vaultx.example.com of https://192.168.1.160")
+      .setDesc(pt("main.eGHttpsVaultxExample"))
       .addText((t) =>
         t.setValue(s.server).onChange(async (v) => {
           s.server = v.trim();
           await this.plugin.save();
         }),
       );
-    new Setting(containerEl).setName("E-mailadres").addText((t) =>
+    new Setting(containerEl).setName(pt("main.emailAddress")).addText((t) =>
       t.setValue(s.email).onChange(async (v) => {
         s.email = v.trim();
         await this.plugin.save();
       }),
     );
     new Setting(containerEl)
-      .setName("Om de hoeveel minuten")
-      .setDesc("Daarnaast ook 10 s na elke wijziging. Herstart Obsidian na een wijziging hier.")
+      .setName(pt("main.everyHowManyMinutes"))
+      .setDesc(pt("main.also10SAfterEvery"))
       .addText((t) =>
         t.setValue(String(s.intervalMinutes)).onChange(async (v) => {
           s.intervalMinutes = Math.max(1, Number.parseInt(v, 10) || 5);
@@ -396,8 +396,8 @@ class VaultXSettingTab extends PluginSettingTab {
         }),
       );
     new Setting(containerEl)
-      .setName("Instellingen en plugins meesynchroniseren")
-      .setDesc("De map .obsidian (thema's, community-plugins en hun data), zonder werkruimte en zonder VaultX Sync zelf.")
+      .setName(pt("main.syncSettings"))
+      .setDesc(pt("main.theObsidianFolderThemesCommunity"))
       .addToggle((t) =>
         t.setValue(s.syncConfig).onChange(async (v) => {
           s.syncConfig = v;
@@ -405,16 +405,16 @@ class VaultXSettingTab extends PluginSettingTab {
         }),
       );
     new Setting(containerEl)
-      .setName(this.plugin.isUnlocked() ? "Ontgrendeld" : "Vergrendeld")
-      .setDesc(s.lastSync ? `Laatste sync: ${new Date(s.lastSync).toLocaleString()}` : "Nog niet gesynchroniseerd")
+      .setName(this.plugin.isUnlocked() ? pt("main.unlocked") : pt("main.locked"))
+      .setDesc(s.lastSync ? pt("main.lastSyncV", { v: new Date(s.lastSync).toLocaleString() }) : pt("main.notSyncedYet"))
       .addButton((b) =>
-        b.setButtonText(this.plugin.isUnlocked() ? "Nu synchroniseren" : "Ontgrendelen").onClick(() => {
+        b.setButtonText(this.plugin.isUnlocked() ? pt("main.syncNow") : pt("main.unlock")).onClick(() => {
           if (this.plugin.isUnlocked()) void this.plugin.syncNow();
           else this.plugin.askUnlock();
         }),
       )
       .addButton((b) =>
-        b.setButtonText("Afmelden").onClick(async () => {
+        b.setButtonText(pt("main.signOut")).onClick(async () => {
           this.plugin.lock();
           s.refreshToken = undefined;
           s.rememberToken = undefined;

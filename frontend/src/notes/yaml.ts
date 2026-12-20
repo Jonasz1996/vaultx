@@ -1,3 +1,4 @@
+import { t as tx } from "../i18n";
 // Genoeg YAML voor Obsidian Bases (backlog 173) en getypte eigenschappen: mappings en lijsten op
 // inspringing (ook "- sleutel: waarde" en lijsten op dezelfde inspringing als hun sleutel), tekst
 // tussen enkele of dubbele aanhalingstekens, getallen, true/false, null, [a, b] en {a: 1},
@@ -8,7 +9,7 @@ export type YamlValue = string | number | boolean | null | YamlValue[] | { [key:
 
 export class YamlError extends Error {
   constructor(message: string, line: number) {
-    super(`regel ${line}: ${message}`);
+    super(tx("notesUi.yaml.lineLineMessage", { line, message }));
   }
 }
 
@@ -39,7 +40,7 @@ function toLines(src: string): { lines: Line[]; raw: string[] } {
   const lines: Line[] = [];
   raw.forEach((full, i) => {
     if (/^\s*$/.test(full)) return;
-    if (/\t/.test(/^\s*/.exec(full)![0])) throw new YamlError("tabs om in te springen kent YAML niet", i + 1);
+    if (/\t/.test(/^\s*/.exec(full)![0])) throw new YamlError(tx("notesUi.yaml.yamlDoesnTKnowTabs"), i + 1);
     const cut = commentAt(full);
     const text = (cut >= 0 ? full.slice(0, cut) : full).trimEnd();
     if (!text.trim()) return;
@@ -97,7 +98,7 @@ function doubleQuoted(s: string, no: number): string {
     if (n === "u" || n === "x") {
       const len = n === "u" ? 4 : 2;
       const hex = s.slice(i + 1, i + 1 + len);
-      if (!/^[0-9a-f]+$/i.test(hex) || hex.length !== len) throw new YamlError(`ongeldige escape \\${n}${hex}`, no);
+      if (!/^[0-9a-f]+$/i.test(hex) || hex.length !== len) throw new YamlError(tx("notesUi.yaml.invalidEscapeNHex", { n, hex }), no);
       out += String.fromCharCode(parseInt(hex, 16));
       i += len;
     } else out += unescape(n);
@@ -144,23 +145,23 @@ export function scalar(s: string, no = 0): YamlValue {
   const t = s.trim();
   if (!t || t === "~" || /^null$/i.test(t)) return null;
   if (t.startsWith('"')) {
-    if (t.length < 2 || !t.endsWith('"')) throw new YamlError("aanhalingsteken niet gesloten", no);
+    if (t.length < 2 || !t.endsWith('"')) throw new YamlError(tx("notesUi.yaml.quoteNotClosed"), no);
     return doubleQuoted(t, no);
   }
   if (t.startsWith("'")) {
-    if (t.length < 2 || !t.endsWith("'")) throw new YamlError("aanhalingsteken niet gesloten", no);
+    if (t.length < 2 || !t.endsWith("'")) throw new YamlError(tx("notesUi.yaml.quoteNotClosed"), no);
     return t.slice(1, -1).replace(/''/g, "'");
   }
   if (t.startsWith("[")) {
-    if (!t.endsWith("]")) throw new YamlError("[ niet gesloten", no);
+    if (!t.endsWith("]")) throw new YamlError(tx("notesUi.yaml.notClosed"), no);
     return splitFlow(t.slice(1, -1)).map((x) => scalar(x, no));
   }
   if (t.startsWith("{")) {
-    if (!t.endsWith("}")) throw new YamlError("{ niet gesloten", no);
+    if (!t.endsWith("}")) throw new YamlError(tx("notesUi.yaml.notClosed2"), no);
     const obj: { [key: string]: YamlValue } = {};
     for (const part of splitFlow(t.slice(1, -1))) {
       const kv = splitKey(part) ?? (/^[^:]+$/.test(part) ? { key: part.trim(), rest: "" } : null);
-      if (!kv) throw new YamlError(`geen sleutel in {${part}}`, no);
+      if (!kv) throw new YamlError(tx("notesUi.yaml.noKeyInPart", { part }), no);
       obj[kv.key] = scalar(kv.rest, no);
     }
     return obj;
@@ -168,7 +169,7 @@ export function scalar(s: string, no = 0): YamlValue {
   if (/^(true|false)$/i.test(t)) return t.toLowerCase() === "true";
   if (/^[-+]?(\d[\d_]*)(\.\d+)?([eE][-+]?\d+)?$/.test(t) || /^[-+]?\.\d+$/.test(t)) return Number(t.replace(/_/g, ""));
   if (/^0x[0-9a-f]+$/i.test(t)) return parseInt(t, 16);
-  if (t.startsWith("&") || t.startsWith("*") || t.startsWith("!")) throw new YamlError(`ankers en tags (${t[0]}) kent VaultX niet`, no);
+  if (t.startsWith("&") || t.startsWith("*") || t.startsWith("!")) throw new YamlError(tx("notesUi.yaml.vaultxDoesnTKnowAnchors", { v: t[0] }), no);
   return t;
 }
 
@@ -190,7 +191,7 @@ class Parser {
     if (first.text === "-" || first.text.startsWith("- ")) return this.sequence(first.indent);
     if (splitKey(first.text)) return this.mapping(first.indent);
     this.i++;
-    if (this.peek() && this.peek()!.indent > first.indent) throw new YamlError("tekst over meerdere regels kent VaultX enkel met | of >", first.no);
+    if (this.peek() && this.peek()!.indent > first.indent) throw new YamlError(tx("notesUi.yaml.vaultxOnlyKnowsTextOver"), first.no);
     return scalar(first.text, first.no);
   }
 
@@ -217,8 +218,8 @@ class Parser {
     const out: { [key: string]: YamlValue } = {};
     for (let line = this.peek(); line && line.indent === indent; line = this.peek()) {
       const kv = splitKey(line.text);
-      if (!kv) throw new YamlError(`verwacht "sleutel: waarde", niet "${line.text}"`, line.no);
-      if (Object.prototype.hasOwnProperty.call(out, kv.key)) throw new YamlError(`sleutel "${kv.key}" staat er twee keer`, line.no);
+      if (!kv) throw new YamlError(tx("notesUi.yaml.expectedKeyValueNotText", { text: line.text }), line.no);
+      if (Object.prototype.hasOwnProperty.call(out, kv.key)) throw new YamlError(tx("notesUi.yaml.keyKeyAppearsTwice", { key: kv.key }), line.no);
       this.i++;
       if (/^[|>][-+]?$/.test(kv.rest)) {
         out[kv.key] = this.multiline(kv.rest, indent, line.no);
@@ -235,7 +236,7 @@ class Parser {
       else out[kv.key] = null;
     }
     const after = this.peek();
-    if (after && after.indent > indent) throw new YamlError("onverwachte inspringing", after.no);
+    if (after && after.indent > indent) throw new YamlError(tx("notesUi.yaml.unexpectedIndentation"), after.no);
     return out;
   }
 
@@ -277,7 +278,7 @@ export function parseYaml(src: string): YamlValue {
   const value = p.block(lines[0].indent);
   if (p.i < lines.length) {
     const line = lines[p.i];
-    throw new YamlError(`onverwacht: "${line.text}"`, line.no);
+    throw new YamlError(tx("notesUi.yaml.unexpectedLine", { text: line.text }), line.no);
   }
   return value;
 }

@@ -22,6 +22,7 @@ from typing import Any
 from uuid import UUID
 
 from app.core.errors import InvalidOperationError, UpstreamError
+from app.core.i18n import _
 from app.models import LdapSetup
 from app.services.authentik_client import AuthentikClient, AuthentikError
 from app.services.ldap_outpost import LdapOutpostService
@@ -79,7 +80,7 @@ class MfaStatus:
 
 async def read_status(client: AuthentikClient, setup: LdapSetup) -> MfaStatus:
     if setup.provider_pk is None:
-        raise InvalidOperationError("De LDAP-provider ontbreekt; zet de outpost opnieuw op.")
+        raise InvalidOperationError(_("The LDAP provider is missing; set up the outpost again."))
     provider = await client.ldap_provider(setup.provider_pk)
     st = MfaStatus(flow_pk=str(provider.get("authorization_flow") or "") or None)
     st.mfa_support = bool(provider.get("mfa_support"))
@@ -87,13 +88,15 @@ async def read_status(client: AuthentikClient, setup: LdapSetup) -> MfaStatus:
     st.leftover = bool(setup.mfa_flow_pk) and not st.managed
     if st.leftover:
         st.messages.append(
-            "De provider staat niet meer op de flow van VaultX (met de hand teruggezet?). Ruim die flow "
-            "op; de bindflow zelf blijft dan zoals hij nu is."
+            _(
+                "The provider is no longer on the VaultX flow (put back by hand?). Clean up that flow; "
+                "the bind flow itself then stays as it is now."
+            )
         )
     if setup.mfa_objects and st.managed:
         st.flow_slug = setup.mfa_objects.get("flow_slug")
     if st.flow_pk is None:
-        st.messages.append("De provider heeft geen bindflow.")
+        st.messages.append(_("The provider has no bind flow."))
         return st
     for b in await client.flow_bindings(st.flow_pk):
         stage = b.get("stage_obj") or {}
@@ -107,18 +110,20 @@ async def read_status(client: AuthentikClient, setup: LdapSetup) -> MfaStatus:
         if st.mode != "required":
             st.mode = mode
     if not st.mfa_support:
-        st.messages.append(
-            "MFA-ondersteuning staat uit op de provider: codes achter het wachtwoord werken niet."
-        )
+        st.messages.append(_("MFA support is off on the provider: codes after the password don't work."))
     if st.mode == "none":
-        st.messages.append("De bindflow vraagt geen tweede factor: wie het wachtwoord kent, kan binden.")
+        st.messages.append(_("The bind flow asks for no second factor: whoever knows the password can bind."))
     elif st.mode == "optional":
         st.messages.append(
-            "Tweede factor enkel voor wie in Authentik een authenticator heeft; anderen binden met enkel het "
-            "wachtwoord."
+            _(
+                "Second factor only for whoever has an authenticator in Authentik; others bind with "
+                "only the password."
+            )
         )
     if st.mode != "none" and not (st.code or st.push):
-        st.messages.append("De flow kent enkel WebAuthn: dat kan niet over LDAP, elke LDAP-login zal falen.")
+        st.messages.append(
+            _("The flow only knows WebAuthn: that can't work over LDAP, every LDAP login will fail.")
+        )
     return st
 
 
@@ -140,26 +145,31 @@ class LdapMfaService:
     def plan(self, org_slug: str) -> list[str]:
         slug = flow_slug(org_slug)
         return [
-            f"Flow '{slug}' (authenticatie) aanmaken in Authentik.",
-            "Stappen: identificatie (gebruikersnaam of e-mail), wachtwoord (ook app-wachtwoorden), "
-            "authenticatorcontrole (code uit een app, herstelcode of Duo-push; zonder authenticator: "
-            "geweigerd) en aanmelden.",
-            "Serviceaccounts (zoals het bind-account van VaultX) slaan de authenticatorcontrole over.",
-            "De LDAP-provider op deze flow zetten; de vorige flow wordt onthouden om terug te zetten.",
-            "Let op: wie in Authentik nog geen authenticator heeft, kan daarna niet meer via LDAP inloggen.",
+            _("Create flow '{slug}' (authentication) in Authentik.", slug=slug),
+            _(
+                "Stages: identification (username or email), password (app passwords too), "
+                "authenticator validation (code from an app, recovery code or Duo push; without an "
+                "authenticator: refused) and sign-in."
+            ),
+            _("Service accounts (like the VaultX bind account) skip the authenticator validation."),
+            _("Put the LDAP provider on this flow; the previous flow is remembered to restore it."),
+            _(
+                "Note: whoever doesn't have an authenticator in Authentik yet can no longer log in "
+                "through LDAP afterwards."
+            ),
         ]
 
     async def enforce(self, p: Principal, org_id: UUID) -> dict[str, Any]:
         setup = await self.outpost._get(p, org_id, "mfa_enforce")
         if setup.mfa_flow_pk:
-            raise InvalidOperationError("MFA is al verplicht via de flow van VaultX.")
+            raise InvalidOperationError(_("MFA is already required through the VaultX flow."))
         org = await self.outpost.orgs.get(org_id)
         slug = flow_slug(org.slug)
         made: dict[str, Any] = {"flow_slug": slug, "stages": [], "policy": None}
         try:
             async with self.outpost.authentik_factory() as client:
                 if setup.provider_pk is None:
-                    raise InvalidOperationError("De LDAP-provider ontbreekt; zet de outpost opnieuw op.")
+                    raise InvalidOperationError(_("The LDAP provider is missing; set up the outpost again."))
                 previous = str(
                     (await client.ldap_provider(setup.provider_pk)).get("authorization_flow") or ""
                 )
@@ -181,7 +191,7 @@ class LdapMfaService:
             )
             await self.db.commit()
             raise UpstreamError(
-                f"MFA verplicht maken lukte niet; alles is teruggedraaid. {exc.message}"
+                _("Making MFA required failed; everything was rolled back. {message}", message=exc.message)
             ) from exc
         setup.mfa_flow_pk = flow_pk
         setup.mfa_previous_flow_pk = previous or None
@@ -200,9 +210,9 @@ class LdapMfaService:
     async def _build(self, client: AuthentikClient, slug: str, org_name: str, made: dict[str, Any]) -> str:
         flow = await client.create_flow(
             {
-                "name": f"VaultX LDAP met MFA ({org_name})",
+                "name": f"VaultX LDAP with MFA ({org_name})",
                 "slug": slug,
-                "title": "LDAP-login met tweede factor",
+                "title": "LDAP login with second factor",
                 "designation": "authentication",
             }
         )
@@ -270,7 +280,7 @@ class LdapMfaService:
         """De vorige bindflow terugzetten en de flow van VaultX weghalen."""
         setup = await self.outpost._get(p, org_id, "mfa_relax")
         if not setup.mfa_flow_pk:
-            raise InvalidOperationError("MFA staat niet verplicht via VaultX.")
+            raise InvalidOperationError(_("MFA is not required through VaultX."))
         try:
             async with self.outpost.authentik_factory() as client:
                 current = None
@@ -285,7 +295,7 @@ class LdapMfaService:
                     )
                     if not previous:
                         raise InvalidOperationError(
-                            "De vorige bindflow is onbekend; kies er een in Authentik."
+                            _("The previous bind flow is unknown; choose one in Authentik.")
                         )
                     await client.set_ldap_provider_flow(setup.provider_pk, previous)
                 errors = await self._cleanup(client, setup.mfa_objects or {})

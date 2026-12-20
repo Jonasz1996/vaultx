@@ -34,6 +34,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.errors import InvalidOperationError, NotFoundError
+from app.core.i18n import _
 
 log = logging.getLogger(__name__)
 
@@ -64,11 +65,11 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         "npm",
         "Nginx Proxy Manager",
-        "NPM-koppelingen, proxy hosts uitlezen en beheren, catalogus, header-login, onderhoudspagina en de "
-        "netwerkwissel-assistent.",
+        "NPM connections, reading and managing proxy hosts, the catalog, header login, the "
+        "maintenance page and the network switch assistant.",
         "integratie",
         pages=("/npm", "/catalog"),
-        background=("NPM-synchronisatie", "bewaking van de apps"),
+        background=("NPM synchronization", "app monitoring"),
         env=(
             "npm_sync_interval_minutes",
             "app_check_interval_minutes",
@@ -77,15 +78,16 @@ PLUGINS: tuple[Plugin, ...] = (
     ),
     Plugin(
         "authentik",
-        "Authentik-automatisering",
-        "Apps beschermen met Authentik, automatisch inloggen (OIDC per app), teams als "
-        "Authentik-groepen, toegangsaanvragen, Toegang-matrix, wie geen tweede factor heeft, Mijn apps en "
-        "Authentik-gebeurtenissen. "
-        "Inloggen in VaultX via Authentik staat hier los van.",
+        "Authentik automation",
+        (
+            "Protect apps with Authentik, automatic login (OIDC per app), teams as Authentik groups, "
+            "access requests, the Access matrix, who has no second factor, My apps and Authentik events. "
+            "Logging in to VaultX through Authentik does not depend on this plugin."
+        ),
         "integratie",
         pages=("/toegang", "/mijn-apps"),
         integration_groups=("authentik",),
-        background=("tijdelijke toegang laten verlopen",),
+        background=("expiring temporary access",),
         env=(
             "authentik_api_url",
             "authentik_api_token",
@@ -99,12 +101,14 @@ PLUGINS: tuple[Plugin, ...] = (
     ),
     Plugin(
         "uitnodigen",
-        "Uitnodigen via Authentik",
-        "Iemand uitnodigen in een team of een organisatie: VaultX maakt in Authentik een uitnodiging "
-        "(één keer te gebruiken, met een vervaldatum). Wie de link opent, maakt zelf een Authentik-account "
-        "en zit meteen in de groep van het team. Nodig: de inschrijvingsflow van VaultX in Authentik (een "
-        "blueprint die je één keer importeert) en de rol VaultX uitnodigen voor het token. VaultX toont de "
-        "link één keer en bewaart, logt of meldt hem nooit.",
+        "Invite through Authentik",
+        (
+            "Invite someone to a team or an organization: VaultX creates an invitation in Authentik "
+            "(single use, with an expiry date). Whoever opens the link creates their own Authentik "
+            "account and is in the team's group right away. Needed: the VaultX enrollment flow in "
+            "Authentik (a blueprint you import once) and the role VaultX uitnodigen for the token. "
+            "VaultX shows the link once and never stores, logs or reports it."
+        ),
         "integratie",
         requires=("authentik",),
         default_enabled=False,
@@ -112,11 +116,11 @@ PLUGINS: tuple[Plugin, ...] = (
     ),
     Plugin(
         "ldap",
-        "LDAP-outpost",
-        "De Authentik-LDAP-outpost inrichten en bewaken, LDAP-login en de MFA-stap op de outpost.",
+        "LDAP outpost",
+        "Set up and monitor the Authentik LDAP outpost, LDAP login and the MFA step on the outpost.",
         "integratie",
         requires=("authentik",),
-        background=("bewaking van de LDAP-outpost",),
+        background=("monitoring the LDAP outpost",),
         env=(
             "ldap_check_interval_minutes",
             "ldap_login_enabled",
@@ -130,61 +134,71 @@ PLUGINS: tuple[Plugin, ...] = (
     ),
     Plugin(
         "sso-migratie",
-        "SSO-migratie",
-        "Je apps één voor één naar Authentik omzetten, met break-glass accounts, dry-run en terugdraaien, "
-        "en een opruimlijst voor Authentik.",
+        "SSO migration",
+        (
+            "Move your apps to Authentik one by one, with break-glass accounts, a dry run and rollback, "
+            "and a cleanup list for Authentik."
+        ),
         "integratie",
         pages=("/sso/migratie",),
         requires=("npm", "authentik"),
     ),
     Plugin(
         "sso-beheer",
-        "SSO-overzicht",
-        "Menu SSO > Overzicht: alle apps met de echte stand uit Authentik (methode, provider, groepen, "
-        "werkt het), het account dat VaultX Invuller invult (ook voor apps zonder SSO, zoals NPM) en de "
-        "noodlogin; instellingen in Authentik aanpassen met een voorbeeld vooraf. Authentik doet de SSO "
-        "zelf; aan de apps verandert niets.",
+        "SSO overview",
+        (
+            "Menu SSO > Overview: all apps with their real state from Authentik (method, provider, "
+            "groups, does it work), the account VaultX Invuller fills in (also for apps without SSO, "
+            "such as NPM) and the emergency login; change settings in Authentik with a preview first. "
+            "Authentik does the SSO itself; nothing changes in the apps."
+        ),
         "integratie",
         pages=("/sso",),
         requires=("sso-migratie",),
     ),
     Plugin(
         "sso-plugins",
-        "SSO-plugins",
-        "Eigen SSO-scripts per app (bv. de Authentik-knop voor OPNsense) bijhouden en via SSH uitrollen; "
-        "het SSH-wachtwoord typ je per uitrol in en wordt nooit bewaard.",
+        "SSO plugins",
+        (
+            "Keep your own SSO scripts per app (for example the Authentik button for OPNsense) and roll "
+            "them out over SSH; you type the SSH password for each rollout and it is never stored."
+        ),
         "integratie",
         pages=("/sso/plugins",),
-        background=("dagelijkse controle van de uitgerolde SSO-plugins",),
+        background=("daily check of the rolled-out SSO plugins",),
         env=("sso_plugins_check_hours",),
         experimental=True,
     ),
     Plugin(
         "ntfy",
-        "Meldingen (ntfy)",
-        "Meldingen naar je gsm via ntfy (je eigen server, in te stellen in Integraties; standaard topic vaultx): "
-        "enkel eigen functionele meldingen (logins van buitenaf, nieuwe toestellen, vergrendelde accounts, "
-        "noodtoegang, gelekte wachtwoorden, sync met media, SSO-plugins, apps niet meer achter Authentik, "
-        "volledige exports), "
-        "elk met een vaste probleem-ID en Opgelost met dezelfde ID; infra (dienst plat, back-ups, "
-        "certificaten) meldt ClusterForge. Vaste prioriteitentabel 1-5. Hoogstens één keer per uur "
-        "dezelfde melding, nooit geheimen of persoonsgegevens; ntfy plat vertraagt niets.",
+        "Notifications (ntfy)",
+        (
+            "Notifications to your phone through ntfy (your own server, set in Integrations; topic "
+            "vaultx by default): only VaultX's own functional notifications (logins from outside, new "
+            "devices, locked accounts, emergency access, leaked passwords, sync with media, SSO plugins, "
+            "apps no longer behind Authentik, full exports), each with a fixed problem ID and Resolved "
+            "with the same ID; infrastructure (service down, backups, certificates) is reported by "
+            "ClusterForge. A fixed priority table 1-5. The same notification at most once an hour, never "
+            "secrets or personal data; ntfy being down delays nothing."
+        ),
         "integratie",
         integration_groups=("ntfy",),
-        background=("meldingen opnieuw proberen en het dashboard bewaken",),
+        background=("retrying notifications and watching the dashboard",),
         env=("ntfy_url", "ntfy_token", "ntfy_topic", "ntfy_min_priority", "ntfy_exports", "ntfy_infra"),
     ),
     Plugin(
         "app-inventaris",
-        "Apps in de kluis",
-        "Welke selfhosted apps (bv. doorgegeven door ClusterForge) nog geen kluisitem hebben.",
+        "Apps in the vault",
+        "Which self-hosted apps (for example passed on by ClusterForge) don't have a vault item yet.",
         "kluis",
     ),
     Plugin(
         "invuller",
         "VaultX Invuller",
-        "Ontgrendelen met Authentik op een gekoppeld apparaat, inzicht in het automatisch invullen en het "
-        "menu Browserextensies (downloads voor Chrome/Edge en Firefox, versie per browser).",
+        (
+            "Unlock with Authentik on a linked device, insight into automatic filling and the Browser "
+            "extensions menu (downloads for Chrome/Edge and Firefox, version per browser)."
+        ),
         "kluis",
         pages=("/browserextensies",),
         env=(
@@ -195,75 +209,92 @@ PLUGINS: tuple[Plugin, ...] = (
     ),
     Plugin(
         "app-installeren",
-        "Installeren als app",
-        "De browser kan VaultX installeren als app (een eigen venster en een pictogram op je startscherm of "
-        "bureaublad), na het inloggen via het menu van de browser. Op Android staat VaultX daarna bij Delen "
-        "(met Links aan): een gedeelde pagina opent Link toevoegen in Links met adres en titel al ingevuld "
-        "(bewaren doe je zelf). Geen service worker: niets offline bewaard. Uit = niet meer te installeren; "
-        "een geïnstalleerde app blijft gewoon de webinterface.",
+        "Install as an app",
+        (
+            "The browser can install VaultX as an app (its own window and an icon on your home screen or "
+            "desktop), after logging in, from the browser's menu. On Android VaultX then appears under "
+            "Share (with Links on): a shared page opens Add link in Links with the address and title "
+            "already filled in (you save it yourself). No service worker: nothing is stored offline. Off "
+            "= no longer installable; an installed app simply stays the web interface."
+        ),
         "kluis",
     ),
     Plugin(
         "vaultx-profiel",
-        "VaultX-profiel",
-        "VaultX Invuller synct je bladwijzers (balk en mappen) en de instellingen van de extensie tussen je "
-        "browsers, met VaultX als bron. End-to-end versleuteld met je kluissleutel; de server ziet enkel "
-        "een versleutelde blob. De laatste versies blijven bewaard om terug te zetten. Per browser aan te "
-        "zetten in het venster van de extensie.",
+        "VaultX profile",
+        (
+            "VaultX Invuller syncs your bookmarks (bar and folders) and the extension's settings between "
+            "your browsers, with VaultX as the source. End-to-end encrypted with your vault key; the "
+            "server only sees an encrypted blob. The latest versions are kept so you can restore them. "
+            "Switch it on per browser in the extension's window."
+        ),
         "kluis",
         env=("profile_keep", "profile_max_kb"),
     ),
     Plugin(
         "passkeys",
         "Passkeys",
-        "Passkeys (FIDO2) die de Bitwarden-apps in je kluis bewaren: tonen en verwijderen in de webkluis, "
-        "mee in de noodkit, en aanmelden met een passkey uit de kluis via VaultX Invuller. De sleutel blijft "
-        "end-to-end versleuteld; enkel de browser ondertekent.",
+        (
+            "Passkeys (FIDO2) that the Bitwarden apps store in your vault: show and delete them in the "
+            "web vault, include them in the emergency kit, and sign in with a passkey from the vault "
+            "through VaultX Invuller. The key stays end-to-end encrypted; only the browser signs."
+        ),
         "kluis",
     ),
     Plugin(
         "verificatiecodes",
-        "Verificatiecodes",
-        "In de webkluis één overzicht met de lopende verificatiecode (TOTP) van elk item, met de seconden "
-        "die nog resten, zoeken en kopiëren met één klik, zoals Verificatiecodes in de Bitwarden-app op gsm. "
-        "Uit = de code staat nog gewoon bij elk item.",
+        "Verification codes",
+        (
+            "One overview in the web vault with the current verification code (TOTP) of every item, with "
+            "the seconds left, search and copy with one click, like Verification codes in the Bitwarden "
+            "mobile app. Off = the code is still shown with each item."
+        ),
         "kluis",
     ),
     Plugin(
         "gebruikersnamen",
-        "Gebruikersnamen genereren",
-        "In de editor van de webkluis staat naast Gebruikersnaam een knop Genereren, zoals de "
-        "gebruikersnaamgenerator van Bitwarden: een willekeurig woord (met cijfers), een e-mail met "
-        "plus-adres (jij+k3x9q2ma@domein) of een catch-all-adres (k3x9q2ma@jouwdomein), met 8 willekeurige "
-        "tekens of de website van het item erin. Alles gebeurt in de browser; VaultX stuurt niets naar "
-        "buiten en enkel je keuze blijft in deze browser bewaard. Uit = een gewoon veld Gebruikersnaam.",
+        "Generate usernames",
+        (
+            "A Generate button next to Username in the web vault editor, like Bitwarden's username "
+            "generator: a random word (with numbers), a plus-addressed e-mail (you+k3x9q2ma@domain) or a "
+            "catch-all address (k3x9q2ma@yourdomain), with 8 random characters or the item's website in "
+            "it. Everything happens in the browser; VaultX sends nothing out and only your choice is "
+            "kept in this browser. Off = a plain Username field."
+        ),
         "kluis",
     ),
     Plugin(
         "domeinen",
-        "Equivalente domeinen",
-        "Eigen groepen domeinen of IP-adressen die bij het invullen als één site gelden, zoals de "
-        "domeinregels van Bitwarden (bv. example.com en 192.168.1.10): te beheren in Mijn kluis, mee "
-        "naar de Bitwarden-apps bij hun sync en gebruikt door VaultX Invuller. Uit = geen groepen (ze "
-        "blijven bewaard).",
+        "Equivalent domains",
+        (
+            "Your own groups of domains or IP addresses that count as one site when filling, like "
+            "Bitwarden's domain rules (for example example.com and 192.168.1.10): managed in My vault, "
+            "sent to the Bitwarden apps when they sync and used by VaultX Invuller. Off = no groups "
+            "(they are kept)."
+        ),
         "kluis",
     ),
     Plugin(
         "ssh-kluis",
-        "SSH-kluis",
-        "SSH-sleutels als kluisitems: een nieuwe sleutel maken in de webkluis (Ed25519 of RSA), publieke "
-        "sleutel en vingerafdruk uit een geplakte private sleutel, de sleutel koppelen aan de logins van "
-        "de servers waar hij op staat, en vaultx-ssh-agent: ssh en git gebruiken de sleutels zonder dat ze "
-        "op schijf komen. Uit = SSH-items blijven gewoon zichtbaar, zoals in Bitwarden, en de agent stopt.",
+        "SSH vault",
+        (
+            "SSH keys as vault items: create a new key in the web vault (Ed25519 or RSA), get the public "
+            "key and fingerprint from a pasted private key, link the key to the logins of the servers it "
+            "is on, and vaultx-ssh-agent: ssh and git use the keys without them touching the disk. Off = "
+            "SSH items stay visible, as in Bitwarden, and the agent stops."
+        ),
         "kluis",
     ),
     Plugin(
         "push",
-        "Pushmeldingen op gsm",
-        "De Bitwarden-apps op Android en iPhone horen een wijziging meteen, via de pushrelay van Bitwarden "
-        "(VS of EU) met een gratis installatie-id en -sleutel van bitwarden.com/host. Naar Bitwarden gaan "
-        "enkel willekeurige id's, het soort wijziging en het pushtoken van de app, nooit namen of inhoud. "
-        "Standaard uit. Uit = er gaat niets naar Bitwarden en de apps synchroniseren zoals voorheen.",
+        "Push notifications on phones",
+        (
+            "The Bitwarden apps on Android and iPhone hear about a change right away, through "
+            "Bitwarden's push relay (US or EU) with a free installation id and key from "
+            "bitwarden.com/host. Only random ids, the kind of change and the app's push token go to "
+            "Bitwarden, never names or content. Off by default. Off = nothing goes to Bitwarden and the "
+            "apps sync as before."
+        ),
         "kluis",
         integration_groups=("push",),
         default_enabled=False,
@@ -278,112 +309,132 @@ PLUGINS: tuple[Plugin, ...] = (
     ),
     Plugin(
         "bitwarden-sso",
-        "Bitwarden-apps via Authentik",
-        "Eenmalige aanmelding (SSO) in de Bitwarden-apps: de extensie, de desktop-app, de CLI en de "
-        "gsm-apps melden aan via Authentik in plaats van met het master password, daarna ontgrendel je "
-        "de kluis met je master password. Enkel voor een Authentik-account dat aan een VaultX-account met "
-        "kluis hangt (nooit een nieuw account); de tweede stap van de kluis blijft gelden. In Authentik "
-        "verandert niets. Standaard uit. Uit = enkel e-mail en master password, zoals voorheen (dat blijft "
-        "ook met de plugin aan altijd werken).",
+        "Bitwarden apps through Authentik",
+        (
+            "Single sign-on (SSO) in the Bitwarden apps: the extension, the desktop app, the CLI and the "
+            "mobile apps sign in through Authentik instead of with the master password; then you unlock "
+            "the vault with your master password. Only for an Authentik account linked to a VaultX "
+            "account with a vault (never a new account); the vault's second step still applies. Nothing "
+            "changes in Authentik. Off by default. Off = only e-mail and master password, as before "
+            "(that keeps working with the plugin on too)."
+        ),
         "kluis",
         default_enabled=False,
         experimental=True,
     ),
     Plugin(
         "inloggen-met-apparaat",
-        "Inloggen met apparaat",
-        "Zoals Bitwarden: op een toestel waar je al eens aanmeldde, meld je aan zonder master password. Een "
-        "toestel waar je al aangemeld bent (de webkluis, de extensie, de desktop-app of je gsm) toont de "
-        "aanvraag met toestel, IP-adres, tijd en vingerafdrukzin, en keurt goed of weigert. De user key gaat "
-        "versleuteld voor het nieuwe toestel, VaultX ziet hem nooit. 15 minuten geldig, één keer bruikbaar, "
-        "de tweede stap van de kluis blijft gelden. Standaard uit. Uit = de apps tonen de knop niet.",
+        "Log in with device",
+        (
+            "Like Bitwarden: on a device where you signed in before, sign in without the master "
+            "password. A device where you are already signed in (the web vault, the extension, the "
+            "desktop app or your phone) shows the request with the device, IP address, time and "
+            "fingerprint phrase, and approves or denies it. The user key goes encrypted to the new "
+            "device; VaultX never sees it. Valid for 15 minutes, usable once; the vault's second step "
+            "still applies. Off by default. Off = the apps don't show the button."
+        ),
         "kluis",
         default_enabled=False,
         experimental=True,
     ),
     Plugin(
         "kluis-passkey",
-        "Kluis ontgrendelen met een passkey",
-        "Zoals Log in with passkey in Bitwarden: een passkey met PRF (een YubiKey 5, Google "
-        "Wachtwoordmanager op Android, de iCloud-sleutelhanger, Windows Hello op Windows 11) "
-        "ontgrendelt de webkluis, Notities en de Configs-kluis zonder master password. Koppelen vraagt "
-        "je master password en, als die aan staat, de tweede stap van de kluis; ontgrendelen vraagt je "
-        "VaultX-sessie en de passkey met pincode of biometrie. De browser pakt de sleutel van de kluis "
-        "in met een geheim dat enkel de passkey kent; VaultX kan hem niet openen. Werkt enkel op de "
-        "domeinnaam van VaultX. Master password wijzigen haalt de passkeys weg. Standaard uit. Uit = "
-        "enkel het master password, zoals voorheen (dat blijft altijd werken).",
+        "Unlock the vault with a passkey",
+        (
+            "Like Log in with passkey in Bitwarden: a passkey with PRF (a YubiKey 5, Google Password "
+            "Manager on Android, iCloud Keychain, Windows Hello on Windows 11) unlocks the web vault, "
+            "Notes and the Configs vault without the master password. Linking asks for your master "
+            "password and, if it is on, the vault's second step; unlocking asks for your VaultX session "
+            "and the passkey with a PIN or biometrics. The browser wraps the vault key with a secret "
+            "only the passkey knows; VaultX cannot open it. Only works on VaultX's domain name. Changing "
+            "the master password removes the passkeys. Off by default. Off = only the master password, "
+            "as before (that always keeps working)."
+        ),
         "kluis",
         default_enabled=False,
         experimental=True,
     ),
     Plugin(
         "gedeelde-kluizen",
-        "Gedeelde kluizen",
-        "Kluizen delen met je organisatie zoals Bitwarden-organisaties (collecties, rechten per persoon "
-        "of team). Uit = de Bitwarden-apps en de webkluis zien enkel je eigen items; niets wordt gewist.",
+        "Shared vaults",
+        (
+            "Share vaults with your organization like Bitwarden organizations (collections, permissions "
+            "per person or team). Off = the Bitwarden apps and the web vault only see your own items; "
+            "nothing is deleted."
+        ),
         "kluis",
     ),
     Plugin(
         "sends",
         "Send",
-        "Tekst, bestanden en kluisitems veilig delen met een link, ook eenmalig (ook vanuit de "
-        "Bitwarden-apps).",
+        (
+            "Share text, files and vault items safely with a link, also one-time (also from the "
+            "Bitwarden apps)."
+        ),
         "kluis",
     ),
     Plugin(
         "noodtoegang",
-        "Noodtoegang",
-        "Een vertrouwde persoon krijgt na een wachttijd toegang tot je kluis.",
+        "Emergency access",
+        "A trusted person gets access to your vault after a waiting period.",
         "kluis",
     ),
     Plugin(
         "kluis-export",
-        "Exporteren en importeren met bijlagen",
-        "In de webkluis je kluis exporteren als .zip met bijlagen (zoals Bitwarden) of als .json, met of "
-        "zonder wachtwoord, en zo'n export (ook een Bitwarden-export) weer importeren, bijlagen "
-        "inbegrepen. Alles gebeurt in je browser; de server ziet niets onversleuteld.",
+        "Export and import with attachments",
+        (
+            "Export your vault in the web vault as a .zip with attachments (like Bitwarden) or as .json, "
+            "with or without a password, and import such an export (also a Bitwarden export) again, "
+            "attachments included. Everything happens in your browser; the server sees nothing "
+            "unencrypted."
+        ),
         "kluis",
     ),
     Plugin(
         "sleutelrotatie",
-        "Sleutel van je kluis vervangen",
-        "Bij Master password wijzigen ook de encryptiesleutel van je kluis vervangen, zoals Bitwarden: de "
-        "browser versleutelt alles opnieuw (items, notities, Configs-kluis, Sends, noodtoegang, ...) en "
-        "VaultX vervangt het in één keer, met 7 dagen een back-up om ongedaan te maken. Uit = enkel het "
-        "master password wijzigen.",
+        "Replace your vault key",
+        (
+            "When you change your master password, also replace your vault's encryption key, like "
+            "Bitwarden: the browser encrypts everything again (items, notes, Configs vault, Sends, "
+            "emergency access, ...) and VaultX replaces it in one go, with a backup for 7 days to undo "
+            "it. Off = only change the master password."
+        ),
         "kluis",
     ),
     Plugin(
         "wachtwoordgezondheid",
-        "Wachtwoordgezondheid",
-        "Zwakke, hergebruikte en gelekte wachtwoorden (Have I Been Pwned met k-anonimiteit), dagelijks "
-        "gecontroleerd, per app en met een melding bij een nieuw lek.",
+        "Password health",
+        (
+            "Weak, reused and leaked passwords (Have I Been Pwned with k-anonymity), checked daily, per "
+            "app and with a notification for a new leak."
+        ),
         "kluis",
         integration_groups=("hibp",),
         env=("hibp_enabled",),
     ),
     Plugin(
         "tweestap-mogelijk",
-        "Waar kan tweestapsverificatie aan?",
-        "In de webkluis onder Gezondheid: logins zonder TOTP-sleutel bij een site die "
-        "tweestapsverificatie met een authenticator-app aanbiedt, met een link naar de handleiding van die "
-        "site (zoals Inactive two-step login van Bitwarden). De lijst komt van 2FA Directory: VaultX haalt "
-        "ze hoogstens eens per week op, enkel als iemand kijkt. Je browser vergelijkt ze met je kluis; "
-        "VaultX ziet niet welke sites erin staan. Standaard uit: aan = VaultX vraagt de lijst zelf aan "
-        "2FA Directory.",
+        "Where can two-step login be turned on?",
+        (
+            "In the web vault under Health: logins without a TOTP key on a site that offers two-step "
+            "login with an authenticator app, with a link to that site's guide (like Inactive two-step "
+            "login in Bitwarden). The list comes from 2FA Directory: VaultX fetches it at most once a "
+            "week, only when someone looks. Your browser compares it with your vault; VaultX doesn't see "
+            "which sites are in it. Off by default: on = VaultX asks 2FA Directory for the list itself."
+        ),
         "kluis",
         default_enabled=False,
     ),
     Plugin(
         "rotatie",
-        "Wachtwoorden roteren",
-        "Wachtwoorden vervangen via de API van de app (Proxmox, NPM, OPNsense).",
+        "Rotate passwords",
+        "Replace passwords through the app's API (Proxmox, NPM, OPNsense).",
         "kluis",
     ),
     Plugin(
         "notities",
-        "Notities",
-        "Versleutelde notities zoals Obsidian: links, backlinks, grafiek, canvas, taken, bijlagen.",
+        "Notes",
+        "Encrypted notes like Obsidian: links, backlinks, graph, canvas, tasks, attachments.",
         "kennis",
         pages=("/notes",),
         env=(
@@ -393,60 +444,73 @@ PLUGINS: tuple[Plugin, ...] = (
     ),
     Plugin(
         "configs-kluis",
-        "Configs-kluis",
-        "Een aparte, end-to-end versleutelde kluis voor configs, scripts, txt-bestanden en templates: mappen "
-        "en submappen, zoeken in alle bestanden, syntax-kleuren, versies met vergelijken, een hele map "
-        "importeren en alles als zip exporteren.",
+        "Configs vault",
+        (
+            "A separate, end-to-end encrypted vault for configs, scripts, text files and templates: "
+            "folders and subfolders, search in all files, syntax colors, versions with compare, import a "
+            "whole folder and export everything as a zip."
+        ),
         "kennis",
         pages=("/configs",),
     ),
     Plugin(
         "obsidian-sync",
         "Obsidian (VaultX Sync)",
-        "De Obsidian-plugin VaultX Sync (of het commando vaultx-notes voor een gewone map) downloaden en je "
-        "notities end-to-end versleuteld synchroniseren met een Obsidian-kluis. Uit = de notitie-API "
-        "aanvaardt geen tokens van VaultX Sync of vaultx-notes meer.",
+        (
+            "Download the Obsidian plugin VaultX Sync (or the vaultx-notes command for a plain folder) "
+            "and sync your notes end-to-end encrypted with an Obsidian vault. Off = the notes API no "
+            "longer accepts tokens from VaultX Sync or vaultx-notes."
+        ),
         "kennis",
         requires=("notities",),
         env=("notes_sync_rate_per_minute",),
     ),
     Plugin(
         "dataview",
-        "Dataview-lite",
-        "Dataview-blokken uit Obsidian (LIST, TABLE en TASK met FROM, WHERE, SORT, LIMIT) tonen in Notities; "
-        "taken uit TASK vink je er meteen af, in de notitie waar ze staan. Uit = je ziet de broncode, "
-        "zoals in Obsidian zonder de plugin.",
+        "Dataview lite",
+        (
+            "Show Dataview blocks from Obsidian (LIST, TABLE and TASK with FROM, WHERE, SORT, LIMIT) in "
+            "Notes; tick off tasks from TASK right there, in the note where they are. Off = you see the "
+            "source, as in Obsidian without the plugin."
+        ),
         "kennis",
         requires=("notities",),
     ),
     Plugin(
         "bases",
         "Obsidian Bases",
-        "Bases uit Obsidian (```base-blokken en ingesloten .base-bestanden) tonen in Notities als tabel, "
-        "alleen lezen: filters, formules, sorteren, groeperen en samenvattingen. Wat VaultX niet kent "
-        "(bv. kaarten), staat er met een uitleg bij. Uit = je ziet de broncode of de bijlage.",
+        (
+            "Show Bases from Obsidian (```base blocks and embedded .base files) in Notes as a table, "
+            "read-only: filters, formulas, sorting, grouping and summaries. What VaultX doesn't know "
+            "(for example maps) is shown with an explanation. Off = you see the source or the attachment."
+        ),
         "kennis",
         requires=("notities",),
     ),
     Plugin(
         "eigenschappen",
-        "Eigenschappen bewerken",
-        "Zoals Properties in Obsidian: boven een notitie een veld per eigenschap uit de frontmatter volgens "
-        "het type (tekst, lijst, getal, vinkje, datum, datum en tijd, tags, aliassen), met de types uit "
-        ".obsidian/types.json. Toevoegen en weghalen herschrijven enkel de regels van die eigenschap. "
-        "Uit = de eigenschappen enkel tonen.",
+        "Edit properties",
+        (
+            "Like Properties in Obsidian: above a note, a field per frontmatter property according to "
+            "its type (text, list, number, checkbox, date, date and time, tags, aliases), with the types "
+            "from .obsidian/types.json. Adding and removing only rewrite the lines of that property. Off "
+            "= the properties are only shown."
+        ),
         "kennis",
         requires=("notities",),
     ),
     Plugin(
         "notities-publiceren",
-        "Notities publiceren",
-        "Een notitie als alleen-lezen pagina via een geheime link, zoals Obsidian Publish: je browser zet de "
-        "leesbare versie (titel, tekst en afbeeldingen) op de server, de notitie zelf blijft versleuteld. "
-        "Links naar andere notities, bijlagen, eigenschappen en ||geheime|| stukken komen niet op de pagina. "
-        "Bijwerken houdt dezelfde link; elke link verloopt (na een dag tot een jaar), kan je intrekken en "
-        "komt in de auditlog; VaultX bewaart enkel een hash, dus je ziet de link één keer. Zoekmachines "
-        "indexeren de pagina niet. Standaard uit: aan = iedereen met zo'n link leest die notitie.",
+        "Publish notes",
+        (
+            "A note as a read-only page through a secret link, like Obsidian Publish: your browser puts "
+            "the readable version (title, text and images) on the server; the note itself stays "
+            "encrypted. Links to other notes, attachments, properties and ||secret|| parts don't appear "
+            "on the page. Updating keeps the same link; every link expires (after a day up to a year), "
+            "can be revoked and is recorded in the audit log; VaultX only stores a hash, so you see the "
+            "link once. Search engines don't index the page. Off by default: on = anyone with such a "
+            "link can read that note."
+        ),
         "kennis",
         requires=("notities",),
         default_enabled=False,
@@ -454,164 +518,206 @@ PLUGINS: tuple[Plugin, ...] = (
     ),
     Plugin(
         "dagnotitie",
-        "Dagnotitie",
-        "Zoals Daily notes in Obsidian: Vandaag in Notities opent de notitie van vandaag of maakt ze met een "
-        "sjabloon, in een map en met een naam (formaat) naar keuze. VaultX gebruikt hetzelfde "
-        "instellingenbestand als Obsidian (.obsidian/daily-notes.json, versleuteld), zodat VaultX, "
-        "VaultX Sync en Obsidian dezelfde notitie maken. Kalender toont een maand met een stip bij elke dag "
-        "met een dagnotitie, zoals de plugin Calendar. Uit = geen knop Vandaag en geen kalender.",
+        "Daily note",
+        (
+            "Like Daily notes in Obsidian: Today in Notes opens today's note or creates it from a "
+            "template, in a folder and with a name (format) of your choice. VaultX uses the same "
+            "settings file as Obsidian (.obsidian/daily-notes.json, encrypted), so VaultX, VaultX Sync "
+            "and Obsidian create the same note. Calendar shows a month with a dot on every day that has "
+            "a daily note, like the Calendar plugin. Off = no Today button and no calendar."
+        ),
         "kennis",
         requires=("notities",),
     ),
     Plugin(
         "kanban",
         "Obsidian Kanban",
-        "Kanban-borden uit Obsidian (een notitie met kanban-plugin in de eigenschappen) tonen in Notities "
-        "als bord: kaarten verslepen, afvinken, toevoegen, bewerken en archiveren. VaultX schrijft dezelfde "
-        "Markdown terug als de Kanban-plugin, zodat Obsidian het bord ongewijzigd opent. Uit = je ziet de "
-        "Markdown, zoals in Obsidian zonder de plugin.",
+        (
+            "Show Kanban boards from Obsidian (a note with kanban-plugin in its properties) in Notes as "
+            "a board: drag, tick off, add, edit and archive cards. VaultX writes back the same Markdown "
+            "as the Kanban plugin, so Obsidian opens the board unchanged. Off = you see the Markdown, as "
+            "in Obsidian without the plugin."
+        ),
         "kennis",
         requires=("notities",),
     ),
     Plugin(
         "excalidraw",
         "Obsidian Excalidraw",
-        "Tekeningen van de Excalidraw-plugin van Obsidian (X.excalidraw.md en het oudere X.excalidraw) tonen "
-        "in Notities, ook ingesloten als ![[X.excalidraw]] en op een canvas. Alleen lezen: de SVG of PNG die "
-        "Obsidian Excalidraw zelf meebewaart (Auto-export), anders een eenvoudige eigen weergave van vormen, "
-        "pijlen en tekst, met de teksten eronder. De tekenmodule laadt pas als een notitie een tekening "
-        "toont. Uit = je ziet de Markdown, zoals in Obsidian zonder de plugin.",
+        (
+            "Show drawings from Obsidian's Excalidraw plugin (X.excalidraw.md and the older "
+            "X.excalidraw) in Notes, also embedded as ![[X.excalidraw]] and on a canvas. Read-only: the "
+            "SVG or PNG that Obsidian Excalidraw saves along with it (Auto-export), otherwise a simple "
+            "rendering of shapes, arrows and text, with the texts below. The drawing module only loads "
+            "when a note shows a drawing. Off = you see the Markdown, as in Obsidian without the plugin."
+        ),
         "kennis",
         requires=("notities",),
     ),
     Plugin(
         "links",
         "Links",
-        "Bladwijzers en archief zoals Linkwarden (collecties, tags, leesbare versie, import), en pagina's "
-        "bewaren vanuit VaultX Invuller (contextmenu of popupvenster).",
+        "Bookmarks and archive like Linkwarden (collections, tags, readable version, import), and "
+        "saving pages from VaultX Invuller (context menu or popup).",
         "kennis",
         pages=("/links",),
     ),
     Plugin(
         "links-rss",
-        "RSS-feeds in Links",
-        "RSS- en Atom-feeds volgen zoals in Linkwarden: per collectie een of meer feeds. VaultX haalt ze elk "
-        "uur op en zet nieuwe items als link met tag rss in die collectie, met de tekst uit de feed om in te "
-        "zoeken (bij het volgen meteen de 5 nieuwste). Feeds als OPML importeren (mappen als subcollecties) "
-        "en exporteren. Enkel publieke adressen of je eigen apps uit NPM; een beheerder mag ook een feed op "
-        "het LAN volgen. Standaard uit: aan = VaultX haalt die feeds zelf op.",
+        "RSS feeds in Links",
+        (
+            "Follow RSS and Atom feeds like in Linkwarden: one or more feeds per collection. VaultX "
+            "fetches them every hour and adds new items as links tagged rss in that collection, with the "
+            "text from the feed to search in (the 5 newest right away when you follow). Import feeds as "
+            "OPML (folders become subcollections) and export them. Only public addresses or your own "
+            "apps from NPM; an administrator may also follow a feed on the LAN. Off by default: on = "
+            "VaultX fetches those feeds itself."
+        ),
         "kennis",
         requires=("links",),
-        background=("RSS-feeds ophalen (elk uur)",),
+        background=("fetching RSS feeds (every hour)",),
         default_enabled=False,
     ),
     Plugin(
         "links-archief",
-        "Leesbare kopie in Links",
-        "Per link een leesbare kopie bewaren, zoals Linkwarden: Bewaren haalt de pagina op en houdt enkel "
-        "de tekst van het artikel over (koppen, alinea's, lijsten, citaten, code, tabellen en links; geen "
-        "scripts, stijlen, formulieren of afbeeldingen van buitenaf). Zo kan je ze lezen als de site weg "
-        "is, en het zoekveld van Links vindt ook woorden uit die tekst. Hoogstens 2 MB per pagina. Nieuwe "
-        "links automatisch bewaren kies je zelf (ook voor links uit RSS-feeds). Enkel publieke adressen of "
-        "je eigen apps uit NPM; een beheerder mag ook een pagina op het LAN bewaren. Standaard uit: aan = "
-        "VaultX haalt die pagina's zelf op.",
+        "Readable copy in Links",
+        (
+            "Keep a readable copy per link, like Linkwarden: Save fetches the page and keeps only the "
+            "text of the article (headings, paragraphs, lists, quotes, code, tables and links; no "
+            "scripts, styles, forms or external images). So you can read it when the site is gone, and "
+            "the Links search also finds words from that text. At most 2 MB per page. You choose whether "
+            "new links are saved automatically (also for links from RSS feeds). Only public addresses or "
+            "your own apps from NPM; an administrator may also save a page on the LAN. Off by default: "
+            "on = VaultX fetches those pages itself."
+        ),
         "kennis",
         requires=("links",),
-        background=("nieuwe links bewaren als je dat koos (elke minuut, hoogstens 20)",),
+        background=("saving new links if you chose that (every minute, at most 20)",),
         default_enabled=False,
     ),
     Plugin(
         "links-controle",
-        "Kapotte links vinden",
-        "Eens per week kijkt VaultX na of elke link nog antwoordt, met dezelfde beveiligde fetch als de "
-        "leesbare kopie, en toont in Links het filter Kapot: HTTP 404 of 410, een host die niet bestaat, of "
-        "drie keer na elkaar onbereikbaar (na een mislukte poging de volgende dag opnieuw). Niets wordt "
-        "vanzelf verwijderd; Opnieuw nakijken kan per link. Enkel publieke adressen of je eigen apps uit "
-        "NPM; een link van een beheerder mag ook naar het LAN. Standaard uit: aan = VaultX bezoekt elke "
-        "link zelf, en die sites zien het IP-adres van VaultX.",
+        "Find broken links",
+        (
+            "Once a week VaultX checks whether every link still answers, with the same secured fetch as "
+            "the readable copy, and shows the Broken filter in Links: HTTP 404 or 410, a host that "
+            "doesn't exist, or unreachable three times in a row (after a failed attempt, again the next "
+            "day). Nothing is deleted automatically; Check again works per link. Only public addresses "
+            "or your own apps from NPM; an administrator's link may also point to the LAN. Off by "
+            "default: on = VaultX visits every link itself, and those sites see the IP address of VaultX."
+        ),
         "kennis",
         requires=("links",),
-        background=("links nakijken (elke minuut hoogstens 20, elke link eens per week)",),
+        background=("checking links (at most 20 a minute, each link once a week)",),
         default_enabled=False,
     ),
     Plugin(
         "links-markeringen",
-        "Markeringen in Links",
-        "Tekst markeren in de leesbare kopie van een link, zoals de highlights van Linkwarden: selecteer "
-        "een stuk, kies een kleur en schrijf er een notitie bij. Per link een lijst, en Markeringen in de "
-        "zijbalk van Links zoekt in alle markeringen. Werkt met de leesbare kopieën uit een Linkwarden-"
-        "import of van de plugin links-archief. Alles blijft in VaultX. Uit = geen markeringen tonen of "
-        "maken (wat je markeerde, blijft bewaard).",
+        "Highlights in Links",
+        (
+            "Highlight text in the readable copy of a link, like the highlights in Linkwarden: select a "
+            "part, pick a color and add a note. A list per link, and Highlights in the Links sidebar "
+            "searches all highlights. Works with the readable copies from a Linkwarden import or from "
+            "the plugin links-archief. Everything stays in VaultX. Off = no highlights shown or made "
+            "(what you highlighted is kept)."
+        ),
         "kennis",
         requires=("links",),
     ),
     Plugin(
         "links-dubbels",
-        "Dubbele links opruimen",
-        "Dubbels in de zijbalk van Links toont de links die op hetzelfde adres uitkomen: zonder volgcodes "
-        "(utm_, fbclid, ...), www., een / op het einde of het #-deel, en http en https gelijk. Per groep "
-        "kies je welke link je houdt; Samenvoegen zet de tags, markeringen en leesbare kopieën van de andere "
-        "erbij en verwijdert die. Handig na een paar imports. Alles blijft in VaultX.",
+        "Clean up duplicate links",
+        (
+            "Duplicates in the Links sidebar shows the links that end up at the same address: without "
+            "tracking codes (utm_, fbclid, ...), www., a trailing / or the # part, and with http and "
+            "https treated alike. Per group you choose which link to keep; Merge adds the tags, "
+            "highlights and readable copies of the others and deletes them. Handy after a few imports. "
+            "Everything stays in VaultX."
+        ),
         "kennis",
         requires=("links",),
     ),
     Plugin(
         "links-kaarten",
-        "Kaartweergave in Links",
-        "Links als kaarten in plaats van een lijst, zoals in Linkwarden: per link de voorbeeldafbeelding uit "
-        "een Linkwarden-import, of de afbeelding van de pagina (og:image) die VaultX bij een nieuwe leesbare "
-        "kopie mee bewaart als ook de plugin links-archief aan staat: hoogstens 512 KB, enkel PNG, JPEG of "
-        "WebP, met dezelfde beveiligde fetch als de pictogrammen. Lijst of Kaarten onthoudt je browser. "
-        "Uit = enkel de lijst, en VaultX haalt geen afbeeldingen van pagina's op.",
+        "Card view in Links",
+        (
+            "Links as cards instead of a list, like in Linkwarden: per link the preview image from a "
+            "Linkwarden import, or the image of the page (og:image) that VaultX keeps with a new "
+            "readable copy when the plugin links-archief is on too: at most 512 KB, only PNG, JPEG or "
+            "WebP, with the same secured fetch as the icons. Your browser remembers List or Cards. Off = "
+            "only the list, and VaultX fetches no images of pages."
+        ),
         "kennis",
         requires=("links",),
     ),
     Plugin(
         "links-bestanden",
-        "Bestanden bewaren in Links",
-        "Een pdf of afbeelding (PNG, JPEG, WebP, GIF, tot 100 MB) opladen en bewaren als link zonder "
-        "adres, zoals de opgeladen bestanden in Linkwarden: Link toevoegen > Bestand, of sleep het bestand "
-        "op Links. De titel opent het bestand in de browser. De browser stuurt het in stukjes van 768 KB, "
-        "dus de standaardlimiet van nginx volstaat. De import uit de Linkwarden-database neemt opgeladen "
-        "bestanden dan ook mee. Alles blijft in VaultX. Uit = geen nieuwe bestanden; bewaarde bestanden "
-        "blijven staan.",
+        "Store files in Links",
+        (
+            "Upload a PDF or image (PNG, JPEG, WebP, GIF, up to 100 MB) and keep it as a link without an "
+            "address, like the uploaded files in Linkwarden: Add link > File, or drop the file on Links. "
+            "The title opens the file in the browser. The browser sends it in chunks of 768 KB, so the "
+            "default nginx limit is enough. The import from the Linkwarden database then also brings "
+            "uploaded files along. Everything stays in VaultX. Off = no new files; stored files stay."
+        ),
         "kennis",
         requires=("links",),
     ),
     Plugin(
         "links-leeslijst",
-        "Leeslijst in Links",
-        "Links op Later lezen zetten, zoals Pocket en Wallabag: Leeslijst in de zijbalk van Links toont wat "
-        "je nog niet las (wat je het laatst erop zette eerst), en Gelezen wat je al las. Een link is ook "
-        "vanzelf gelezen als je zijn leesbare kopie tot het einde leest. Ook in Selecteren, bij Link "
-        "toevoegen en in Exporteren. Alles blijft in VaultX. Uit = geen leeslijst (wat erop staat, blijft "
-        "bewaard).",
+        "Reading list in Links",
+        (
+            "Put links on Read later, like Pocket and Wallabag: Reading list in the Links sidebar shows "
+            "what you haven't read yet (latest added first), and Read what you already read. A link is "
+            "also marked read when you read its readable copy to the end. Also in Select, Add link and "
+            "Export. Everything stays in VaultX. Off = no reading list (what is on it is kept)."
+        ),
         "kennis",
         requires=("links",),
     ),
     Plugin(
+        "links-bladwijzerbalk",
+        "Bookmarks bar in Links",
+        (
+            "VaultX Invuller keeps your browser's bookmarks bar in sync with a collection in Links, both "
+            "ways: a folder on the bar is a subcollection, a bookmark a link, in the same order. What you"
+            " add, rename, move or delete on the bar is in Links within a minute, and what you change in "
+            "Links is on the bar of every browser at its next round. Tags, readable copies and highlights"
+            " stay with a link. Switch it on per browser in the extension's window. Unlike the VaultX "
+            "profile, the bar is not end-to-end encrypted: like the rest of Links, the server can read "
+            "the addresses."
+        ),
+        "kennis",
+        requires=("links",),
+        experimental=True,
+    ),
+    Plugin(
         "links-samenwerken",
-        "Collecties delen met mensen in Links",
-        "Een collectie delen met een gebruiker of een team van je organisatie, met Bekijken of Bewerken, "
-        "zoals de leden van een collectie in Linkwarden. Het geldt ook voor de subcollecties. Wie een "
-        "collectie gedeeld kreeg, ziet ze onder Gedeeld met mij in de zijbalk van Links; met Bewerken kan "
-        "die er links toevoegen, wijzigen en verwijderen. Enkel de eigenaar wijzigt of verwijdert de "
-        "collectie en deelt verder. Je leeslijst, vastgezette links en markeringen blijven van jou. Uit = "
-        "wat gedeeld werd, ziet niemand nog (de leden blijven bewaard).",
+        "Share collections with people in Links",
+        (
+            "Share a collection with a user or a team of your organization, with View or Edit, like the "
+            "members of a collection in Linkwarden. It also applies to the subcollections. Whoever got a "
+            "collection shared sees it under Shared with me in the Links sidebar; with Edit they can "
+            "add, change and delete links in it. Only the owner changes or deletes the collection and "
+            "shares it further. Your reading list, pinned links and highlights stay yours. Off = nobody "
+            "sees what was shared any more (the members are kept)."
+        ),
         "kennis",
         requires=("links",),
     ),
     Plugin(
         "links-linkwarden",
-        "Linkwarden-extensie",
-        "Bewaren in Links met de officiële browserextensie van Linkwarden (Chrome, Edge, Firefox, Safari): "
-        "kies in de extensie de methode API Key, met als adres je VaultX gevolgd door /api/linkwarden en "
-        "een sleutel die je maakt in Links > Linkwarden-extensie. VaultX spreekt het deel van de "
-        "Linkwarden-API dat de extensie gebruikt: collecties en tags kiezen, een pagina bewaren (ook alle "
-        "tabbladen of via het rechtermuismenu), zien of een pagina al bewaard is en een screenshot opladen. "
-        "Een sleutel werkt enkel daarvoor, verloopt en is in te trekken. De gsm-app van Linkwarden is "
-        "experimenteel: ze werkt nog niet met VaultX. Standaard uit: aan = een nieuwe manier om met een "
-        "sleutel in Links te schrijven.",
+        "Linkwarden extension",
+        (
+            "Save to Links with the official Linkwarden browser extension (Chrome, Edge, Firefox, "
+            "Safari): in the extension choose the API Key method, with your VaultX address followed by "
+            "/api/linkwarden and a key you create in Links > Linkwarden extension. VaultX speaks the "
+            "part of the Linkwarden API the extension uses: choose collections and tags, save a page "
+            "(also all tabs or through the right-click menu), see whether a page is already saved and "
+            "upload a screenshot. A key only works for that, expires and can be revoked. The Linkwarden "
+            "mobile app is experimental: it doesn't work with VaultX yet. Off by default: on = a new way "
+            "to write to Links with a key."
+        ),
         "kennis",
         requires=("links",),
         default_enabled=False,
@@ -619,24 +725,27 @@ PLUGINS: tuple[Plugin, ...] = (
     ),
     Plugin(
         "links-delen",
-        "Collecties delen in Links",
-        "Een collectie delen via een geheime link, zoals de publieke collecties van Linkwarden: wie de link "
-        "heeft, ziet zonder in te loggen de titels, adressen, beschrijvingen en tags van de links erin (en "
-        "als je dat kiest ook van de subcollecties). Geen leesbare kopieën, geen tekst van de pagina's en "
-        "niet wie deelde. Elke link verloopt (na een dag tot een jaar), kan je intrekken en komt in de "
-        "auditlog; VaultX bewaart enkel een hash, dus je ziet de link één keer. Zoekmachines indexeren de "
-        "pagina niet. Standaard uit: aan = iedereen met zo'n link leest die collectie.",
+        "Share collections in Links",
+        (
+            "Share a collection through a secret link, like the public collections in Linkwarden: "
+            "whoever has the link sees, without logging in, the titles, addresses, descriptions and tags "
+            "of its links (and, if you choose, those of the subcollections). No readable copies, no text "
+            "of the pages and not who shared it. Every link expires (after a day up to a year), can be "
+            "revoked and is recorded in the audit log; VaultX only stores a hash, so you see the link "
+            "once. Search engines don't index the page. Off by default: on = anyone with such a link can "
+            "read that collection."
+        ),
         "kennis",
         requires=("links",),
         default_enabled=False,
     ),
     Plugin(
         "config-backup",
-        "Config-back-up",
-        "Nachtelijke export van de configuratie van NPM en Authentik.",
+        "Config backup",
+        "Nightly export of the NPM and Authentik configuration.",
         "beheer",
         pages=("/config-exports",),
-        background=("nachtelijke config-export",),
+        background=("nightly config export",),
         env=(
             "config_export_enabled",
             "config_export_hour",
@@ -645,12 +754,14 @@ PLUGINS: tuple[Plugin, ...] = (
     ),
     Plugin(
         "media-sync",
-        "Sync met media",
-        "Af en toe een versleutelde, alleen-lezen snapshot van kluizen en notities naar media; "
-        "met viewer en terugzetten als VaultX kapot is.",
+        "Sync with media",
+        (
+            "Now and then an encrypted, read-only snapshot of vaults and notes to media; with a viewer "
+            "and restore if VaultX is broken."
+        ),
         "beheer",
         integration_groups=("media",),
-        background=("snapshot naar media",),
+        background=("snapshot to media",),
         env=(
             "media_sync_url",
             "media_sync_token",
@@ -665,36 +776,42 @@ PLUGINS: tuple[Plugin, ...] = (
     ),
     Plugin(
         "verloopoverzicht",
-        "Verloopoverzicht",
-        "Alles wat verloopt op één pagina: certificaten (NPM en Authentik), het Authentik-token van VaultX, "
-        "API-sleutels en kluisitems met een vervaldatum (veld vx:verloopt of een kaart). Herinneringen 30, 7 "
-        "en 1 dag vooraf via ntfy, en Opgelost als het vernieuwd is (certificaten meldt ClusterForge). Van "
-        "kluisitems kent de server enkel id en datum.",
+        "Expiry overview",
+        (
+            "Everything that expires on one page: certificates (NPM and Authentik), the Authentik token "
+            "of VaultX, API keys and vault items with an expiry date (field vx:verloopt or a card). "
+            "Reminders 30, 7 and 1 day ahead through ntfy, and Resolved once it is renewed (certificates "
+            "are reported by ClusterForge). Of vault items the server only knows the id and the date."
+        ),
         "beheer",
         pages=("/verloop",),
-        background=("herinneringen over wat verloopt (elk uur)",),
+        background=("reminders about what expires (every hour)",),
     ),
     Plugin(
         "systeemstatus",
-        "Systeemstatus",
-        "Menu Systeemstatus (enkel instantiebeheerders): de controles van doctor in de webinterface "
-        "(database, migraties, instellingen, Authentik, NPM, plugins, nodes, ...) met Opnieuw controleren, "
-        "welke node welke commit draait, en na een update Nieuw in deze versie (de PR's uit CHANGELOG.md "
-        "met wat je bij de update moet doen, ook als melding op het dashboard tot Gezien). Zonder SSH naar "
-        "een node; ClusterForge gebruikt dezelfde controles via GET /api/v1/health/details, ook als deze "
-        "plugin uit staat.",
+        "System status",
+        (
+            "Menu System status (instance administrators only): the doctor checks in the web interface "
+            "(database, migrations, settings, Authentik, NPM, plugins, nodes, ...) with Check again, "
+            "which node runs which commit, and after an update What's new in this version (the PRs from "
+            "CHANGELOG.md with what to do on update, also as a notice on the dashboard until Seen). No "
+            "SSH to a node needed; ClusterForge uses the same checks through GET /api/v1/health/details, "
+            "also when this plugin is off."
+        ),
         "beheer",
         pages=("/systeem",),
     ),
     Plugin(
         "updates",
-        "Nieuwere versie",
-        "Op Systeemstatus: staat er op GitHub een nieuwere VaultX dan wat hier draait? Met de PR's die er "
-        "bij komen (uit de CHANGELOG.md van GitHub), hun migraties en wat je bij de update moet doen, en de "
-        "commit om in ClusterForge te zetten. Ook welke versie van Authentik en Nginx Proxy Manager draait "
-        "en of er een nieuwere is (Authentik zegt het zelf, anders de laatste release op GitHub). Enkel als "
-        "een beheerder kijkt, een uur onthouden; GitHub plat = niets mis. Standaard uit: aan = VaultX vraagt "
-        "dan GitHub, zonder iets mee te sturen.",
+        "Newer version",
+        (
+            "On System status: is there a newer VaultX on GitHub than what runs here? With the PRs it "
+            "brings (from CHANGELOG.md on GitHub), their migrations and what to do on update, and the "
+            "commit to set in ClusterForge. Also which version of Authentik and Nginx Proxy Manager runs "
+            "and whether there is a newer one (Authentik says so itself, otherwise the latest release on "
+            "GitHub). Only when an administrator looks, remembered for an hour; GitHub down = nothing "
+            "wrong. Off by default: on = VaultX asks GitHub, without sending anything along."
+        ),
         "beheer",
         requires=("systeemstatus",),
         default_enabled=False,
@@ -702,12 +819,14 @@ PLUGINS: tuple[Plugin, ...] = (
     ),
     Plugin(
         "over-updates",
-        "Over & updates",
-        "Menu Over & updates (enkel instantiebeheerders): versie, commit en builddatum, de releases op "
-        "GitHub met hun release-notes (enkel na Controleren), de documentatie en de knoppen Sponsor on "
-        "GitHub en Buy me a coffee (alles instelbaar). Zonder ClusterForge ook Nu bijwerken: back-up, "
-        "update, healthcheck en automatisch terug als het misgaat (deploy/debian/selfupdate.sh). Met "
-        "ClusterForge: Beheerd door ClusterForge, geen knop.",
+        "About & updates",
+        (
+            "Menu About & updates (instance administrators only): version, commit and build date, the "
+            "releases on GitHub with their release notes (only after Check), the documentation and the "
+            "buttons Sponsor on GitHub and Buy me a coffee (all configurable). Without ClusterForge also "
+            "Update now: backup, update, health check and automatic rollback if it goes wrong "
+            "(deploy/debian/selfupdate.sh). With ClusterForge: Managed by ClusterForge, no button."
+        ),
         "beheer",
         pages=("/over",),
         integration_groups=("over",),
@@ -723,9 +842,22 @@ PLUGINS: tuple[Plugin, ...] = (
         ),
     ),
     Plugin(
+        "crashrapporten",
+        "Crash reports",
+        (
+            "Errors VaultX did not catch, in the server (a 500 in the API) and in the browser, on About & "
+            "updates: how often, where and the stack, to export or report as a bug on GitHub. No request "
+            "bodies, cookies, headers or query strings; text that looks like an e-mail address, token or "
+            "key is removed before it is stored. At most 500 reports. Off: nothing is recorded."
+        ),
+        "beheer",
+        requires=("over-updates",),
+        default_enabled=False,
+    ),
+    Plugin(
         "dashboard-api",
-        "Dashboard-API",
-        "Leesbare cijfers voor je eigen dashboard (GET /api/v1/stats met een API-sleutel).",
+        "Dashboard API",
+        "Readable numbers for your own dashboard (GET /api/v1/stats with an API key).",
         "beheer",
         env=("dashboard_origins",),
     ),
@@ -744,20 +876,20 @@ def docs_table() -> str:
         return text.replace("|", "\\|").replace("\n", " ")
 
     rows = [
-        "| Sleutel | Naam | Wat | Hangt af van | Achtergrondtaken | Instellingen (env) |",
+        "| Key | Name | What | Depends on | Background tasks | Settings (env) |",
         "|---------|------|-----|--------------|------------------|--------------------|",
     ]
     from app.core.config import env_names
 
     for p in PLUGINS:
         env = [" / ".join(f"`{n}`" for n in env_names(name)) for name in p.env]
-        env += [f"Integraties: *{g}*" for g in p.integration_groups]
+        env += [f"Integrations: *{g}*" for g in p.integration_groups]
         rows.append(
             "| "
             + " | ".join(
                 [
                     f"`{p.key}`",
-                    cell(p.name) + (" *(experimenteel)*" if p.experimental else ""),
+                    cell(p.name) + (" *(experimental)*" if p.experimental else ""),
                     cell(p.description),
                     ", ".join(f"`{r}`" for r in p.requires),
                     cell(", ".join(p.background)),
@@ -777,10 +909,10 @@ def docs_replace(markdown: str) -> str:
 
 
 CATEGORIES: dict[str, str] = {
-    "kluis": "Kluis",
-    "kennis": "Notities en links",
-    "integratie": "Integraties",
-    "beheer": "Beheer",
+    "kluis": "Vault",
+    "kennis": "Notes and links",
+    "integratie": "Integrations",
+    "beheer": "Administration",
 }
 
 
@@ -848,7 +980,7 @@ async def refresh(settings: Settings) -> None:
             async with get_sessionmaker()() as db:
                 await load(db)
         except Exception as exc:  # noqa: BLE001
-            log.warning("Pluginstand niet geladen: %s", type(exc).__name__)
+            log.warning("Plugin state not loaded: %s", type(exc).__name__)
             _loaded_at = time.monotonic()
 
 
@@ -864,7 +996,7 @@ def require(key: str) -> Callable[[], None]:
 
     def _check() -> None:
         if not is_enabled(key):
-            raise NotFoundError(f"Plugin '{BY_KEY[key].name}' staat uit (Instellingen > Plugins)")
+            raise NotFoundError(_("Plugin '{name}' is off (Settings > Plugins)", name=_(BY_KEY[key].name)))
 
     _check.__name__ = f"require_plugin_{key.replace('-', '_')}"
     return _check
@@ -915,7 +1047,7 @@ async def update(
     changed: list[str] = []
     for key, value in changes.items():
         if key not in BY_KEY:
-            raise InvalidOperationError(f"Onbekende plugin: {key}")
+            raise InvalidOperationError(f"Unknown plugin: {key}")
         row = await db.get(PluginState, key)
         if value is None:
             if row is not None:
@@ -923,7 +1055,7 @@ async def update(
                 changed.append(key)
             continue
         if not isinstance(value, bool):
-            raise InvalidOperationError(f"{BY_KEY[key].name}: aan of uit")
+            raise InvalidOperationError(f"{BY_KEY[key].name}: on or off")
         if row is None:
             db.add(
                 PluginState(key=key, enabled=value, updated_at=datetime.now(UTC), updated_by_user_id=user_id)

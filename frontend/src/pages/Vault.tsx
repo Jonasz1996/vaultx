@@ -15,6 +15,7 @@ import { GettingStarted } from "../components/gettingStarted";
 import { SshAgentCard } from "../vault/sshAgentCard";
 import { LockTimeoutCard } from "../vault/lockTimeoutCard";
 import { WeakKdfCard } from "../vault/weakKdfCard";
+import { RecoveryKeyCard } from "../vault/recoveryKeyCard";
 import { formatDate, formatNumber, relative } from "../format";
 import { WebVault } from "./VaultItems";
 import {
@@ -335,6 +336,7 @@ function Enrolled({ s, onChange }: { s: VaultStatus; onChange: () => void }) {
       </Card>
       <TwoFactor s={s} onChange={onChange} />
       <ChangePassword s={s} onDone={onChange} />
+      <RecoveryKeyCard s={s} params={() => unlockParams(s)} onChange={onChange} />
       {rotationOn && <KeyRotationCard s={s} params={() => unlockParams(s)} />}
       <ResetVault s={s} onDone={onChange} />
     </>

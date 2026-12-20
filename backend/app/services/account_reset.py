@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.context import RequestMeta
 from app.core.errors import VaultXError
+from app.core.i18n import _
 from app.core.security import hash_token
 from app.models import AccountResetRequest
 
@@ -41,7 +42,7 @@ class ResetCode:
 
 
 def _secret() -> str:
-    return "-".join("".join(secrets.choice(_ALPHABET) for _ in range(4)) for _ in range(4))
+    return "-".join("".join(secrets.choice(_ALPHABET) for _unused in range(4)) for _unused in range(4))
 
 
 def _normalize(login: str) -> str:
@@ -53,7 +54,7 @@ def split_code(code: str) -> tuple[str, str]:
     login, sep, secret = code.strip().rpartition(".")
     secret = secret.upper().replace(" ", "")
     if not sep or not login or len(secret) != 19:
-        raise VaultXError("Dit is geen geldige herstelcode (verwacht: login.XXXX-XXXX-XXXX-XXXX)")
+        raise VaultXError(_("This is not a valid recovery code (expected: login.XXXX-XXXX-XXXX-XXXX)"))
     return _normalize(login), secret
 
 
@@ -77,7 +78,7 @@ async def create_request(db: AsyncSession, login: str, meta: RequestMeta) -> Res
     open_count = await db.scalar(select(func.count()).select_from(AccountResetRequest))
     if (open_count or 0) >= MAX_OPEN_REQUESTS:
         # Iemand vult de tabel: de code wordt getoond maar niet bewaard (en werkt dus niet).
-        log.warning("Te veel openstaande herstelverzoeken (%s); nieuw verzoek niet bewaard", open_count)
+        log.warning("Too many open recovery requests (%s); new request not saved", open_count)
     else:
         db.add(
             AccountResetRequest(
@@ -102,10 +103,10 @@ async def redeem(db: AsyncSession, code: str) -> AccountResetRequest:
         .with_for_update()
     )
     if req is None or req.login != login:
-        raise VaultXError("Onbekende herstelcode. Laat de gebruiker op de loginpagina een nieuwe vragen.")
+        raise VaultXError(_("Unknown recovery code. Have the user ask for a new one on the login page."))
     if req.used_at is not None:
-        raise VaultXError("Deze herstelcode is al gebruikt. Laat de gebruiker een nieuwe vragen.")
+        raise VaultXError(_("This recovery code has already been used. Have the user ask for a new one."))
     if req.expires_at <= datetime.now(UTC):
-        raise VaultXError("Deze herstelcode is verlopen. Laat de gebruiker een nieuwe vragen.")
+        raise VaultXError(_("This recovery code has expired. Have the user ask for a new one."))
     req.used_at = datetime.now(UTC)
     return req

@@ -6,6 +6,7 @@ from typing import Any
 from uuid import uuid4
 
 from app.core.config import get_settings
+from app.core.i18n import translate
 from app.services import authentik_reputation
 
 URL = "/api/v1/authentik-reputation"
@@ -102,7 +103,11 @@ async def test_missing_right_down_or_not_set(admin, fake_authentik, monkeypatch)
 
     monkeypatch.setattr(get_settings(), "authentik_api_token", None)
     d = (await admin.get(URL)).json()
-    assert not d["authentik"] and d["error"] == authentik_reputation.NOT_SET and d["items"] == []
+    assert (
+        not d["authentik"]
+        and d["error"] == translate("nl", authentik_reputation.NOT_SET)
+        and d["items"] == []
+    )
 
 
 async def test_clear_one_score(admin, make_client, fake_authentik, monkeypatch):

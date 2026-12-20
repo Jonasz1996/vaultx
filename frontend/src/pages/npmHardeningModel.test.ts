@@ -1,5 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { candidates, initialChoice, toggle, updateBody } from "./npmHardeningModel";
+import { setLocale } from "../i18n";
+
+// These tests check the Dutch texts.
+beforeAll(() => setLocale("nl"));
+afterAll(() => setLocale("en"));
 
 const host = (id: number, label: string, missing: string[], extra: Record<string, unknown> = {}) => ({
   id,

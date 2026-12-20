@@ -32,6 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.errors import InvalidOperationError, NotFoundError
+from app.core.i18n import _
 from app.models import (
     Application,
     AppLogin,
@@ -187,7 +188,7 @@ def cluster_key(row: Row) -> tuple[Any, ...] | None:
     try:
         ip = ipaddress.ip_address(host)
     except ValueError:
-        first, _, parent = host.partition(".")
+        first, _unused, parent = host.partition(".")
         base = NODE_SUFFIX_RE.sub("", first) or first
         return (row.app.organization_id, row.kind, base, parent)
     if ip.version == 4:
@@ -319,7 +320,7 @@ class SsoMigrationService:
                 Check(
                     "breakglass_missing",
                     "block",
-                    "Eerst een break-glass account: maak het aan in de kluis en in de app zelf.",
+                    _("First a break-glass account: create it in the vault and in the app itself."),
                 )
             )
         elif not row.breakglass_present:
@@ -327,8 +328,10 @@ class SsoMigrationService:
                 Check(
                     "breakglass_gone",
                     "block",
-                    "Het kluisitem van het break-glass account staat niet meer in de kluis (verwijderd of in "
-                    "de prullenbak). Maak opnieuw een break-glass account aan.",
+                    _(
+                        "The vault item of the break-glass account is no longer in the vault (deleted "
+                        "or in the trash). Create a break-glass account again."
+                    ),
                 )
             )
         elif not m.breakglass_tested_at:
@@ -336,7 +339,7 @@ class SsoMigrationService:
                 Check(
                     "breakglass_untested",
                     "block",
-                    "Meld je eerst met het break-glass account aan in de app en bevestig dat het werkt.",
+                    _("First sign in to the app with the break-glass account and confirm that it works."),
                 )
             )
         if row.recipe.last or row.kind == "opnsense":
@@ -355,7 +358,7 @@ class SsoMigrationService:
                     Check(
                         "opnsense_last",
                         "block",
-                        "OPNsense gaat als laatste. Zet eerst deze apps om (of markeer ze 'lokaal laten'): "
+                        _("OPNsense goes last. First convert these apps (or mark them 'keep local'): ")
                         + ", ".join(sorted(pending)[:10])
                         + (" …" if len(pending) > 10 else "")
                         + ".",
@@ -370,9 +373,15 @@ class SsoMigrationService:
                         Check(
                             "npm_self_lockout",
                             "block",
-                            f"De NPM-koppeling '{conn.name}' praat met NPM via {host}. Met Authentik voor "
-                            "dat domein kan VaultX NPM niet meer bereiken. Zet de koppeling eerst op het "
-                            "LAN-adres van NPM (poort 81).",
+                            _(
+                                (
+                                    "The NPM connection '{name}' talks to NPM through {host}. With "
+                                    "Authentik in front of that domain VaultX can no longer reach NPM. "
+                                    "First set the connection to the LAN address of NPM (port 81)."
+                                ),
+                                name=conn.name,
+                                host=host,
+                            ),
                         )
                     )
         return out
@@ -382,7 +391,7 @@ class SsoMigrationService:
     async def list(self, p: Principal, organization_id: UUID | None = None) -> dict[str, Any]:
         if organization_id is not None:
             if not p.can_manage_org(organization_id) or await self.orgs.get(organization_id) is None:
-                raise NotFoundError("Organisatie niet gevonden")
+                raise NotFoundError(_("Organization not found"))
             org_ids: list[UUID] | None = [organization_id]
         else:
             org_ids = None if p.is_admin else p.managed_org_ids
@@ -423,10 +432,10 @@ class SsoMigrationService:
             "kind_label": kind_label(r.kind),
             "capabilities": capability_labels(r.kind),
             "current_method": r.current,
-            "current_label": METHOD_LABELS.get(r.current, r.current),
+            "current_label": _(METHOD_LABELS.get(r.current, r.current)),
             "current_detail": r.current_detail,
             "recommended_method": r.recipe.method,
-            "recommended_reason": r.recipe.reason,
+            "recommended_reason": _(r.recipe.reason),
             "target_method": target,
             "target_overridden": bool(m and m.target_method),
             "status": r.status,
@@ -442,13 +451,13 @@ class SsoMigrationService:
                 {"application_id": o.app.id, "name": o.app.name, "url": o.app.url} for o in r.members
             ],
             "cluster_of": r.member_of.app.id if r.member_of else None,
-            "app_steps": list(r.recipe.app_steps),
-            "disable_local": r.recipe.disable_local,
-            "warnings": list(r.recipe.warnings),
+            "app_steps": [_(s) for s in r.recipe.app_steps],
+            "disable_local": _(r.recipe.disable_local),
+            "warnings": [_(w) for w in r.recipe.warnings],
             "breakglass": {
                 "username": (m.breakglass_username if m else None) or None,
                 "suggested_username": r.recipe.breakglass_username,
-                "hint": r.recipe.breakglass_hint,
+                "hint": _(r.recipe.breakglass_hint),
                 "cipher_id": m.breakglass_cipher_id if m else None,
                 "present": r.breakglass_present,
                 "set_at": m.breakglass_set_at if m else None,
@@ -467,10 +476,10 @@ class SsoMigrationService:
 
     async def _app(self, p: Principal, org_id: UUID, app_id: UUID, action: str) -> Application:
         if not p.can_view_org(org_id) or await self.orgs.get(org_id) is None:
-            raise NotFoundError("Organisatie niet gevonden")
+            raise NotFoundError(_("Organization not found"))
         app = await self.apps.in_org(org_id, app_id)
         if app is None:
-            raise NotFoundError("Applicatie niet gevonden")
+            raise NotFoundError(_("Application not found"))
         if not p.can_manage_org(org_id):
             raise await self.audit.deny(
                 f"sso_migration.{action}",
@@ -529,10 +538,10 @@ class SsoMigrationService:
         app = await self._app(p, org_id, app_id, "breakglass")
         cipher = await self.db.get(VaultCipher, cipher_id)
         if cipher is None or cipher.user_id != p.user.id or cipher.deleted_at is not None:
-            raise InvalidOperationError("Dat kluisitem staat niet in jouw kluis")
+            raise InvalidOperationError(_("That vault item isn't in your vault"))
         username = username.strip()
         if not username:
-            raise InvalidOperationError("Geef de gebruikersnaam van het break-glass account op")
+            raise InvalidOperationError(_("Give the username of the break-glass account"))
         m = await self._record(app)
         m.breakglass_username = username[:255]
         m.breakglass_cipher_id = cipher_id
@@ -552,13 +561,13 @@ class SsoMigrationService:
 
     async def breakglass_tested(self, p: Principal, org_id: UUID, app_id: UUID) -> dict[str, Any]:
         app = await self._app(p, org_id, app_id, "breakglass_tested")
-        row, _ = await self._row(app)
+        row, _unused = await self._row(app)
         m = row.migration
         if m is None or not m.breakglass_cipher_id:
-            raise InvalidOperationError("Er is nog geen break-glass account voor deze app")
+            raise InvalidOperationError(_("There is no break-glass account for this app yet"))
         if not row.breakglass_present:
             raise InvalidOperationError(
-                "Het kluisitem van het break-glass account staat niet meer in de kluis"
+                _("The vault item of the break-glass account is no longer in the vault")
             )
         m.breakglass_tested_at = datetime.now(UTC)
         await self.audit.record(
@@ -575,14 +584,14 @@ class SsoMigrationService:
     async def set_status(self, p: Principal, org_id: UUID, app_id: UUID, status: str) -> dict[str, Any]:
         """Status met de hand zetten: wat VaultX niet zelf kan zien (lokale login uitgezet in de app)."""
         app = await self._app(p, org_id, app_id, "status")
-        row, _ = await self._row(app)
+        row, _unused = await self._row(app)
         current = row.status
         if status in (SsoStatus.sso_active.value, SsoStatus.local_disabled.value) and not row.breakglass_ok:
             raise InvalidOperationError(
-                "Eerst een werkend break-glass account (aangemaakt, in de kluis en getest)."
+                _("First a working break-glass account (created, in the vault and tested).")
             )
         if status == SsoStatus.local_disabled.value and current == SsoStatus.local.value:
-            raise InvalidOperationError("Lokaal uitzetten kan pas als SSO actief is.")
+            raise InvalidOperationError(_("Turning off local only works once SSO is active."))
         m = await self._record(app)
         m.status = status
         m.status_changed_at = datetime.now(UTC)
@@ -602,15 +611,16 @@ class SsoMigrationService:
     async def preview(self, p: Principal, org_id: UUID, app_id: UUID, req: MigrationRequest) -> MigrationPlan:
         app = await self._app(p, org_id, app_id, "preview")
         row, gate = await self._row(app)
-        plan = MigrationPlan(method=row.target, app_steps=list(row.recipe.app_steps))
+        plan = MigrationPlan(method=row.target, app_steps=[_(s) for s in row.recipe.app_steps])
         plan.checks.extend(gate)
         for w in row.recipe.warnings:
-            plan.warn("recipe", w)
+            plan.warn("recipe", _(w))
         if row.status != SsoStatus.local.value:
-            plan.block("already_sso", "Deze app is al omgezet naar SSO.")
+            plan.block("already_sso", _("This app has already been converted to SSO."))
         if row.target == SsoMethod.keep_local.value:
             plan.block(
-                "keep_local", "Deze app blijft bewust lokaal. Kies een andere doelmethode om ze om te zetten."
+                "keep_local",
+                _("This app deliberately stays local. Choose another target method to convert it."),
             )
             return plan
         if row.target == SsoMethod.ldap.value:
@@ -620,38 +630,54 @@ class SsoMigrationService:
             if setup is None:
                 plan.block(
                     "ldap_not_ready",
-                    "Zet eerst de LDAP-outpost op (bovenaan deze pagina). Het break-glass account kun je al "
-                    "klaarzetten.",
+                    _(
+                        "First set up the LDAP outpost (at the top of this page). You can already "
+                        "prepare the break-glass account."
+                    ),
                 )
             elif not setup.last_test_ok:
                 plan.block(
                     "ldap_untested",
-                    "De LDAP-outpost is opgezet, maar de laatste bindtest lukte niet (of liep nog niet). "
-                    "Test eerst met 'Bind testen'.",
+                    _(
+                        "The LDAP outpost is set up, but the last bind test failed (or didn't run "
+                        "yet). Test with 'Test bind' first."
+                    ),
                 )
             else:
                 plan.steps.append(
-                    f"Niets nieuws in Authentik: {app.name} bindt op de gedeelde LDAP-outpost "
-                    f"({setup.ldap_url}, base DN {setup.base_dn}) met het bind-account {setup.bind_username}."
+                    _(
+                        (
+                            "Nothing new in Authentik: {name} binds on the shared LDAP outpost "
+                            "({ldap_url}, base DN {base_dn}) with the bind account {bind_username}."
+                        ),
+                        name=app.name,
+                        ldap_url=setup.ldap_url,
+                        base_dn=setup.base_dn,
+                        bind_username=setup.bind_username,
+                    )
                 )
                 plan.steps.append(
-                    "VaultX markeert de app als 'SSO actief'. Vul de LDAP-instellingen in de app in ('LDAP-"
-                    "instellingen tonen') en test met je Authentik-account."
+                    _(
+                        "VaultX marks the app as 'SSO active'. Fill in the LDAP settings in the app "
+                        "('Show LDAP settings') and test with your Authentik account."
+                    )
                 )
             await self.db.commit()
             return plan
         if not self.settings.authentik_api_enabled:
             plan.block(
                 "authentik_api_missing",
-                "De Authentik-API is niet ingesteld (Integraties > Authentik-API).",
+                _("The Authentik API is not set up (Integrations > Authentik API)."),
             )
             return plan
         if row.upgrade_pending:
             plan.warn(
                 "forward_auth_stays",
-                "Authentik staat al voor de proxy host (forward-auth). Dat blijft staan: je meldt je dan "
-                "eerst bij de proxy aan en daarna via OIDC in de app, meestal zonder extra klik. Haal "
-                "forward-auth weg op de NPM-pagina als je enkel OIDC wilt.",
+                _(
+                    "Authentik is already in front of the proxy host (forward auth). That stays: you "
+                    "then first sign in at the proxy and then through OIDC in the app, usually without "
+                    "an extra click. Remove forward auth on the NPM page if you only want OIDC."
+                ),
             )
         if row.target == SsoMethod.oidc.value:
             await self._preview_oidc(p, app, req, plan)
@@ -665,7 +691,7 @@ class SsoMigrationService:
     ) -> None:
         if plan.blocked:
             # Toch tonen wat VaultX in Authentik zou doen, maar Authentik niet aanspreken zonder reden.
-            plan.steps.append("VaultX maakt in Authentik een OAuth2/OpenID-provider en een applicatie aan.")
+            plan.steps.append(_("VaultX creates an OAuth2/OpenID provider and an application in Authentik."))
             return
         inner = await self._logins().preview(
             p, app.organization_id, app.id, LoginRequest(req.redirect_uris, req.access, req.app_url)
@@ -683,16 +709,24 @@ class SsoMigrationService:
         if not hosts:
             plan.block(
                 "no_npm_host",
-                "Forward-auth gaat via NPM, maar deze app heeft geen proxy host in NPM. Kies OIDC of "
-                "publiceer de app eerst via NPM.",
+                _(
+                    "Forward auth goes through NPM, but this app has no proxy host in NPM. Choose OIDC "
+                    "or publish the app through NPM first."
+                ),
             )
             return
         host = hosts[0]
         if len(hosts) > 1:
             plan.warn(
                 "more_hosts",
-                f"De app heeft {len(hosts)} proxy hosts; VaultX zet Authentik voor {host.primary_domain}. "
-                "Doe de andere via de NPM-pagina.",
+                _(
+                    (
+                        "The app has {value} proxy hosts; VaultX puts Authentik in front of "
+                        "{primary_domain}. Do the others through the NPM page."
+                    ),
+                    value=len(hosts),
+                    primary_domain=host.primary_domain,
+                ),
             )
         plan.host = {
             "connection_id": str(host.connection_id),
@@ -701,7 +735,10 @@ class SsoMigrationService:
         }
         if plan.blocked:
             plan.steps.append(
-                f"VaultX zet Authentik voor {host.primary_domain} in NPM (met controle en rollback)."
+                _(
+                    "VaultX puts Authentik in front of {primary_domain} in NPM (with check and rollback).",
+                    primary_domain=host.primary_domain,
+                )
             )
             return
         view = await self._npm().preview(
@@ -711,19 +748,19 @@ class SsoMigrationService:
         plan.steps.extend(view.plan.steps)
         plan.modified_on = view.plan.modified_on
         if not view.can_apply and not view.plan.blocked:
-            plan.block("nothing_to_do", "Er staat al Authentik-config op deze host.")
+            plan.block("nothing_to_do", _("There's already Authentik config on this host."))
 
     async def apply(self, p: Principal, org_id: UUID, app_id: UUID, req: MigrationRequest) -> dict[str, Any]:
         plan = await self.preview(p, org_id, app_id, req)
         if plan.blocked:
             raise InvalidOperationError(
-                " ".join(c.message for c in plan.checks if c.level == "block") or "Niet mogelijk"
+                " ".join(c.message for c in plan.checks if c.level == "block") or _("Not possible")
             )
         app = await self._app(p, org_id, app_id, "apply")
         actor = p.actor
         result: dict[str, Any] = {"method": plan.method}
         if plan.method == SsoMethod.ldap.value:
-            result["message"] = "De app bindt op de LDAP-outpost van Authentik."
+            result["message"] = _("The app binds on the Authentik LDAP outpost.")
         elif plan.method == SsoMethod.oidc.value:
             login = await self._logins().apply(
                 p, org_id, app_id, LoginRequest(req.redirect_uris, req.access, req.app_url)
@@ -757,7 +794,11 @@ class SsoMigrationService:
                 )
                 await self.db.commit()
                 raise InvalidOperationError(
-                    f"NPM-wijziging niet gelukt ({change.status}): {change.message or 'zie het NPM-journaal'}"
+                    _(
+                        "NPM change failed ({status}): {value}",
+                        status=change.status,
+                        value=change.message or _("see the NPM journal"),
+                    )
                 )
         app = await self.apps.in_org(org_id, app_id) or app
         m = await self._record(app)
@@ -783,7 +824,7 @@ class SsoMigrationService:
     async def rollback_preview(self, p: Principal, org_id: UUID, app_id: UUID) -> MigrationPlan:
         """Dry-run van terugdraaien: wat VaultX in Authentik (en NPM) weghaalt; wijzigt niets."""
         app = await self._app(p, org_id, app_id, "rollback_preview")
-        row, _ = await self._row(app)
+        row, _unused = await self._row(app)
         sso = (SsoMethod.oidc.value, SsoMethod.ldap.value, SsoMethod.forward_auth.value)
         method = row.migration.applied_method if row.migration else None
         if method not in sso:
@@ -792,28 +833,36 @@ class SsoMigrationService:
             method = row.target if row.target in sso else SsoMethod.oidc.value
         plan = MigrationPlan(method=method)
         if row.status == SsoStatus.local.value:
-            plan.block("not_sso", "Deze app staat al op lokaal.")
+            plan.block("not_sso", _("This app is already set to local."))
             return plan
         if row.status == SsoStatus.local_disabled.value:
             plan.block(
                 "local_disabled",
-                "De lokale login staat in de app uit. Zet hem daar eerst weer aan en markeer "
-                "'Lokale login staat weer aan', anders kan niemand er nog in (behalve met het break-glass "
-                "account).",
+                _(
+                    "The local login is off in the app. Turn it on there again first and mark 'Local "
+                    "login is on again', otherwise nobody can get in any more (except with the "
+                    "break-glass account)."
+                ),
             )
             return plan
         if method == SsoMethod.oidc.value:
             if row.login is None:
-                plan.steps.append("Niets in Authentik: VaultX maakte voor deze app geen provider aan.")
+                plan.steps.append(_("Nothing in Authentik: VaultX created no provider for this app."))
             else:
                 plan.steps.append(
-                    f"In Authentik de applicatie '{row.login.application_slug}' en de provider "
-                    f"'{row.login.provider_name}' weghalen. Aanmelden via Authentik stopt dan meteen."
+                    _(
+                        (
+                            "Remove the application '{application_slug}' and the provider "
+                            "'{provider_name}' in Authentik. Signing in through Authentik stops right away."
+                        ),
+                        application_slug=row.login.application_slug,
+                        provider_name=row.login.provider_name,
+                    )
                 )
         elif method == SsoMethod.forward_auth.value:
             hosts = live_hosts(app)
             if not hosts:
-                plan.steps.append("Geen proxy host meer in NPM: enkel de status gaat terug naar lokaal.")
+                plan.steps.append(_("No proxy host in NPM any more: only the status goes back to local."))
             else:
                 host = hosts[0]
                 plan.host = {
@@ -830,15 +879,21 @@ class SsoMigrationService:
                 if not view.can_apply:
                     plan.host = None
                     plan.steps.append(
-                        f"Op {host.primary_domain} staat geen Authentik-config meer: NPM blijft zoals het is."
+                        _(
+                            "There's no Authentik config on {primary_domain} any more: NPM stays as it is.",
+                            primary_domain=host.primary_domain,
+                        )
                     )
         elif method == SsoMethod.ldap.value:
             plan.steps.append(
-                "Niets in Authentik: de LDAP-outpost is gedeeld. Zet in de app zelf de LDAP-server uit."
+                _(
+                    "Nothing in Authentik: the LDAP outpost is shared. Turn off the LDAP server in the "
+                    "app itself."
+                )
             )
-        plan.steps.append("Status terug naar 'lokaal'. Het break-glass account en het kluisitem blijven.")
+        plan.steps.append(_("Status back to 'local'. The break-glass account and the vault item stay."))
         plan.app_steps = [
-            "Log in de app in met een lokaal account (of het break-glass account) voor je verder gaat."
+            _("Log in to the app with a local account (or the break-glass account) before you continue.")
         ]
         await self.db.commit()
         return plan
@@ -865,8 +920,11 @@ class SsoMigrationService:
                     actor_label=p.actor.label,
                     before={},
                     after={},
-                    message="Geen Authentik-config meer in NPM (buiten VaultX weggehaald); SSO terugdraaien "
-                    "legde enkel vast dat de host zonder Authentik hoort. Er veranderde niets in NPM.",
+                    message=_(
+                        "No Authentik config in NPM any more (removed outside VaultX); rolling "
+                        "back SSO only recorded that the host belongs without Authentik. "
+                        "Nothing changed in NPM."
+                    ),
                     created_at=now,
                     finished_at=now,
                 )
@@ -880,7 +938,7 @@ class SsoMigrationService:
         result: dict[str, Any] = {"method": plan.method}
         if plan.method == SsoMethod.oidc.value:
             app = await self._app(p, org_id, app_id, "rollback")
-            row, _ = await self._row(app)
+            row, _unused = await self._row(app)
             if row.login is not None:
                 await self._logins().remove(p, org_id, app_id)
                 result["provider"] = row.login.provider_name
@@ -910,7 +968,11 @@ class SsoMigrationService:
                 )
                 await self.db.commit()
                 raise InvalidOperationError(
-                    f"NPM-wijziging niet gelukt ({change.status}): {change.message or 'zie het NPM-journaal'}"
+                    _(
+                        "NPM change failed ({status}): {value}",
+                        status=change.status,
+                        value=change.message or _("see the NPM journal"),
+                    )
                 )
         app = await self._app(p, org_id, app_id, "rollback")
         if plan.method == SsoMethod.forward_auth.value and not plan.host:

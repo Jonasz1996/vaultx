@@ -31,9 +31,7 @@ class FillInsights(BaseModel):
     items: list[FillItem]
 
 
-@router.get(
-    "", response_model=FillInsights, summary="Ingevulde items, mislukte logins en passkeys (30 dagen)"
-)
+@router.get("", response_model=FillInsights, summary="Filled-in items, failed logins and passkeys (30 days)")
 async def fill_insights(p: CurrentPrincipal, db: DbSession, response: Response) -> FillInsights:
     response.headers["Cache-Control"] = "no-store"
     return FillInsights(**await FillEventService(db).summary(p.user.id))

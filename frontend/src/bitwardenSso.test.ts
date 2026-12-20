@@ -84,6 +84,6 @@ describe("startBitwardenSso", () => {
     const root = document.createElement("div");
     await startBitwardenSso("#/sso", root, vi.fn());
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(root.textContent).toContain("onvolledig");
+    expect(root.textContent).toContain("incomplete");
   });
 });

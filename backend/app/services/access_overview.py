@@ -31,6 +31,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.errors import NotFoundError
+from app.core.i18n import _
 from app.models import (
     AccessRequest,
     Application,
@@ -157,11 +158,11 @@ class _Directory:
         for b in mine:
             if b.get("group"):
                 g = self.groups.get(str(b["group"])) or {}
-                door.groups.append(("niet: " if b.get("negate") else "") + str(g.get("name") or b["group"]))
+                door.groups.append((_("not: ") if b.get("negate") else "") + str(g.get("name") or b["group"]))
                 members = self.group_members(str(b["group"]))
             elif b.get("user") is not None:
-                name = self.humans.get(int(b["user"]), f"gebruiker {b['user']}")
-                door.users.append(("niet: " if b.get("negate") else "") + name)
+                name = self.humans.get(int(b["user"]), _("user {user}", user=b["user"]))
+                door.users.append((_("not: ") if b.get("negate") else "") + name)
                 members = {name} if int(b["user"]) in self.humans else set()
             else:
                 obj = b.get("policy_obj") or {}
@@ -215,7 +216,7 @@ class AccessOverviewService:
     async def overview(self, p: Principal, org_id: UUID) -> dict[str, Any]:
         org = await OrganizationRepository(self.db).get(org_id)
         if org is None or not p.can_view_org(org_id):
-            raise NotFoundError("Organisatie niet gevonden")
+            raise NotFoundError(_("Organization not found"))
         if not p.can_manage_org(org_id):
             raise await self.audit.deny(
                 "access_overview.view",
@@ -293,9 +294,9 @@ class AccessOverviewService:
                     else:
                         door.uncertain = True
                         door.note = (
-                            "Geen Authentik-applicatie gevonden voor dit domein."
+                            _("No Authentik application found for this domain.")
                             if directory is not None
-                            else "Authentik niet bereikbaar of niet ingesteld."
+                            else _("Authentik not reachable or not set up.")
                         )
                     row.doors.append(door)
                 elif h.access_list:
@@ -303,12 +304,15 @@ class AccessOverviewService:
                         Door(
                             "access_list",
                             domain,
-                            note=f"NPM access list '{h.access_list}', buiten Authentik.",
+                            note=_(
+                                "NPM access list '{access_list}', outside Authentik.",
+                                access_list=h.access_list,
+                            ),
                         )
                     )
                 else:
                     row.doors.append(
-                        Door("open", domain, note="Geen Authentik ervoor: enkel de login van de app beslist.")
+                        Door("open", domain, note=_("No Authentik in front: only the app's login decides."))
                     )
             login = app.login
             if login is not None and login.application_slug:
@@ -318,7 +322,7 @@ class AccessOverviewService:
                     directory.fill(door, ak)
                 else:
                     door.uncertain = True
-                    door.note = "Authentik-applicatie niet gevonden."
+                    door.note = _("Authentik application not found.")
                 row.doors.append(door)
             if app.id in ldap_apps and ldap is not None and ldap.application_slug:
                 door = Door("ldap", ldap.application_slug)
@@ -327,7 +331,7 @@ class AccessOverviewService:
                     directory.fill(door, ak)
                 else:
                     door.uncertain = True
-                    door.note = "Authentik-applicatie van de LDAP-outpost niet gevonden."
+                    door.note = _("Authentik application of the LDAP outpost not found.")
                 row.doors.append(door)
             self._summarize(row)
             out.append(row)
@@ -392,13 +396,13 @@ def my_view(row: AppAccess, me: set[str], authentik_known: bool) -> tuple[str, s
     mine = [d for d in ak if d.everyone or not me.isdisjoint(d.members)]
     if mine:
         if any(d.kind in ("forward_auth", "oidc") for d in mine):
-            return "authentik", "Je komt binnen via Authentik."
-        return "ldap", "Log in met je Authentik-gebruikersnaam en -wachtwoord (LDAP)."
+            return "authentik", _("You get in through Authentik.")
+        return "ldap", _("Sign in with your Authentik username and password (LDAP).")
     if any(d.uncertain for d in ak) or (ak and not authentik_known):
-        return "unknown", "Authentik beslist; VaultX kan niet zeker zeggen of je binnenkomt."
+        return "unknown", _("Authentik decides; VaultX can't say for sure whether you get in.")
     if ak and not any(d.kind in ("open", "access_list") for d in row.doors):
         return None  # Authentik laat je niet binnen
-    return "own", "De app heeft een eigen login: je wachtwoord staat misschien in je kluis."
+    return "own", _("The app has its own login: your password may be in your vault.")
 
 
 class MyAppsService(AccessOverviewService):

@@ -5,6 +5,7 @@
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { indentUnit, lineCount } from "./model";
+import { t as tx } from "../i18n";
 
 type Highlight = (typeof import("../notes/highlight"))["highlight"];
 
@@ -74,7 +75,7 @@ export function CodeView({
   };
   return (
     <div className="code-view" ref={box} role="region" aria-label={label} tabIndex={0}>
-      <div className="code-gutter" aria-hidden="true" onClick={pick} title={onLine ? "Klik om een regel te markeren" : undefined}>
+      <div className="code-gutter" aria-hidden="true" onClick={pick} title={onLine ? tx("configsUi.code.clickToHighlightALine") : undefined}>
         {numbers(count)}
       </div>
       <pre className="code-text">

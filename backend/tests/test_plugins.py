@@ -28,6 +28,7 @@ async def test_all_plugins_on_by_default_and_overview_for_admin(admin):
     # 226; notities-publiceren: een notitie via een geheime link, 263).
     off = {
         "push",
+        "crashrapporten",
         "bitwarden-sso",
         "updates",
         "links-rss",
@@ -166,12 +167,14 @@ async def test_experimental_plugins_are_marked(admin):
         "kluis-passkey",
         "notities-publiceren",
         "links-linkwarden",
+        "links-bladwijzerbalk",
         "media-sync",
     }
     # Wat VaultX belooft (kluis, Invuller, NPM, Authentik, notities, links) is niet experimenteel.
     for key in ("npm", "authentik", "invuller", "passkeys", "notities", "links", "over-updates"):
         assert flags[key] is False, key
-    assert "Kluis ontgrendelen met een passkey *(experimenteel)*" in plugins.docs_table()
+    # docs/plugins.md is sinds de vertaling (#1) een Engelse tabel.
+    assert "Unlock the vault with a passkey *(experimental)*" in plugins.docs_table()
     assert "| Nginx Proxy Manager |" in plugins.docs_table()
 
 
@@ -201,7 +204,7 @@ def test_plugin_docs_table_is_generated_and_current(capsys):
 
 def test_plugin_texts_are_translated_for_the_web_interface():
     """Instellingen > Plugins toont naam, beschrijving en achtergrondtaken in de taal van de gebruiker
-    (frontend/src/i18n/locales/<taal>/plugins.json, ``registry``). Het Nederlands is de tekst van
+    (frontend/src/i18n/locales/<taal>/plugins.json, ``registry``). Het Engels is de tekst van
     PLUGINS zelf (ook de tabel in docs/plugins.md); elke taal heeft elke plugin en elke categorie."""
     import json
     from pathlib import Path
@@ -216,11 +219,11 @@ def test_plugin_texts_are_translated_for_the_web_interface():
             entry = data["registry"][p.key]
             assert entry["name"].strip() and entry["description"].strip(), (code, p.key)
             assert ("background" in entry) == bool(p.background), (code, p.key)
-    nl = json.loads((locales / "nl" / "plugins.json").read_text(encoding="utf-8"))
+    en = json.loads((locales / "en" / "plugins.json").read_text(encoding="utf-8"))
     for p in plugins.PLUGINS:
-        entry = nl["registry"][p.key]
+        entry = en["registry"][p.key]
         assert entry["name"] == p.name, p.key
         assert entry["description"] == p.description, p.key
         if p.background:
             assert entry["background"] == ", ".join(p.background), p.key
-    assert nl["categories"] == plugins.CATEGORIES
+    assert en["categories"] == plugins.CATEGORIES

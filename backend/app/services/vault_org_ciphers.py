@@ -24,6 +24,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import InvalidOperationError, NotFoundError, PermissionDeniedError
+from app.core.i18n import _
 from app.models import (
     VaultAccount,
     VaultAttachment,
@@ -76,7 +77,7 @@ class OrgCipherService:
         cols = await self.collections_of(cipher.id)
         perm = access.cipher_perm(cipher, cols)
         if perm is None:
-            raise NotFoundError("Item niet gevonden")
+            raise NotFoundError(_("Item not found"))
         return cipher, perm, cols
 
     async def _lock_org(self, org_id: UUID) -> datetime:
@@ -140,16 +141,16 @@ class OrgCipherService:
         try:
             oid = UUID(str(org_id))
         except ValueError as exc:
-            raise InvalidOperationError("Onbekende organisatie") from exc
+            raise InvalidOperationError(_("Unknown organization")) from exc
         access = await self.access(c)
         view = access.orgs.get(oid)
         if view is None:
-            raise NotFoundError("Organisatie niet gevonden")
+            raise NotFoundError(_("Organization not found"))
         editable = self._editable_collections(access, oid)
         if not collection_ids and not view.manager:
-            raise InvalidOperationError("Kies minstens één collectie.")
+            raise InvalidOperationError(_("Choose at least one collection."))
         if any(cid not in editable for cid in collection_ids):
-            raise PermissionDeniedError("Je mag niet bewerken in die collectie.")
+            raise PermissionDeniedError(_("You may not edit in that collection."))
         return oid, access
 
     async def _set_collections(self, cipher_id: UUID, collection_ids: list[UUID]) -> None:
@@ -194,7 +195,7 @@ class OrgCipherService:
     @staticmethod
     def _need_edit(perm: Perm) -> None:
         if perm.read_only:
-            raise PermissionDeniedError("Je mag dit item enkel bekijken.")
+            raise PermissionDeniedError(_("You may only view this item."))
 
     # --- acties -----------------------------------------------------------------------
 
@@ -208,7 +209,7 @@ class OrgCipherService:
         payload: dict[str, Any],
         archived_at: datetime | None,
     ) -> VaultCipher:
-        oid, _ = await self._check_target(c, org_id, collection_ids)
+        oid, _unused = await self._check_target(c, org_id, collection_ids)
         now = await self._lock_org(oid)
         cipher = VaultCipher(
             user_id=None,
@@ -244,9 +245,9 @@ class OrgCipherService:
 
         Bijlagen gaan mee als de client voor elke bijlage de naam en sleutel opnieuw versleuteld
         meestuurt (`attachments2`, zoals Bitwarden); de inhoud zelf blijft dezelfde blob."""
-        oid, _ = await self._check_target(c, org_id, collection_ids)
+        oid, _unused = await self._check_target(c, org_id, collection_ids)
         if not collection_ids:
-            raise InvalidOperationError("Kies minstens één collectie.")
+            raise InvalidOperationError(_("Choose at least one collection."))
         now = await self._lock_org(oid)
         cipher = (
             await self.db.execute(
@@ -256,7 +257,7 @@ class OrgCipherService:
             )
         ).scalar_one_or_none()
         if cipher is None:
-            raise NotFoundError("Item niet gevonden")
+            raise NotFoundError(_("Item not found"))
         if last_known_revision is not None and is_stale(cipher.revision_date, last_known_revision):
             raise StaleCipherError()
         now = await self._later_second(oid, cipher.revision_date, now)
@@ -270,8 +271,10 @@ class OrgCipherService:
                 continue
             if str(a.id) not in keys:
                 raise InvalidOperationError(
-                    "Dit item heeft bijlagen die je app niet opnieuw versleutelde voor de organisatie."
-                    " Werk je app bij, of verwijder eerst de bijlagen."
+                    _(
+                        "This item has attachments your app didn't re-encrypt for the organization. "
+                        "Update your app, or delete the attachments first."
+                    )
                 )
             check_enc_name(keys[str(a.id)][0])
             if keys[str(a.id)][1] is not None:
@@ -334,7 +337,7 @@ class OrgCipherService:
     ) -> VaultCipher:
         found = await self.find(c, cipher_id)
         assert found is not None
-        cipher, perm, _ = found
+        cipher, perm, _unused = found
         self._need_edit(perm)
         assert cipher.organization_id is not None
         now = await self._lock_org(cipher.organization_id)
@@ -364,11 +367,11 @@ class OrgCipherService:
         editable = self._editable_collections(access, cipher.organization_id)
         wanted = set(collection_ids)
         if wanted - editable - set(current):
-            raise PermissionDeniedError("Je mag niet bewerken in die collectie.")
+            raise PermissionDeniedError(_("You may not edit in that collection."))
         # Collecties die je niet mag bewerken, blijven zoals ze waren.
         new = (wanted & editable) | (set(current) - editable)
         if not new and not access.orgs[cipher.organization_id].manager:
-            raise InvalidOperationError("Een item moet in minstens één collectie staan.")
+            raise InvalidOperationError(_("An item must be in at least one collection."))
         now = await self._lock_org(cipher.organization_id)
         await self._set_collections(cipher.id, sorted(new, key=str))
         cipher.revision_date = now
@@ -385,7 +388,7 @@ class OrgCipherService:
             found = await self.find(c, cid)
             if found is None:
                 continue
-            cipher, perm, _ = found
+            cipher, perm, _unused = found
             self._need_edit(perm)
             assert cipher.organization_id is not None
             now = await self._lock_org(cipher.organization_id)
@@ -402,7 +405,7 @@ class OrgCipherService:
             found = await self.find(c, cid)
             if found is None:
                 continue
-            cipher, perm, _ = found
+            cipher, perm, _unused = found
             self._need_edit(perm)
             assert cipher.organization_id is not None
             org_id = cipher.organization_id
@@ -438,12 +441,12 @@ class OrgCipherService:
         access = await self.access(c)
         view = access.orgs.get(org_id)
         if view is None:
-            raise NotFoundError("Gedeelde kluis niet gevonden")
+            raise NotFoundError(_("Shared vault not found"))
         if not view.manager:
-            raise PermissionDeniedError("Enkel eigenaars en beheerders exporteren de hele gedeelde kluis.")
+            raise PermissionDeniedError(_("Only owners and administrators export the whole shared vault."))
         ciphers, cols = await visible_org_ciphers(self.db, access)
         ciphers = [x for x in ciphers if x.organization_id == org_id]
-        collections = [col for col, _ in access.collections.values() if col.organization_id == org_id]
+        collections = [col for col, _unused in access.collections.values() if col.organization_id == org_id]
         await self.audit.record(
             "vault.org_export",
             c.actor,

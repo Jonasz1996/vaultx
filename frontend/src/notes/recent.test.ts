@@ -1,6 +1,11 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Note } from "./model";
 import { RECENT_MAX, loadRecent, pushRecent, switcherItems } from "./recent";
+import { setLocale } from "../i18n";
+
+// These tests check the Dutch texts.
+beforeAll(() => setLocale("nl"));
+afterAll(() => setLocale("en"));
 
 function note(id: string, title: string, updated: string, folder = ""): Note {
   return { v: 1, id, title, folder, body: "", pinned: false, revision: 1, created_at: updated, updated_at: updated, deleted_at: null };

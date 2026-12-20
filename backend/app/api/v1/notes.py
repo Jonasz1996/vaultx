@@ -12,6 +12,7 @@ from app.api.deps import DbSession, MetaDep, OIDCDep, SettingsDep, current_princ
 from app.api.etag import NOT_MODIFIED, etag_matches, not_modified
 from app.core.config import Settings
 from app.core.errors import InvalidOperationError, NotFoundError, TooManyAttemptsError, VaultXError
+from app.core.i18n import _
 from app.models import AuditLog, VaultDevice
 from app.schemas.notes import (
     NoteChangesOut,
@@ -79,8 +80,13 @@ async def _throttle(db, settings: Settings, caller: VaultCaller) -> None:
         )
         await db.commit()
     raise TooManyAttemptsError(
-        f"Te veel aanvragen van dit toestel (max. {settings.notes_sync_rate_per_minute} per minuut). "
-        "Kijk het sync-interval van VaultX Sync na.",
+        _(
+            (
+                "Too many requests from this device (max. {notes_sync_rate_per_minute} per minute). Check "
+                "the sync interval of VaultX Sync."
+            ),
+            notes_sync_rate_per_minute=settings.notes_sync_rate_per_minute,
+        ),
         retry_after=wait,
     )
 
@@ -96,7 +102,7 @@ CurrentPrincipal = Annotated[Principal | VaultCaller, Depends(notes_caller)]
 
 def _enabled(settings: Settings) -> None:
     if not settings.vault_enabled:
-        raise NotFoundError("De kluis is uitgeschakeld op deze server")
+        raise NotFoundError(_("The vault is switched off on this server"))
 
 
 # Backlog 223: een client die de lijst al heeft, stuurt de ETag mee en krijgt 304 zonder inhoud. Nooit
@@ -104,8 +110,8 @@ def _enabled(settings: Settings) -> None:
 @router.get(
     "",
     response_model=list[NoteOut],
-    summary="Al mijn notities (versleuteld), ook in de prullenbak",
-    description="Met ETag: stuur die mee in If-None-Match en je krijgt 304 als er niets veranderde.",
+    summary="All my notes (encrypted), also in the trash",
+    description="With ETag: send it along in If-None-Match and you get 304 if nothing changed.",
     responses=NOT_MODIFIED,
 )
 async def list_notes(
@@ -124,10 +130,13 @@ async def list_notes(
 @router.get(
     "/changes",
     response_model=NoteChangesOut,
-    summary="Wat veranderde sinds de vorige keer (VaultX Sync)",
-    description="Zonder since, of met een since ouder dan 90 dagen: de hele lijst (full=true). Daarna "
-    "enkel wat veranderde, en de ids van wat definitief weg is. Stuur de cursor van het antwoord de "
-    "volgende keer mee als since. Een notitie kan twee keer meekomen; vergelijk de revisie.",
+    summary="What changed since last time (VaultX Sync)",
+    description=(
+        "Without since, or with a since older than 90 days: the whole list (full=true). "
+        "After that only what changed, and the ids of what's permanently gone. Send the "
+        "cursor from the answer as since next time. A note can come along twice; compare the "
+        "revision."
+    ),
 )
 async def note_changes(
     p: CurrentPrincipal, db: DbSession, settings: SettingsDep, since: str | None = None
@@ -138,10 +147,10 @@ async def note_changes(
         try:
             when = datetime.fromisoformat(since.replace(" ", "+"))
         except ValueError:
-            raise InvalidOperationError("since: gebruik de cursor van het vorige antwoord") from None
+            raise InvalidOperationError(_("since: use the cursor from the previous answer")) from None
         if when.tzinfo is None:
             raise InvalidOperationError(
-                "since: tijdzone ontbreekt; gebruik de cursor van het vorige antwoord"
+                _("since: time zone missing; use the cursor from the previous answer")
             )
     result = await NotesService(db).changes(p, when)
     return NoteChangesOut(
@@ -152,7 +161,7 @@ async def note_changes(
     )
 
 
-@router.post("", response_model=NoteOut, status_code=status.HTTP_201_CREATED, summary="Notitie aanmaken")
+@router.post("", response_model=NoteOut, status_code=status.HTTP_201_CREATED, summary="Create note")
 async def create_note(body: NoteCreate, p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> NoteOut:
     _enabled(settings)
     return NoteOut.model_validate(await NotesService(db).create(p, body))
@@ -162,7 +171,7 @@ async def create_note(body: NoteCreate, p: CurrentPrincipal, db: DbSession, sett
     "/import",
     response_model=list[NoteOut],
     status_code=status.HTTP_201_CREATED,
-    summary="Meerdere notities tegelijk aanmaken (import)",
+    summary="Create several notes at once (import)",
 )
 async def import_notes(
     body: NoteImport, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
@@ -174,7 +183,7 @@ async def import_notes(
 @router.post(
     "/report",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Een export of import van notities melden voor de auditlog (enkel aantallen)",
+    summary="Report an export or import of notes for the audit log (only counts)",
 )
 async def report_transfer(
     body: NoteTransferReport, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
@@ -182,7 +191,7 @@ async def report_transfer(
     _enabled(settings)
     await NotesService(db).report(p, body)
     if body.event == "export":
-        amount = f"{body.notes} notities, {body.attachments} bijlagen"
+        amount = _("{notes} notes, {attachments} attachments", notes=body.notes, attachments=body.attachments)
         ntfy.export_done(settings, "notities", p.user.id, amount)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -203,7 +212,7 @@ def _max_blob(settings: Settings) -> int:
 @router.get(
     "/sync-devices",
     response_model=list[SyncDeviceOut],
-    summary="Mijn toestellen met VaultX Sync (Obsidian) en hun versie",
+    summary="My devices with VaultX Sync (Obsidian) and their version",
     dependencies=[Depends(plugins.require("obsidian-sync"))],
 )
 async def sync_devices(p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> list[SyncDeviceOut]:
@@ -243,8 +252,8 @@ async def sync_devices(p: CurrentPrincipal, db: DbSession, settings: SettingsDep
 @router.get(
     "/files",
     response_model=NoteFilesOut,
-    summary="Mijn bijlagen (namen versleuteld, zonder inhoud)",
-    description="Met ETag: stuur die mee in If-None-Match en je krijgt 304 als er niets veranderde.",
+    summary="My attachments (names encrypted, without content)",
+    description="With ETag: send it along in If-None-Match and you get 304 if nothing changed.",
     responses=NOT_MODIFIED,
 )
 async def list_files(
@@ -271,9 +280,11 @@ async def list_files(
     "/files",
     response_model=NoteFileOut,
     status_code=status.HTTP_201_CREATED,
-    summary="Versleutelde bijlage opladen",
-    description="Body: de EncArrayBuffer als application/octet-stream. "
-    "Header X-VaultX-File-Name: de versleutelde bestandsnaam (EncString).",
+    summary="Upload an encrypted attachment",
+    description=(
+        "Body: the EncArrayBuffer as application/octet-stream. Header X-VaultX-File-Name: "
+        "the encrypted file name (EncString)."
+    ),
 )
 async def upload_file(
     request: Request,
@@ -286,16 +297,26 @@ async def upload_file(
     limit = _max_blob(settings)
     declared = request.headers.get("content-length")
     if declared and declared.isdigit() and int(declared) > limit:
-        raise FileTooLargeError(f"Een bijlage mag hoogstens {settings.vault_note_file_max_mb} MB zijn")
+        raise FileTooLargeError(
+            _(
+                "An attachment may be at most {vault_note_file_max_mb} MB",
+                vault_note_file_max_mb=settings.vault_note_file_max_mb,
+            )
+        )
     chunks: list[bytes] = []
     total = 0
     async for chunk in request.stream():
         total += len(chunk)
         if total > limit:
-            raise FileTooLargeError(f"Een bijlage mag hoogstens {settings.vault_note_file_max_mb} MB zijn")
+            raise FileTooLargeError(
+                _(
+                    "An attachment may be at most {vault_note_file_max_mb} MB",
+                    vault_note_file_max_mb=settings.vault_note_file_max_mb,
+                )
+            )
         chunks.append(chunk)
     if not total:
-        raise InvalidOperationError("Leeg bestand")
+        raise InvalidOperationError(_("Empty file"))
     f = await NotesService(db).upload(
         p, x_vaultx_file_name, b"".join(chunks), settings.vault_note_storage_mb * MiB
     )
@@ -304,7 +325,7 @@ async def upload_file(
 
 @router.get(
     "/files/{file_id}",
-    summary="Versleutelde bijlage ophalen",
+    summary="Fetch an encrypted attachment",
     response_class=Response,
     responses={200: {"content": {"application/octet-stream": {}}}},
 )
@@ -319,7 +340,7 @@ async def download_file(file_id: UUID, p: CurrentPrincipal, db: DbSession, setti
     )
 
 
-@router.delete("/files/{file_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Bijlage verwijderen")
+@router.delete("/files/{file_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Delete attachment")
 async def delete_file(file_id: UUID, p: CurrentPrincipal, db: DbSession) -> Response:
     await NotesService(db).delete_file(p, file_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -328,8 +349,10 @@ async def delete_file(file_id: UUID, p: CurrentPrincipal, db: DbSession) -> Resp
 @router.put(
     "/{note_id}",
     response_model=NoteOut,
-    summary="Notitie bewaren",
-    responses={409: {"description": "Intussen elders gewijzigd; `current` bevat de actuele versie"}},
+    summary="Save a note",
+    responses={
+        409: {"description": ("Changed elsewhere in the meantime; `current` contains the current version")}
+    },
 )
 async def update_note(note_id: UUID, body: NoteUpdate, p: CurrentPrincipal, db: DbSession):
     try:
@@ -346,22 +369,22 @@ async def update_note(note_id: UUID, body: NoteUpdate, p: CurrentPrincipal, db: 
     return NoteOut.model_validate(note)
 
 
-@router.post("/{note_id}/trash", response_model=NoteOut, summary="Naar de prullenbak")
+@router.post("/{note_id}/trash", response_model=NoteOut, summary="To the trash")
 async def trash_note(note_id: UUID, p: CurrentPrincipal, db: DbSession) -> NoteOut:
     return NoteOut.model_validate(await NotesService(db).trash(p, note_id))
 
 
-@router.post("/{note_id}/restore", response_model=NoteOut, summary="Terugzetten uit de prullenbak")
+@router.post("/{note_id}/restore", response_model=NoteOut, summary="Restore from the trash")
 async def restore_note(note_id: UUID, p: CurrentPrincipal, db: DbSession) -> NoteOut:
     return NoteOut.model_validate(await NotesService(db).restore(p, note_id))
 
 
-@router.delete("/{note_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Definitief verwijderen")
+@router.delete("/{note_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Delete permanently")
 async def delete_note(note_id: UUID, p: CurrentPrincipal, db: DbSession) -> Response:
     await NotesService(db).delete(p, note_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.get("/{note_id}/versions", response_model=list[NoteVersionOut], summary="Eerdere versies")
+@router.get("/{note_id}/versions", response_model=list[NoteVersionOut], summary="Earlier versions")
 async def note_versions(note_id: UUID, p: CurrentPrincipal, db: DbSession) -> list[NoteVersionOut]:
     return [NoteVersionOut.model_validate(v) for v in await NotesService(db).history(p, note_id)]

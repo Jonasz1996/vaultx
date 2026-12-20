@@ -34,6 +34,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.db import get_sessionmaker
+from app.core.i18n import _
 from app.models import AuthentikProtection, DiscoveredHost, NpmChange, NpmChangeStatus, NpmConnection
 from app.services import job_runs
 from app.services.audit import AuditService
@@ -54,7 +55,7 @@ async def vaultx_protected(db: AsyncSession, hosts: list[DiscoveredHost]) -> set
     if not hosts:
         return set()
     pairs = {(h.connection_id, h.npm_id): h.id for h in hosts}
-    conns = {c for c, _ in pairs}
+    conns = {c for c, _unused in pairs}
     out: set = set()
     for c, n in (
         await db.execute(
@@ -99,15 +100,22 @@ def target_for(conn: NpmConnection, host: DiscoveredHost) -> ProbeTarget | None:
 def judge(result: ProbeResult, protected: bool) -> tuple[str, str]:
     """(soort, uitleg) voor één controle."""
     if result.error:
-        return "down", f"niet bereikbaar ({result.error})"
+        return "down", _("not reachable ({error})", error=result.error)
     if result.maintenance_page:
-        return "maintenance", f"onderhoudspagina (503, Retry-After {result.retry_after})"
+        return "maintenance", _(
+            "maintenance page (503, Retry-After {retry_after})", retry_after=result.retry_after
+        )
     if result.server_error:
-        return "error", f"geeft {result.status}: nginx bereikt de app of de Authentik-outpost niet"
+        return "error", _(
+            "returns {status}: nginx doesn't reach the app or the Authentik outpost", status=result.status
+        )
     if protected and not result.authentik_redirect:
         return (
             "unprotected",
-            f"Authentik-bescherming werkt niet: een bezoeker zonder sessie krijgt {result.summary()}",
+            _(
+                "Authentik protection doesn't work: a visitor without a session gets {value}",
+                value=result.summary(),
+            ),
         )
     return "ok", result.summary()
 
@@ -199,7 +207,7 @@ async def check_due_hosts(settings: Settings, prober: Prober | None = None) -> i
                 if await _check_one(host_id, cutoff, prober):
                     done += 1
             except Exception:
-                log.exception("Controle van host %s mislukt", host_id)
+                log.exception("Check of host %s failed", host_id)
 
     await asyncio.gather(*(one(h) for h in due))
     return done
@@ -227,7 +235,7 @@ async def run_monitor(settings: Settings, prober: Prober | None = None) -> None:
                 async with job_runs.track("app-bewaking"):
                     await check_due_hosts(settings, prober)
         except Exception:
-            log.exception("App-bewaking: ronde mislukt")
+            log.exception("App monitoring: round failed")
         await asyncio.sleep(period)
 
 

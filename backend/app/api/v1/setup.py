@@ -24,23 +24,27 @@ class SetupStatusOut(BaseModel):
 
 class NpmQuickSetup(BaseModel):
     base_url: str = Field(max_length=2048, examples=["http://192.168.1.5:81"])
-    identity: str = Field(min_length=1, max_length=320, description="E-mailadres van het NPM-account")
-    secret: str = Field(min_length=1, max_length=1024, description="Wachtwoord; wordt nooit teruggegeven")
+    identity: str = Field(min_length=1, max_length=320, description="E-mail address of the NPM account")
+    secret: str = Field(min_length=1, max_length=1024, description="Password; never returned")
     verify_tls: bool = True
     organization_id: UUID | None = Field(
-        None, description="Leeg = de eerste organisatie, of er een maken ('Home', of 'Thuis' in het Nederlands)"
+        None, description="Empty = the first organization, or create one ('Home', or 'Thuis' in Dutch)"
     )
 
 
 class NpmQuickSetupOut(BaseModel):
     organization_id: UUID
     organization_created: bool
-    organization_name: str = Field("", description="Naam van de organisatie als VaultX ze koos of maakte")
+    organization_name: str = Field("", description="Name of the organization VaultX chose or created")
     connection_id: UUID
     sync: SyncResultOut
 
 
-@router.get("/status", response_model=SetupStatusOut, summary="Is er al een organisatie, NPM-koppeling, app?")
+@router.get(
+    "/status",
+    response_model=SetupStatusOut,
+    summary=("Is there already an organization, NPM connection, app?"),
+)
 async def status(p: CurrentPrincipal, db: DbSession) -> SetupStatusOut:
     s = await setup_status(db)
     return SetupStatusOut(
@@ -55,8 +59,8 @@ async def status(p: CurrentPrincipal, db: DbSession) -> SetupStatusOut:
     "/npm",
     response_model=NpmQuickSetupOut,
     status_code=201,
-    summary="NPM koppelen en meteen de catalogus vullen",
-    responses={422: {"description": "NPM aanvaardt de gegevens niet; er is niets bewaard"}},
+    summary="Connect NPM and fill the catalog right away",
+    responses={422: {"description": "NPM doesn't accept the details; nothing was saved"}},
 )
 async def quick_npm(
     body: NpmQuickSetup, p: CurrentPrincipal, db: DbSession, settings: SettingsDep, request: Request

@@ -2,6 +2,7 @@
 // scherm komt (backlog 267): zo zit het niet in de download van Mijn kluis. De sleutel staat er altijd
 // als tekst naast, dus ook zonder QR-code kan je verder.
 import { useEffect, useState } from "react";
+import { t } from "../i18n";
 
 export function QrCode({ text, alt, className, size }: { text: string; alt: string; className?: string; size?: number }) {
   const [src, setSrc] = useState<{ text: string; url: string } | null>(null);
@@ -22,5 +23,5 @@ export function QrCode({ text, alt, className, size }: { text: string; alt: stri
     };
   }, [text]);
   if (src?.text === text) return <img className={className} src={src.url} alt={alt} width={size} height={size} />;
-  return <p className="muted small">{failed ? "De QR-code laadde niet: typ de sleutel over." : "QR-code laden…"}</p>;
+  return <p className="muted small">{failed ? t("ui.qrCode.theQrCodeDidnT") : t("ui.qrCode.loadingQrCode")}</p>;
 }

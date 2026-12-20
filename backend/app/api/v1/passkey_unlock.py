@@ -12,6 +12,7 @@ from fastapi import APIRouter, Response, status
 
 from app.api.deps import CurrentPrincipal, DbSession, SettingsDep
 from app.core.errors import PermissionDeniedError
+from app.core.i18n import _
 from app.schemas.vault import (
     UnlockPasskeyAdd,
     UnlockPasskeyChallenge,
@@ -29,10 +30,10 @@ router = APIRouter(prefix="/me/vault/unlock-passkeys", tags=["vault"])
 
 def _browser(p: Principal) -> None:
     if p.auth_method != "session":
-        raise PermissionDeniedError("Enkel in de browser, met een VaultX-sessie.")
+        raise PermissionDeniedError(_("Only in the browser, with a VaultX session."))
 
 
-@router.get("", response_model=list[UnlockPasskeyOut], summary="Mijn passkeys om de kluis te ontgrendelen")
+@router.get("", response_model=list[UnlockPasskeyOut], summary="My passkeys to unlock the vault")
 async def list_passkeys(p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> list[UnlockPasskeyOut]:
     return [
         UnlockPasskeyOut.model_validate(c)
@@ -43,7 +44,7 @@ async def list_passkeys(p: CurrentPrincipal, db: DbSession, settings: SettingsDe
 @router.post(
     "/options",
     response_model=UnlockPasskeyOptions,
-    summary="Passkey koppelen, stap 1 (master password en, als die aan staat, de tweede stap)",
+    summary="Link a passkey, step 1 (master password and, if it's on, the second step)",
 )
 async def registration_options(
     body: UnlockPasskeyStart, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
@@ -62,7 +63,7 @@ async def registration_options(
     "",
     response_model=UnlockPasskeyOut,
     status_code=status.HTTP_201_CREATED,
-    summary="Passkey koppelen, stap 2: de passkey en de user key die de browser ermee inpakte",
+    summary="Link a passkey, step 2: the passkey and the user key the browser wrapped with it",
 )
 async def add_passkey(
     body: UnlockPasskeyAdd, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
@@ -72,7 +73,7 @@ async def add_passkey(
     return UnlockPasskeyOut.model_validate(cred)
 
 
-@router.delete("/{passkey_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Passkey weghalen")
+@router.delete("/{passkey_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Remove a passkey")
 async def remove_passkey(
     passkey_id: UUID, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
 ) -> Response:
@@ -84,7 +85,7 @@ async def remove_passkey(
 @router.post(
     "/challenge",
     response_model=UnlockPasskeyChallenge,
-    summary="Opties om te ontgrendelen (navigator.credentials.get met PRF)",
+    summary="Options to unlock (navigator.credentials.get with PRF)",
 )
 async def challenge(p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> UnlockPasskeyChallenge:
     _browser(p)
@@ -94,7 +95,7 @@ async def challenge(p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -
 @router.post(
     "/unlock",
     response_model=UnlockPasskeyOpened,
-    summary="Ontgrendelen voor Notities en de Configs-kluis: de ingepakte user key",
+    summary="Unlock for Notes and the Configs vault: the wrapped user key",
 )
 async def unlock(
     body: UnlockPasskeyOpen, p: CurrentPrincipal, db: DbSession, settings: SettingsDep

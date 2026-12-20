@@ -9,6 +9,7 @@ import { Members } from "../components/Members";
 import { ErrorBox, Loading, Modal, PageHeader } from "../components/ui";
 import { AuthentikGroupCard } from "../components/authentikGroup";
 import { InviteCard } from "../components/authentikInvites";
+import { t as tx } from "../i18n";
 
 export function TeamDetailPage() {
   const { orgId = "", teamId = "" } = useParams();
@@ -45,7 +46,7 @@ export function TeamDetailPage() {
         title={t.name}
         subtitle={
           <>
-            Team in <Link to={`/organizations/${orgId}`}>{org.data?.name ?? "organisatie"}</Link> ·{" "}
+            Team in <Link to={`/organizations/${orgId}`}>{org.data?.name ?? tx("ui.teamDetail.organization")}</Link> ·{" "}
             <span className="mono">
               {org.data?.slug}/{t.slug}
             </span>
@@ -56,27 +57,27 @@ export function TeamDetailPage() {
           <>
             {manageTeam && (
               <button className="btn" onClick={() => setEditing(true)}>
-                Bewerken
+                {tx("ui.teamDetail.edit")}
               </button>
             )}
             {canManageOrg(me, orgId) && (
               <button
                 className="btn btn-danger"
                 onClick={() => {
-                  if (confirm(`Team '${t.name}' verwijderen?`)) remove.mutate();
+                  if (confirm(tx("ui.teamDetail.deleteTeamName", { name: t.name }))) remove.mutate();
                 }}
               >
-                Verwijderen
+                {tx("ui.teamDetail.delete")}
               </button>
             )}
           </>
         }
       />
       <ErrorBox error={remove.error} />
-      <Members basePath={base} roles={["maintainer", "member"]} canManage={manageTeam} title="Teamleden" />
+      <Members basePath={base} roles={["maintainer", "member"]} canManage={manageTeam} title={tx("ui.teamDetail.teamMembers")} />
       {canManageOrg(me, orgId) && <AuthentikGroupCard orgId={orgId} teamId={teamId} />}
       {canManageOrg(me, orgId) && invitesOn && <InviteCard orgId={orgId} teamId={teamId} />}
-      <Modal title="Team bewerken" open={editing} onClose={() => setEditing(false)}>
+      <Modal title={tx("ui.teamDetail.editTeam")} open={editing} onClose={() => setEditing(false)}>
         <EntityForm
           editing
           initial={{ name: t.name, slug: t.slug, description: t.description ?? "" }}

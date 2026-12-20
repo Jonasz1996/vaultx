@@ -96,7 +96,7 @@ def _collection_out(c, counts) -> CollectionOut:
 
 
 @router.get(
-    "/collections", response_model=list[CollectionOut], summary="Mijn collecties (plat, met parent_id)"
+    "/collections", response_model=list[CollectionOut], summary="My collections (flat, with parent_id)"
 )
 async def list_collections(p: CurrentPrincipal, db: DbSession) -> list[CollectionOut]:
     cols, counts = await LinksService(db).collections(p)
@@ -107,14 +107,14 @@ async def list_collections(p: CurrentPrincipal, db: DbSession) -> list[Collectio
     "/collections",
     response_model=CollectionOut,
     status_code=status.HTTP_201_CREATED,
-    summary="Collectie aanmaken",
+    summary="Create collection",
 )
 async def create_collection(body: CollectionIn, p: CurrentPrincipal, db: DbSession) -> CollectionOut:
     return CollectionOut.model_validate(await LinksService(db).create_collection(p, body))
 
 
 @router.patch(
-    "/collections/{collection_id}", response_model=CollectionOut, summary="Collectie wijzigen of verplaatsen"
+    "/collections/{collection_id}", response_model=CollectionOut, summary="Change or move a collection"
 )
 async def update_collection(
     collection_id: UUID, body: CollectionUpdate, p: CurrentPrincipal, db: DbSession
@@ -128,29 +128,27 @@ async def update_collection(
 @router.delete(
     "/collections/{collection_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Collectie verwijderen, met haar subcollecties en links",
+    summary="Delete a collection, with its subcollections and links",
 )
 async def delete_collection(collection_id: UUID, p: CurrentPrincipal, db: DbSession) -> Response:
     await LinksService(db).delete_collection(p, collection_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.get("/tags", response_model=list[TagOut], summary="Mijn tags met het aantal links")
+@router.get("/tags", response_model=list[TagOut], summary="My tags with the number of links")
 async def list_tags(p: CurrentPrincipal, db: DbSession) -> list[TagOut]:
     return [TagOut(id=t.id, name=t.name, link_count=n) for t, n in await LinksService(db).tags(p)]
 
 
 @router.patch(
-    "/tags/{tag_id}", response_model=TagOut, summary="Tag hernoemen (samenvoegen als de naam al bestaat)"
+    "/tags/{tag_id}", response_model=TagOut, summary="Rename a tag (merge if the name already exists)"
 )
 async def rename_tag(tag_id: UUID, body: TagRename, p: CurrentPrincipal, db: DbSession) -> TagOut:
     t = await LinksService(db).rename_tag(p, tag_id, body.name)
     return TagOut(id=t.id, name=t.name)
 
 
-@router.delete(
-    "/tags/{tag_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Tag verwijderen (links blijven)"
-)
+@router.delete("/tags/{tag_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Delete a tag (links stay)")
 async def delete_tag(tag_id: UUID, p: CurrentPrincipal, db: DbSession) -> Response:
     await LinksService(db).delete_tag(p, tag_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -159,7 +157,7 @@ async def delete_tag(tag_id: UUID, p: CurrentPrincipal, db: DbSession) -> Respon
 @router.post(
     "/import",
     response_model=ImportResult,
-    summary="Links importeren (Linkwarden- of VaultX-JSON, bladwijzers, CSV van Raindrop.io of Pocket)",
+    summary="Import links (Linkwarden or VaultX JSON, bookmarks, CSV from Raindrop.io or Pocket)",
 )
 async def import_links(body: LinkImportIn, p: CurrentPrincipal, db: DbSession) -> ImportResult:
     # Een bestand van tientallen MB parsen mag de andere verzoeken niet ophouden.
@@ -170,7 +168,7 @@ async def import_links(body: LinkImportIn, p: CurrentPrincipal, db: DbSession) -
 @router.post(
     "/bulk",
     response_model=LinkBulkResult,
-    summary="Meerdere links tegelijk verplaatsen, taggen, vastpinnen of verwijderen",
+    summary="Move, tag, pin or delete several links at once",
 )
 async def bulk_links(body: LinkBulk, p: CurrentPrincipal, db: DbSession) -> LinkBulkResult:
     """Backlog 210 (Links > Selecteren). Alles of niets: is één link niet (meer) van jou, dan 404 en
@@ -178,7 +176,7 @@ async def bulk_links(body: LinkBulk, p: CurrentPrincipal, db: DbSession) -> Link
     return LinkBulkResult(changed=await LinksService(db).bulk(p, body))
 
 
-@router.get("/export", summary="Alle links en collecties als JSON")
+@router.get("/export", summary="All links and collections as JSON")
 async def export_links(p: CurrentPrincipal, db: DbSession) -> Response:
     body = json.dumps(await LinksService(db).export(p), ensure_ascii=False, indent=2)
     return Response(
@@ -188,7 +186,9 @@ async def export_links(p: CurrentPrincipal, db: DbSession) -> Response:
     )
 
 
-@router.get("/quick", response_model=QuickLinks, summary="Alle links compact, voor de snelkiezer (Ctrl+O)")
+@router.get(
+    "/quick", response_model=QuickLinks, summary=("All links compact, for the quick switcher (Ctrl+O)")
+)
 async def quick_links(p: CurrentPrincipal, db: DbSession) -> QuickLinks:
     """Titel, adres, tags, collectie en vastgepind van al je links (de nieuwste QUICK_MAX), zodat de
     snelkiezer meteen zoekt terwijl je typt. Geen beschrijving, tekst of archieven."""
@@ -196,7 +196,7 @@ async def quick_links(p: CurrentPrincipal, db: DbSession) -> QuickLinks:
     return QuickLinks(items=[QuickLink(**i) for i in items], truncated=truncated)
 
 
-@router.get("", response_model=LinkPage, summary="Links zoeken en filteren")
+@router.get("", response_model=LinkPage, summary="Search and filter links")
 async def list_links(
     p: CurrentPrincipal,
     db: DbSession,
@@ -204,23 +204,22 @@ async def list_links(
         None,
         max_length=500,
         description=(
-            "Elk woord moet ergens staan: in titel, URL, beschrijving of tags (een stuk van een woord "
-            "volstaat), in de tekst van de pagina (het begin van een woord, met het stukje tekst "
-            "rond de treffer in `snippet`) of in een markering (plugin links-markeringen, in "
-            "`highlight_match`)"
+            "Every word must appear somewhere: in title, URL, description or tags (part of a word is "
+            "enough), in the text of the page (the start of a word, with the bit of text around the "
+            "match in `snippet`) or in a highlight (plugin links-markeringen, in `highlight_match`)"
         ),
     ),
     collection_id: UUID | None = None,
-    unsorted: bool = Query(False, description="Enkel links zonder collectie"),
+    unsorted: bool = Query(False, description="Only links without a collection"),
     tag: str | None = Query(None, max_length=100),
     pinned: bool | None = None,
-    broken: bool = Query(False, description="Enkel kapotte links (plugin links-controle)"),
+    broken: bool = Query(False, description="Only broken links (plugin links-controle)"),
     reading: ReadingView | None = Query(
         None,
         description=(
-            "Plugin links-leeslijst: `later` = de leeslijst (op Later lezen gezet en nog niet gelezen), "
-            "`read` = gelezen. Nieuwste en Oudste eerst gaan dan op wanneer de link erop kwam of gelezen "
-            "werd"
+            "Plugin links-leeslijst: `later` = the reading list (put on Read later and not read "
+            "yet), `read` = read. Newest and Oldest first then go by when the link was put on it or "
+            "read"
         ),
     ),
     sort: LinkSort = "newest",
@@ -249,12 +248,12 @@ async def list_links(
     return LinkPage(items=out, total=total, limit=limit, offset=offset)
 
 
-@router.post("", response_model=LinkOut, status_code=status.HTTP_201_CREATED, summary="Link opslaan")
+@router.post("", response_model=LinkOut, status_code=status.HTTP_201_CREATED, summary="Save a link")
 async def create_link(body: LinkIn, p: CurrentPrincipal, db: DbSession) -> LinkOut:
     return (await _links_out(db, [await LinksService(db).create(p, body)]))[0]
 
 
-@router.get("/{link_id}", response_model=LinkOut, summary="Eén link")
+@router.get("/{link_id}", response_model=LinkOut, summary="One link")
 async def get_link(link_id: UUID, p: CurrentPrincipal, db: DbSession) -> LinkOut:
     return (await _links_out(db, [await LinksService(db).get(p, link_id)]))[0]
 
@@ -264,7 +263,7 @@ async def update_link(link_id: UUID, body: LinkUpdate, p: CurrentPrincipal, db: 
     return (await _links_out(db, [await LinksService(db).update(p, link_id, body)]))[0]
 
 
-@router.delete("/{link_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Link verwijderen")
+@router.delete("/{link_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Delete link")
 async def delete_link(link_id: UUID, p: CurrentPrincipal, db: DbSession) -> Response:
     await LinksService(db).delete(p, link_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -272,7 +271,7 @@ async def delete_link(link_id: UUID, p: CurrentPrincipal, db: DbSession) -> Resp
 
 @router.get(
     "/{link_id}/archives/{kind}",
-    summary="Gearchiveerde versie (screenshot, pdf, leesbare versie, volledige pagina)",
+    summary="Archived version (screenshot, pdf, readable version, full page)",
     response_class=Response,
 )
 async def get_archive(

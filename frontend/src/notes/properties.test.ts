@@ -1,7 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { hasProperty, propertyNames, readProperties, removeProperty, scalarText, serializeProperty, setProperty } from "./properties";
 import { inferType, parseTypes, typesFileWith } from "./propertyTypes";
 import { parseYaml } from "./yaml";
+import { setLocale } from "../i18n";
+
+// These tests check the Dutch texts.
+beforeAll(() => setLocale("nl"));
+afterAll(() => setLocale("en"));
 
 const NOTE = [
   "---",

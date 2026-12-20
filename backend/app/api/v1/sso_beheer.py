@@ -37,7 +37,7 @@ class AutofillIn(BaseModel):
 
 @router.get(
     "/sso-beheer",
-    summary="SSO-beheer: per app de SSO-methode, Authentik-app, autofill-account en noodlogin",
+    summary="SSO management: per app the SSO method, Authentik app, autofill account and emergency login",
 )
 async def overview(p: CurrentPrincipal, svc: BeheerDep, organization_id: UUID | None = None):
     return await svc.overview(p, organization_id)
@@ -73,7 +73,7 @@ class CheckIn(BaseModel):
 
 @router.post(
     "/sso-beheer/check",
-    summary="Werkt de SSO? Per Authentik-app: provider, discovery/metadata, outpost, groep, app bereikbaar",
+    summary="Does SSO work? Per Authentik app: provider, discovery/metadata, outpost, group, app reachable",
 )
 async def check(p: CurrentPrincipal, svc: BeheerDep, data: CheckIn | None = None):
     return await svc.check(p, data.slugs if data else None)
@@ -81,7 +81,7 @@ async def check(p: CurrentPrincipal, svc: BeheerDep, data: CheckIn | None = None
 
 @router.post(
     "/sso-beheer/authentik/{slug}/preview",
-    summary="Dry-run: wat VaultX in Authentik zou aanpassen voor deze app (wijzigt niets)",
+    summary="Dry run: what VaultX would change in Authentik for this app (changes nothing)",
 )
 async def preview_authentik(
     slug: str,
@@ -98,7 +98,7 @@ async def preview_authentik(
 
 @router.put(
     "/sso-beheer/authentik/{slug}",
-    summary="In Authentik aanpassen: adres, redirect URI's, external host, groepen (de app zelf niet)",
+    summary="Change in Authentik: address, redirect URIs, external host, groups (not the app itself)",
 )
 async def change_authentik(
     slug: str,
@@ -115,7 +115,7 @@ async def change_authentik(
 
 @router.post(
     "/sso-beheer/pictogrammen/preview",
-    summary="Dry-run: welke apps in Authentik zonder pictogram dat van VaultX krijgen (wijzigt niets)",
+    summary="Dry run: which apps in Authentik without an icon would get one from VaultX (changes nothing)",
 )
 async def preview_icons(
     p: CurrentPrincipal, svc: BeheerDep, request: Request, db: DbSession, settings: SettingsDep
@@ -125,7 +125,7 @@ async def preview_icons(
 
 @router.put(
     "/sso-beheer/pictogrammen",
-    summary="Apps in Authentik zonder pictogram het pictogram van VaultX geven (een eigen pictogram blijft)",
+    summary="Give apps in Authentik without an icon the VaultX icon (an own icon stays)",
 )
 async def set_icons(
     p: CurrentPrincipal, svc: BeheerDep, request: Request, db: DbSession, settings: SettingsDep
@@ -133,14 +133,14 @@ async def set_icons(
     return await svc.icons(p, apply=True, icon_for=icon_resolver(request, db, settings))
 
 
-@router.put(base, summary="Authentik-app (slug) en notitie bij een app vastleggen")
+@router.put(base, summary="Record the Authentik app (slug) and a note for an app")
 async def set_app(org_id: UUID, app_id: UUID, data: SsoAppIn, p: CurrentPrincipal, svc: BeheerDep):
     return await svc.set_app(p, org_id, app_id, data.authentik_slug, data.notes)
 
 
 @router.put(
     base + "/autofill",
-    summary="Welk kluisitem VaultX Invuller op deze app invult (enkel het id, per gebruiker)",
+    summary="Which vault item VaultX Invuller fills in on this app (only the id, per user)",
 )
 async def set_autofill(org_id: UUID, app_id: UUID, data: AutofillIn, p: CurrentPrincipal, svc: BeheerDep):
     return await svc.set_autofill(p, org_id, app_id, data.cipher_id)

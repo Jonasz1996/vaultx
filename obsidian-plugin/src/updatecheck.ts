@@ -5,6 +5,7 @@
 // geen antwoord binnen 5 s, of iets anders dan versie.json (een oudere VaultX), dan zegt het niets.
 
 import type { Http } from "./api";
+import { pt } from "./texts";
 
 export interface ReleaseFile {
   sha256: string;
@@ -77,14 +78,14 @@ export function updateNotice(tool: Tool, current: string, server: string, releas
   const { dir, file } = DOWNLOADS[tool];
   const sha = release.files[file]?.sha256;
   return (
-    `Nieuwe versie ${release.version} van ${tool} (je hebt ${current}): download ${server}${dir}/${file}` +
-    `${sha ? ` (sha256 ${sha})` : ""} en start opnieuw.`
+    pt("updatecheck.newVersionVersionOfTool", { version: release.version, tool, current, server, dir, file }) +
+    pt("updatecheck.wordAndStartAgain", { word: sha ? ` (sha256 ${sha})` : "" })
   );
 }
 
 /** Wat --version toont: de versie, en met een server erbij of die een nieuwere heeft. */
 export function versionReport(tool: Tool, current: string, server: string | null, release: ReleaseInfo | null): string {
   if (!server) return current;
-  if (!release) return `${current}\nKon op ${server} niet nakijken of er een nieuwere versie is.`;
-  return `${current}\n${updateNotice(tool, current, server, release) ?? `Dit is de nieuwste versie op ${server}.`}`;
+  if (!release) return pt("updatecheck.currentCouldNotCheckOn", { current, server });
+  return `${current}\n${updateNotice(tool, current, server, release) ?? pt("updatecheck.thisIsTheNewestVersion", { server })}`;
 }

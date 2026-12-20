@@ -204,7 +204,8 @@ async def test_doctor_lists_disabled_and_waiting_plugins(admin):
         found = await doctor._plugins(db, get_settings())
     assert all(f.level == doctor.INFO for f in found)
     text = " | ".join(f.message for f in found)
-    assert "LDAP-outpost staat aan maar werkt niet: wacht op authentik" in text
+    # De naam van de plugin is die uit PLUGINS (Engels); de webinterface vertaalt namen enkel op Plugins.
+    assert "LDAP outpost staat aan maar werkt niet: wacht op authentik" in text
     assert "Uitgeschakeld: authentik" in text
 
 

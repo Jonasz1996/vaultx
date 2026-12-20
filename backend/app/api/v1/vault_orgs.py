@@ -13,6 +13,7 @@ from fastapi import APIRouter, Response, status
 from pydantic import BaseModel, Field, field_validator
 
 from app.api.deps import CurrentPrincipal, DbSession
+from app.core.i18n import _
 from app.schemas.vault import ENC_STRING_TYPE2
 from app.services.vault_orgs import VaultOrgService
 
@@ -24,13 +25,13 @@ ENC_STRING_TYPE4 = re.compile(r"^4\.[A-Za-z0-9+/]+=*$")
 
 def _type4(v: str) -> str:
     if not ENC_STRING_TYPE4.match(v) or len(v) > 2000:
-        raise ValueError("Verwacht een met RSA versleutelde sleutel (EncString type 4)")
+        raise ValueError(_("Expected an RSA-encrypted key (EncString type 4)"))
     return v
 
 
 def _type2(v: str) -> str:
     if not ENC_STRING_TYPE2.match(v) or len(v) > 2000:
-        raise ValueError("Verwacht een versleutelde naam (EncString type 2)")
+        raise ValueError(_("Expected an encrypted name (EncString type 2)"))
     return v
 
 
@@ -63,12 +64,12 @@ class CollectionIn(BaseModel):
     _n = field_validator("name")(_type2)
 
 
-@router.get("", summary="Mijn gedeelde kluizen (organisaties)")
+@router.get("", summary="My shared vaults (organizations)")
 async def overview(p: CurrentPrincipal, db: DbSession) -> list[dict[str, Any]]:
     return await VaultOrgService(db).overview(p)
 
 
-@router.post("/{org_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Gedeelde kluis aanzetten")
+@router.post("/{org_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Enable shared vault")
 async def enable(org_id: UUID, body: EnableIn, p: CurrentPrincipal, db: DbSession) -> Response:
     await VaultOrgService(db).enable(p, org_id, body.key, body.collection_name)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -77,7 +78,7 @@ async def enable(org_id: UUID, body: EnableIn, p: CurrentPrincipal, db: DbSessio
 @router.post(
     "/{org_id}/members/{user_id}/confirm",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Lid bevestigen: de organisatiesleutel voor hem versleuteld",
+    summary="Confirm member: the organization key encrypted for them",
 )
 async def confirm(
     org_id: UUID, user_id: UUID, body: ConfirmIn, p: CurrentPrincipal, db: DbSession
@@ -86,7 +87,7 @@ async def confirm(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.post("/{org_id}/collections", status_code=status.HTTP_201_CREATED, summary="Collectie maken")
+@router.post("/{org_id}/collections", status_code=status.HTTP_201_CREATED, summary="Create a collection")
 async def create_collection(
     org_id: UUID, body: CollectionIn, p: CurrentPrincipal, db: DbSession
 ) -> dict[str, str]:
@@ -96,7 +97,7 @@ async def create_collection(
     return {"id": str(c.id)}
 
 
-@router.put("/{org_id}/collections/{collection_id}", summary="Collectie wijzigen (naam en toegang)")
+@router.put("/{org_id}/collections/{collection_id}", summary="Change a collection (name and access)")
 async def update_collection(
     org_id: UUID, collection_id: UUID, body: CollectionIn, p: CurrentPrincipal, db: DbSession
 ) -> dict[str, str]:
@@ -109,7 +110,7 @@ async def update_collection(
 @router.delete(
     "/{org_id}/collections/{collection_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Collectie verwijderen",
+    summary="Delete collection",
 )
 async def delete_collection(
     org_id: UUID, collection_id: UUID, p: CurrentPrincipal, db: DbSession

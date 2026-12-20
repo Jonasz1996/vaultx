@@ -26,7 +26,7 @@ from app.services.webauthn import rp_id
 router = APIRouter(prefix="/me", tags=["me"])
 
 
-@router.get("", response_model=MeOut, summary="Ingelogde gebruiker met lidmaatschappen")
+@router.get("", response_model=MeOut, summary="Logged-in user with memberships")
 async def me(p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> MeOut:
     svc = UserService(db, settings)
     second = p.user.login_totp_secret is not None
@@ -43,18 +43,22 @@ async def me(p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> MeOut
 
 class LocaleIn(BaseModel):
     locale: str | None = Field(
-        default=None, pattern=r"^[a-z]{2}(-[A-Z]{2})?$", description="Taalcode, of null = standaardtaal"
+        default=None,
+        pattern=r"^[a-z]{2}(-[A-Z]{2})?$",
+        description=("Language code, or null = default language"),
     )
 
 
-@router.put("/locale", summary="Mijn taal voor de webinterface (null = standaardtaal van de installatie)")
+@router.put(
+    "/locale", summary=("My language for the web interface (null = default language of the installation)")
+)
 async def set_locale(data: LocaleIn, p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> dict:
     p.user.locale = data.locale
     await db.commit()
     return {"locale": data.locale, "default_locale": settings.default_locale}
 
 
-@router.get("/sessions", response_model=list[SessionOut], summary="Mijn actieve sessies")
+@router.get("/sessions", response_model=list[SessionOut], summary="My active sessions")
 async def my_sessions(p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> list[SessionOut]:
     sessions = await UserService(db, settings).list_sessions(p, p.user.id)
     return [
@@ -62,7 +66,7 @@ async def my_sessions(p: CurrentPrincipal, db: DbSession, settings: SettingsDep)
     ]
 
 
-@router.post("/password", summary="Mijn VaultX-wachtwoord wijzigen")
+@router.post("/password", summary="Change my VaultX password")
 async def change_my_password(
     data: PasswordChange, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
 ) -> dict:
@@ -73,7 +77,7 @@ async def change_my_password(
 # --- Beveiligingssleutels als tweede stap na het VaultX-wachtwoord ---------------------
 
 
-@router.get("/security-keys", response_model=LoginKeyStatus, summary="Mijn sleutels voor het wachtwoordlogin")
+@router.get("/security-keys", response_model=LoginKeyStatus, summary="My keys for the password login")
 async def my_security_keys(p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> LoginKeyStatus:
     keys = await LoginSecurityKeyService(db, settings).keys(p.user.id)
     return LoginKeyStatus(
@@ -88,7 +92,7 @@ async def my_security_keys(p: CurrentPrincipal, db: DbSession, settings: Setting
 @router.post(
     "/security-keys/options",
     response_model=SecurityKeyOptions,
-    summary="Sleutel koppelen, stap 1 (na controle van je wachtwoord)",
+    summary="Link a key, step 1 (after checking your password)",
 )
 async def security_key_options(
     body: LoginKeyStart, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
@@ -100,7 +104,7 @@ async def security_key_options(
     "/security-keys",
     response_model=SecurityKeyAdded,
     status_code=status.HTTP_201_CREATED,
-    summary="Sleutel koppelen, stap 2; geeft de herstelcode bij de eerste sleutel",
+    summary="Link a key, step 2; returns the recovery code with the first key",
 )
 async def add_security_key(
     body: SecurityKeyAdd, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
@@ -112,7 +116,7 @@ async def add_security_key(
 @router.post(
     "/security-keys/challenge",
     response_model=SecurityKeyOptions,
-    summary="Opties om met een gekoppelde sleutel te bevestigen",
+    summary="Options to confirm with a linked key",
 )
 async def security_key_challenge(
     p: CurrentPrincipal, db: DbSession, settings: SettingsDep
@@ -123,7 +127,7 @@ async def security_key_challenge(
 @router.post(
     "/security-keys/{key_id}/remove",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Sleutel weghalen: wachtwoord plus een sleutel of de herstelcode",
+    summary="Remove a key: password plus a key or the recovery code",
 )
 async def remove_security_key(
     key_id: UUID, body: LoginKeyRemove, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
@@ -145,7 +149,7 @@ async def remove_security_key(
 @router.post(
     "/login-totp/start",
     response_model=LoginTotpStarted,
-    summary="Authenticator-app koppelen, stap 1 (na controle van je wachtwoord): geheim en QR-URI",
+    summary="Link an authenticator app, step 1 (after checking your password): secret and QR URI",
 )
 async def login_totp_start(
     body: LoginKeyStart, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
@@ -157,7 +161,7 @@ async def login_totp_start(
 @router.post(
     "/login-totp/confirm",
     response_model=LoginTotpConfirmed,
-    summary="Authenticator-app koppelen, stap 2: bevestigen met een code; herstelcode bij de eerste",
+    summary="Link an authenticator app, step 2: confirm with a code; recovery code with the first",
 )
 async def login_totp_confirm(
     body: LoginTotpConfirm, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
@@ -170,7 +174,7 @@ async def login_totp_confirm(
 @router.post(
     "/login-totp/remove",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Authenticator-app weghalen: wachtwoord plus een code of de herstelcode",
+    summary="Remove an authenticator app: password plus a code or the recovery code",
 )
 async def login_totp_remove(
     body: LoginTotpRemove, p: CurrentPrincipal, db: DbSession, settings: SettingsDep
@@ -181,7 +185,7 @@ async def login_totp_remove(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.get("/identities", summary="Mijn Authentik-identiteiten: de eigen en de gekoppelde")
+@router.get("/identities", summary="My Authentik identities: my own and the linked ones")
 async def my_identities(p: CurrentPrincipal, db: DbSession, settings: SettingsDep) -> dict:
     from app.services.identity import IdentityService
 
@@ -208,7 +212,7 @@ async def my_identities(p: CurrentPrincipal, db: DbSession, settings: SettingsDe
 @router.delete(
     "/identities/{identity_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Een gekoppelde Authentik-identiteit loskoppelen",
+    summary="Unlink a linked Authentik identity",
 )
 async def unlink_identity(
     identity_id: UUID, p: CurrentPrincipal, db: DbSession, settings: SettingsDep

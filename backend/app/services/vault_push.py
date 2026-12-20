@@ -35,6 +35,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
 from app import plugins
+from app.core.i18n import _
 
 log = logging.getLogger(__name__)
 
@@ -155,7 +156,7 @@ def read_frames(data: bytes) -> list[Any]:
         length, shift = 0, 0
         while True:
             if pos >= len(data) or shift > 28:
-                raise ValueError("ongeldige lengte")
+                raise ValueError(_("invalid length"))
             byte = data[pos]
             pos += 1
             length |= (byte & 0x7F) << shift
@@ -163,7 +164,7 @@ def read_frames(data: bytes) -> list[Any]:
             if not byte & 0x80:
                 break
         if pos + length > len(data):
-            raise ValueError("onvolledig bericht")
+            raise ValueError(_("incomplete message"))
         messages.append(msgpack.unpackb(data[pos : pos + length], raw=False, timestamp=3))
         pos += length
     return messages
@@ -216,11 +217,17 @@ def parse_handshake(data: bytes | str) -> Protocol:
     """`{"protocol":"messagepack","version":1}` gevolgd door het scheidingsteken 0x1e."""
     raw = data.decode() if isinstance(data, bytes) else data
     if RECORD_SEPARATOR not in raw:
-        raise ValueError("handshake zonder scheidingsteken")
+        raise ValueError(_("handshake without separator"))
     request = json.loads(raw.split(RECORD_SEPARATOR, 1)[0])
     name = request.get("protocol")
     if name not in ("messagepack", "json") or request.get("version") != 1:
-        raise ValueError(f"protocol {name!r} versie {request.get('version')!r} niet ondersteund")
+        raise ValueError(
+            _(
+                "protocol {name} version {value} not supported",
+                name=f"{name!r}",
+                value=f"{request.get('version')!r}",
+            )
+        )
     return Protocol(name)
 
 
@@ -365,7 +372,7 @@ class NotificationHub:
             user_id = UUID(msg["u"])
             update = update_json(msg)
         except (ValueError, KeyError, TypeError):
-            log.warning("Ongeldige kluismelding genegeerd")
+            log.warning("Invalid vault notification ignored")
             return
         device = msg.get("d")
         for conn in list(self._conns.get(user_id, [])):
@@ -401,7 +408,7 @@ class NotificationHub:
             except asyncio.CancelledError:
                 raise
             except Exception as exc:  # noqa: BLE001 - de hub moet blijven proberen
-                log.warning("Live sync: PostgreSQL-verbinding weg (%s), opnieuw over %.0f s", exc, delay)
+                log.warning("Live sync: PostgreSQL connection gone (%s), again in %.0f s", exc, delay)
             self.listening.clear()
             await asyncio.sleep(delay)
             delay = min(delay * 2, 30.0)

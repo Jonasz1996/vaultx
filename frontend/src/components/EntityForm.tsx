@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { ErrorBox } from "./ui";
+import { t } from "../i18n";
 
 export interface EntityValues {
   slug: string;
@@ -44,7 +45,7 @@ export function EntityForm({
   return (
     <form onSubmit={submit} className="form">
       <label className="field">
-        <span>Naam</span>
+        <span>{t("ui.entityForm.name")}</span>
         <input
           required
           value={name}
@@ -69,13 +70,13 @@ export function EntityForm({
         {slugHelp && <small className="muted">{slugHelp}</small>}
       </label>
       <label className="field">
-        <span>Omschrijving</span>
+        <span>{t("ui.entityForm.description")}</span>
         <textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
       </label>
       <ErrorBox error={error} />
       <div className="form-actions">
         <button className="btn btn-primary" disabled={pending}>
-          {editing ? "Opslaan" : "Aanmaken"}
+          {editing ? t("ui.entityForm.save") : t("ui.entityForm.create")}
         </button>
       </div>
     </form>
