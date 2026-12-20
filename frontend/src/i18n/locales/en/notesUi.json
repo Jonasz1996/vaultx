@@ -468,7 +468,8 @@
     "rootFolder": "(root folder)",
     "folder": "Folder",
     "quickSwitcher": "Quick switcher",
-    "italic": "Italic (Ctrl+I)"
+    "italic": "Italic (Ctrl+I)",
+    "bold": "Bold (Ctrl+B)"
   },
   "obsidianDialog": {
     "actions": "Actions",

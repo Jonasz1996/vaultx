@@ -102,3 +102,38 @@ async def test_errors_come_in_the_language_of_the_request(make_client):
     assert r.json()["detail"] == "Niet ingelogd"
     r = await c.get("/api/v1/me", headers={"X-VaultX-Locale": "xx"})
     assert r.json()["detail"] == "Niet ingelogd"
+
+
+ERRORS = {
+    "VaultXError",
+    "NotFoundError",
+    "ConflictError",
+    "PermissionDeniedError",
+    "AuthenticationError",
+    "TooManyAttemptsError",
+    "InvalidOperationError",
+    "UpstreamError",
+    "MediaSyncError",
+}
+
+
+def test_errors_for_users_go_through_the_translation():
+    """Een fout die de gebruiker ziet (VaultXError en kinderen) met vaste tekst moet door ``_()``: anders
+    blijft ze in één taal staan (zoals "Master password is onjuist" op een Engelse pagina). Enkel
+    ``f"Authentik: {...}"`` mag rechtstreeks: dat is de foutmelding van Authentik zelf."""
+    bad = []
+    for path in sorted(APP.rglob("*.py")):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Name):
+                continue
+            if node.func.id not in ERRORS or not node.args:
+                continue
+            arg = node.args[0]
+            if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
+                bad.append(f"{path.relative_to(APP)}:{node.lineno}: {arg.value!r}")
+            elif isinstance(arg, ast.JoinedStr):
+                head = arg.values[0] if arg.values else None
+                if isinstance(head, ast.Constant) and str(head.value).startswith("Authentik: "):
+                    continue
+                bad.append(f"{path.relative_to(APP)}:{node.lineno}: f-string")
+    assert not bad, "\n".join(bad)

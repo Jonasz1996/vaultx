@@ -333,7 +333,7 @@ function NewSendForm({ userKey, onCreated }: { userKey: UserKey; onCreated: (lin
         {!once && (
           <label>
             {t("sharing.newSendForm.maxOpen")}
-            <input type="number" min={1} value={max} onChange={(e) => setMax(e.target.value)} placeholder="onbeperkt" />
+            <input type="number" min={1} value={max} onChange={(e) => setMax(e.target.value)} placeholder={t("sharing.newSendForm.unlimited")} />
           </label>
         )}
         <label>

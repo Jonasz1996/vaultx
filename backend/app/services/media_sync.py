@@ -197,7 +197,7 @@ def read_header(blob: bytes) -> tuple[dict[str, Any], bytes, bytes]:
     rest = blob[len(MAGIC) :]
     nl = rest.find(b"\n")
     if nl < 0:
-        raise MediaSyncError("Beschadigde snapshot")
+        raise MediaSyncError(_("Damaged snapshot"))
     head = rest[:nl]
     return json.loads(head), head, rest[nl + 1 :]
 

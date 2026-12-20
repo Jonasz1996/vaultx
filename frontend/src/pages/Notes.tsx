@@ -1324,7 +1324,7 @@ function Workspace({ userKey }: { userKey: UserKey }) {
             ) : (<>
             {mode !== "read" && (
               <div className="md-toolbar">
-                <button onClick={() => editor.current?.wrap("**")} title="Vet (Ctrl+B)">
+                <button onClick={() => editor.current?.wrap("**")} title={tx("notesUi.notes.bold")}>
                   <b>B</b>
                 </button>
                 <button onClick={() => editor.current?.wrap("*")} title={tx("notesUi.notes.italic")}>

@@ -318,7 +318,7 @@ class VaultService:
                 details=details,
             )
             await self.db.commit()
-            raise InvalidOperationError("Master password is onjuist")
+            raise InvalidOperationError(_("The master password is incorrect"))
         if not second_step:
             # Met een tweede stap erna (2FA-code) telt pas het geheel als geslaagd.
             account.failed_logins = 0

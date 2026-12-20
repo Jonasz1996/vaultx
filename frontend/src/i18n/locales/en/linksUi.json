@@ -242,7 +242,8 @@
     "withoutCollection": "Without collection",
     "topLevel": "(top level)",
     "bookmarksBar": "Bookmarks bar",
-    "barOrder": "Order of the bar"
+    "barOrder": "Order of the bar",
+    "rssFeedsTitle": "RSS feeds"
   },
   "quickOpen": {
     "pinned": "pinned",
