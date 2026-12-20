@@ -79,4 +79,16 @@ describe("dubbele items", () => {
     expect(two.trash).toEqual([]);
     expect(two.kept).toHaveLength(1);
   });
+
+  it("een item met een passkey die niet te ontsleutelen is, gaat niet naar de prullenbak", () => {
+    const broken = { credentialId: "x", raw: { credentialId: "2.abc" } } as unknown as ItemView["login"]["passkeys"][number];
+    const old = login("Oud", "jonas", "a", ["https://passkey.example"]);
+    const withKey = { ...old, login: { ...old.login, passkeys: [broken] } };
+    const newer = login("Nieuw", "jonas", "b", ["https://passkey.example"]);
+    const plan = planMerge([withKey, newer]);
+    expect(plan.merged.id).toBe(newer.id);
+    expect(plan.trash).toEqual([]);
+    expect(plan.kept).toEqual([withKey.id]);
+    expect(plan.merged.login.passkeys).toEqual([]);
+  });
 });
