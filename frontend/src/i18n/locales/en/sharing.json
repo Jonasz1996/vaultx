@@ -182,7 +182,8 @@
     "maxOpen": "Open at most this many times",
     "passwordOptional": "Password (optional)",
     "hideText": "Only show the text after a click",
-    "create": "Create Send"
+    "create": "Create Send",
+    "unlimited": "unlimited"
   },
   "validSelect": {
     "valid": "Valid for"

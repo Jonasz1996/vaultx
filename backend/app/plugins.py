@@ -1047,7 +1047,7 @@ async def update(
     changed: list[str] = []
     for key, value in changes.items():
         if key not in BY_KEY:
-            raise InvalidOperationError(f"Unknown plugin: {key}")
+            raise InvalidOperationError(_("Unknown plugin: {key}", key=key))
         row = await db.get(PluginState, key)
         if value is None:
             if row is not None:
@@ -1055,7 +1055,7 @@ async def update(
                 changed.append(key)
             continue
         if not isinstance(value, bool):
-            raise InvalidOperationError(f"{BY_KEY[key].name}: on or off")
+            raise InvalidOperationError(_("{name}: on or off", name=BY_KEY[key].name))
         if row is None:
             db.add(
                 PluginState(key=key, enabled=value, updated_at=datetime.now(UTC), updated_by_user_id=user_id)

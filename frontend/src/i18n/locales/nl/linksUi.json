@@ -242,7 +242,8 @@
     "withoutCollection": "Zonder collectie",
     "topLevel": "(hoogste niveau)",
     "bookmarksBar": "Bladwijzerbalk",
-    "barOrder": "Volgorde van de balk"
+    "barOrder": "Volgorde van de balk",
+    "rssFeedsTitle": "RSS-feeds"
   },
   "quickOpen": {
     "pinned": "vastgepind",

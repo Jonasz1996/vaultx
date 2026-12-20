@@ -468,7 +468,8 @@
     "rootFolder": "(hoofdmap)",
     "folder": "Map",
     "quickSwitcher": "Snelkiezer",
-    "italic": "Cursief (Ctrl+I)"
+    "italic": "Cursief (Ctrl+I)",
+    "bold": "Vet (Ctrl+B)"
   },
   "obsidianDialog": {
     "actions": "Acties",

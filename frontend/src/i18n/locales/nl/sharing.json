@@ -182,7 +182,8 @@
     "maxOpen": "Hoogstens zo vaak openen",
     "passwordOptional": "Wachtwoord (optioneel)",
     "hideText": "Tekst pas tonen na een klik",
-    "create": "Send maken"
+    "create": "Send maken",
+    "unlimited": "onbeperkt"
   },
   "validSelect": {
     "valid": "Geldig"

@@ -1202,7 +1202,7 @@ function Locations({ data, set }: { data: Data; set: Setter }) {
           <div className="grid-location">
             <input
               value={String(l.path ?? "")}
-              placeholder="/pad"
+              placeholder={tx("npmUi.npmManage.pathPlaceholder")}
               onChange={(e) => update(i, { path: e.target.value })}
             />
             <select value={String(l.forward_scheme)} onChange={(e) => update(i, { forward_scheme: e.target.value })}>
@@ -1291,7 +1291,7 @@ function KindForm({
 }) {
   const domains = (
     <Area
-      label="Domeinnamen"
+      label={tx("npmUi.npmManage.domainNames")}
       name="domain_names_text"
       data={data}
       set={set}
@@ -1308,7 +1308,7 @@ function KindForm({
         {domains}
         <div className="grid-upstream grid-form">
           <Select
-            label="Schema"
+            label={tx("npmUi.npmManage.scheme")}
             name="forward_scheme"
             data={data}
             set={set}
@@ -1317,7 +1317,7 @@ function KindForm({
               ["https", "https"],
             ]}
           />
-          <Text label="Doelhost of IP" name="forward_host" data={data} set={set} placeholder="192.168.1.20" />
+          <Text label={tx("npmUi.npmManage.targetHostOrIp")} name="forward_host" data={data} set={set} placeholder="192.168.1.20" />
           <Text label={tx("npmUi.npmManage.port")} name="forward_port" data={data} set={set} type="number" placeholder="8080" />
         </div>
         <div className="row wrap">
@@ -1325,7 +1325,7 @@ function KindForm({
           <Toggle label="Block common exploits" name="block_exploits" data={data} set={set} />
           <Toggle label="Cache assets" name="caching_enabled" data={data} set={set} />
           <Toggle
-            label="X-Forwarded-Proto vertrouwen"
+            label={tx("npmUi.npmManage.trustProto")}
             name="trust_forwarded_proto"
             data={data}
             set={set}
@@ -1345,7 +1345,7 @@ function KindForm({
         {domains}
         <div className="grid-form">
           <Select
-            label="HTTP-code"
+            label={tx("npmUi.npmManage.httpCode")}
             name="forward_http_code"
             data={data}
             set={set}
@@ -1359,7 +1359,7 @@ function KindForm({
             ]}
           />
           <Select
-            label="Schema"
+            label={tx("npmUi.npmManage.scheme")}
             name="forward_scheme"
             data={data}
             set={set}
@@ -1370,7 +1370,7 @@ function KindForm({
             ]}
           />
         </div>
-        <Text label="Doeldomein" name="forward_domain_name" data={data} set={set} placeholder={tx("npmUi.npmManage.newExampleCom")} />
+        <Text label={tx("npmUi.npmManage.targetDomain")} name="forward_domain_name" data={data} set={set} placeholder={tx("npmUi.npmManage.newExampleCom")} />
         <div className="row wrap">
           <Toggle label={tx("npmUi.npmManage.keepPath")} name="preserve_path" data={data} set={set} />
           <Toggle label="Block common exploits" name="block_exploits" data={data} set={set} />
@@ -1392,9 +1392,9 @@ function KindForm({
       <>
         <div className="grid-form">
           <Text label={tx("npmUi.npmManage.incomingPort")} name="incoming_port" data={data} set={set} type="number" placeholder="2222" />
-          <Text label="Doelpoort" name="forwarding_port" data={data} set={set} type="number" placeholder="22" />
+          <Text label={tx("npmUi.npmManage.targetPort")} name="forwarding_port" data={data} set={set} type="number" placeholder="22" />
         </div>
-        <Text label="Doelhost of IP" name="forwarding_host" data={data} set={set} placeholder="192.168.1.30" />
+        <Text label={tx("npmUi.npmManage.targetHostOrIp")} name="forwarding_host" data={data} set={set} placeholder="192.168.1.30" />
         <div className="row wrap">
           <Toggle label="TCP" name="tcp_forwarding" data={data} set={set} />
           <Toggle label="UDP" name="udp_forwarding" data={data} set={set} />
@@ -1506,7 +1506,7 @@ function CertificateForm({ action, data, set, mbase }: { action: Action; data: D
     <>
       <Area label={tx("npmUi.npmManage.certificatePem")} name="certificate" data={data} set={set} rows={4} placeholder="-----BEGIN CERTIFICATE-----" />
       <PemFile label={tx("npmUi.npmManage.orChooseAFile")} name="certificate" set={set} />
-      <Area label="Private key (PEM)" name="certificate_key" data={data} set={set} rows={4} placeholder="-----BEGIN PRIVATE KEY-----" />
+      <Area label={tx("npmUi.npmManage.privateKeyPem")} name="certificate_key" data={data} set={set} rows={4} placeholder="-----BEGIN PRIVATE KEY-----" />
       <PemFile label={tx("npmUi.npmManage.orChooseAFile")} name="certificate_key" set={set} />
       <Area label={tx("npmUi.npmManage.intermediateCertificatesOptional")} name="intermediate_certificate" data={data} set={set} rows={3} />
       <small className="muted">{tx("npmUi.npmManage.thePrivateKeyGoesStraight")}</small>
@@ -1529,7 +1529,7 @@ function CertificateForm({ action, data, set, mbase }: { action: Action; data: D
       {data.provider === "letsencrypt" ? (
         <>
           <Area
-            label="Domeinnamen"
+            label={tx("npmUi.npmManage.domainNames")}
             name="domain_names_text"
             data={data}
             set={set}

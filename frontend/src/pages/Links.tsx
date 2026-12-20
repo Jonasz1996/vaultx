@@ -977,7 +977,7 @@ export function LinksPage() {
           </Suspense>
         )}
       </Modal>
-      <Modal title="RSS-feeds" open={managingFeeds} onClose={() => setManagingFeeds(false)} wide>
+      <Modal title={tx("linksUi.links.rssFeedsTitle")} open={managingFeeds} onClose={() => setManagingFeeds(false)} wide>
         {managingFeeds && (
           <Suspense fallback={<Loading />}>
             <FeedManager collections={tree} defaultCollection={current?.id ?? null} onChanged={refresh} />

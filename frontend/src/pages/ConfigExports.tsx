@@ -47,7 +47,7 @@ export function ConfigExportsPage() {
   return (
     <>
       <PageHeader
-        title="Config-back-up"
+        title={t("nav.configBackup")}
         subtitle={t("configsUi.configExports.theConfigOfNpmAnd")}
         actions={
           <button className="btn btn-primary" disabled={create.isPending} onClick={() => create.mutate()}>

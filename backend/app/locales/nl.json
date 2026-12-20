@@ -2448,5 +2448,10 @@
   "{why}: security keys and passkeys only work on a domain name. The second step then goes through the authenticator app or the recovery code. If you do want them: give VaultX a domain name (e.g. through NPM) and set it in VAULTX_PUBLIC_URL.": "{why}: beveiligingssleutels en passkeys werken enkel op een domeinnaam. De tweede stap loopt dan via de authenticator-app of de herstelcode. Wil je ze wel: geef VaultX een domeinnaam (bv. via NPM) en zet die in VAULTX_PUBLIC_URL.",
   "{with_archives} links have archives in Linkwarden (screenshot, pdf, ...). Pass --files with the Linkwarden folder (STORAGE_FOLDER, default data) to bring them along.": "{with_archives} links hebben archieven in Linkwarden (screenshot, pdf, ...). Geef --files mee met de map van Linkwarden (STORAGE_FOLDER, standaard data) om ze mee te nemen.",
   "Only instance administrators see crash reports.": "Enkel instantiebeheerders zien crashrapporten.",
-  "Too many crash reports from this browser; try again later.": "Te veel crashrapporten uit deze browser; probeer het later opnieuw."
+  "Too many crash reports from this browser; try again later.": "Te veel crashrapporten uit deze browser; probeer het later opnieuw.",
+  "The master password is incorrect": "Master password is onjuist",
+  "Damaged snapshot": "Beschadigde snapshot",
+  "Configuration > Access Control > User Management > Add: user 'breakglass' in realm pbs, then Permissions > Add > User Permission: path '/', role Admin.": "Configuration > Access Control > User Management > Add: gebruiker 'breakglass' in realm pbs, daarna Permissions > Add > User Permission: pad '/', rol Admin.",
+  "Unknown plugin: {key}": "Onbekende plugin: {key}",
+  "{name}: on or off": "{name}: aan of uit"
 }

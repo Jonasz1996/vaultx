@@ -276,7 +276,11 @@
     "and": "and",
     "or": "or",
     "cssTheme": "CSS theme",
-    "addressPlaceholder": "192.168.1.0/24 or all"
+    "addressPlaceholder": "192.168.1.0/24 or all",
+    "targetHostOrIp": "Target host or IP",
+    "httpCode": "HTTP code",
+    "pathPlaceholder": "/path",
+    "privateKeyPem": "Private key (PEM)"
   },
   "npmProtection": {
     "access": "access:",

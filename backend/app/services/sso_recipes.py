@@ -180,9 +180,9 @@ RECIPES: dict[str, Recipe] = {
         method=SsoMethod.oidc.value,
         reason=N_("Proxmox Backup Server has an OpenID Connect realm, just like Proxmox VE."),
         breakglass_username="breakglass@pbs",
-        breakglass_hint=(
-            "Configuration > Access Control > User Management > Add: gebruiker 'breakglass' in realm pbs, "
-            "daarna Permissions > Add > User Permission: pad '/', rol Admin."
+        breakglass_hint=N_(
+            "Configuration > Access Control > User Management > Add: user 'breakglass' in realm pbs, "
+            "then Permissions > Add > User Permission: path '/', role Admin."
         ),
         app_steps=(
             "Configuration > Access Control > Realms > Add > OpenID Connect.",
