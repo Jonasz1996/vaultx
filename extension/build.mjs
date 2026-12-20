@@ -86,7 +86,7 @@ export function checkUpdateUrl(url) {
  * Niet in het winkelpakket: de Chrome Web Store weigert een manifest met "key".
  */
 export const CHROMIUM_KEY =
-  "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAt5Qhs46yhfhycIOQFyV00uvPm87oAd5gtinTgVCeNEqUcQUFZLb9rnoLvmMWLBGD+nr7SrZJXDm9gQmbhz8iJTif0IX409TYw/gUjjrGiMerQzF6+9kbcaMJLfOsbe2oEbV4v4EKtP+8wmE6hq+fnckU3BSfhxITPBTXHu0KiNJwueKMZIw5kGm0+my0kR1nQ/E8/yVZS6KH7Lf7FwPVr1t7nvt/Uv+jdS9m5lVHmJMfEdwbWlHHhThd/eoj77wh/2nu3NL4qpir7mPCzfnSi/tL6FKUkB6fbK/fZld9uaP3r4ZxL4TExaFdlZwd8ETozCMASeAuRzRqObyXLHMqfwIDAQAB";
+  "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAt5Qhs46yhfhycIOQFyV00uvPm87oAd5gtinTgVCeNEqUcQUFZLb9rnoLvmMWLBGD+nr7SrZJXDm9gQmbhz8iJTif0IX409TYw/gUjjrGiMerQzF6+9kbcaMJLfOsbe2oEbV4v4EKtP+8wmE6hq+fnckU3BSfhxITPBTXHu0KiNJwueKMZIw5kGm0+my0kR1nQ/E8/yVZS6KH7Lf7FwPVr1t7nvt/Uv+jdS9m5lVHmJMfEdwbWlHHhThd/eoj77wh/2nu3NL4qpir7mPCzfnSi/tL6FKUkB6fbK/fZld9uaP3r4ZxL4TExaFdlZwd8ETozCMASeAuRzRqObyXLHMqfwIDAQAB"; // gitleaks:allow (publieke sleutel van de extensie, geen geheim)
 export const CHROMIUM_ID = "cknibemnkmmjdcnbknddiffjahcfapea";
 
 /** De twee manifests uit de bron-manifest; updateUrl enkel voor Firefox (ondertekende XPI). */
