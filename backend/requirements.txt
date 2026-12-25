@@ -1,5 +1,5 @@
 # Runtime-afhankelijkheden VaultX backend (phase-0)
-fastapi>=0.166.0,<0.167
+fastapi>=0.168.1,<0.169
 uvicorn[standard]>=0.54,<1
 pydantic>=2.13,<3
 pydantic-settings>=2.16.4,<3
